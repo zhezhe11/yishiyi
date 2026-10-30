@@ -13,20 +13,40 @@ interface NavEntry {
   label: string;
   icon: IconName;
   no: string;
-  group: 'workspace' | 'intelligence';
+  group: NavGroup;
 }
+
+type NavGroup = 'workspace' | 'life' | 'intelligence' | 'system';
 
 const NAV: NavEntry[] = [
   { href: '/', label: '总览', icon: 'grid', no: '01', group: 'workspace' },
   { href: '/fitness', label: '健身', icon: 'dumbbell', no: '02', group: 'workspace' },
-  { href: '/learning', label: '学习', icon: 'bookOpen', no: '03', group: 'workspace' },
-  { href: '/trends', label: '未来趋势', icon: 'trend', no: '04', group: 'workspace' },
-  { href: '/timeline', label: '事件时间线', icon: 'timeline', no: '05', group: 'workspace' },
-  { href: '/cities', label: '城市足迹', icon: 'pin', no: '06', group: 'workspace' },
-  { href: '/books', label: '书籍', icon: 'book', no: '07', group: 'workspace' },
-  { href: '/analyze', label: '需求分析', icon: 'check', no: '08', group: 'intelligence' },
-  { href: '/ai', label: 'AI 助手', icon: 'sparkle', no: '09', group: 'intelligence' },
+  { href: '/state', label: '状态', icon: 'clock', no: '03', group: 'workspace' },
+  { href: '/learning', label: '学习', icon: 'bookOpen', no: '04', group: 'workspace' },
+  { href: '/cities', label: '城市足迹', icon: 'pin', no: '05', group: 'workspace' },
+  { href: '/books', label: '书籍', icon: 'book', no: '06', group: 'workspace' },
+
+  { href: '/finance', label: '财务', icon: 'wallet', no: '07', group: 'life' },
+  { href: '/social', label: '人际', icon: 'users', no: '08', group: 'life' },
+  { href: '/goal', label: '目标习惯', icon: 'check', no: '09', group: 'life' },
+  { href: '/work', label: '作品', icon: 'copy', no: '10', group: 'life' },
+
+  { href: '/trends', label: '未来趋势', icon: 'trend', no: '11', group: 'intelligence' },
+  { href: '/timeline', label: '事件时间线', icon: 'timeline', no: '12', group: 'intelligence' },
+  { href: '/analyze', label: '需求分析', icon: 'sparkle', no: '13', group: 'intelligence' },
+  { href: '/ai', label: 'AI 助手', icon: 'sparkle', no: '14', group: 'intelligence' },
+
+  { href: '/import', label: '导入', icon: 'download', no: '15', group: 'system' },
+  { href: '/inbox', label: '待确认', icon: 'inbox', no: '16', group: 'system' },
+  { href: '/settings', label: '设置', icon: 'settings', no: '17', group: 'system' },
 ];
+
+const GROUP_LABEL: Record<NavGroup, string> = {
+  workspace: 'Workspace',
+  life: 'Life',
+  intelligence: 'Intelligence',
+  system: 'System',
+};
 
 export function Shell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -48,16 +68,15 @@ export function Shell({ children }: { children: ReactNode }) {
         </div>
 
         <nav className="nav">
-          <div className="nav-label">Workspace</div>
-          {NAV.filter((n) => n.group === 'workspace').map((item) => (
-            <NavLink key={item.href} item={item} active={item.href === pathname} />
-          ))}
-
-          <div className="nav-label" style={{ paddingTop: 18 }}>
-            Intelligence
-          </div>
-          {NAV.filter((n) => n.group === 'intelligence').map((item) => (
-            <NavLink key={item.href} item={item} active={item.href === pathname} />
+          {(Object.keys(GROUP_LABEL) as NavGroup[]).map((group, i) => (
+            <div key={group}>
+              <div className="nav-label" style={i > 0 ? { paddingTop: 18 } : undefined}>
+                {GROUP_LABEL[group]}
+              </div>
+              {NAV.filter((n) => n.group === group).map((item) => (
+                <NavLink key={item.href} item={item} active={item.href === pathname} />
+              ))}
+            </div>
           ))}
         </nav>
 

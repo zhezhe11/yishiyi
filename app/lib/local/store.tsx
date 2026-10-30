@@ -39,6 +39,9 @@ export interface Store {
   records: RecordRow[];
   /** 首次灌入的示例数据是否还在 */
   seeded: boolean;
+  /** 底层数据库句柄 —— 设置页、导入页等直接查询用 */
+  db: DbClient | null;
+  userId: string | null;
   refresh: () => Promise<void>;
   add: (input: AddRecordInput) => Promise<void>;
   clearAll: () => Promise<void>;
@@ -53,6 +56,8 @@ export function LocalDbProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string>();
   const [records, setRecords] = useState<RecordRow[]>([]);
   const [seeded, setSeeded] = useState(false);
+  const [db, setDb] = useState<DbClient | null>(null);
+  const [userId, setUserId] = useState<string | null>(null);
 
   const dbRef = useRef<DbClient | null>(null);
   const userIdRef = useRef<string | null>(null);
@@ -105,7 +110,11 @@ export function LocalDbProvider({ children }: { children: ReactNode }) {
         setSeeded(didSeed);
 
         await load(db, userId);
-        if (!cancelled) setStatus('ready');
+        if (!cancelled) {
+          setDb(db);
+          setUserId(userId);
+          setStatus('ready');
+        }
       } catch (err) {
         if (cancelled) return;
         setError(err instanceof Error ? err.message : String(err));
@@ -135,12 +144,16 @@ export function LocalDbProvider({ children }: { children: ReactNode }) {
         { evaluate },
         { POLICY_VERSION },
         { redact },
+        { readPrefs },
       ] = await Promise.all([
         import('@/lib/db/records'),
         import('@/lib/sensitivity/evaluate'),
         import('@/lib/sensitivity/policy'),
         import('@/lib/redact'),
+        import('@/lib/local/prefs'),
       ]);
+
+      const prefs = readPrefs();
 
       // 写入前扫一遍将要落库的文本，判定才算数
       const scan = redact(
@@ -155,6 +168,8 @@ export function LocalDbProvider({ children }: { children: ReactNode }) {
         source: { type: 'manual' },
         providerTier: 'trusted',
         redact: { counts: scan.counts, personCount: scan.personCount },
+        thirdPartyNamePolicy: prefs.thirdPartyNamePolicy,
+        aggregatePsychState: prefs.aggregatePsychState,
       });
 
       await insertRecord(db, {
@@ -191,8 +206,18 @@ export function LocalDbProvider({ children }: { children: ReactNode }) {
   }, [load]);
 
   const value = useMemo<Store>(
-    () => ({ status, error, records, seeded, refresh, add, clearAll }),
-    [status, error, records, seeded, refresh, add, clearAll],
+    () => ({
+      status,
+      error,
+      records,
+      seeded,
+      db,
+      userId,
+      refresh,
+      add,
+      clearAll,
+    }),
+    [status, error, records, seeded, db, userId, refresh, add, clearAll],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

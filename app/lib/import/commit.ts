@@ -5,7 +5,7 @@
  * 区别：导入是确定性的，confidence 恒为 1；且必须支持批量撤销。
  */
 
-import { createHash } from 'node:crypto';
+import { sha256Hex } from '@/lib/redact/hash';
 
 import type { DbClient } from '@/lib/db/client';
 import { insertRecord } from '@/lib/db/records';
@@ -51,7 +51,7 @@ export interface CommitImportResult {
 
 /** 计算文件指纹 —— 同一文件重复导入时直接提示（§29.6） */
 export function fileFingerprint(text: string): string {
-  return createHash('sha256').update(text, 'utf8').digest('hex');
+  return sha256Hex(text);
 }
 
 export async function commitImport(

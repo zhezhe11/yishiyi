@@ -92,6 +92,32 @@ const PATHS: Record<string, ReactNode> = {
       <path d="M12 8v4l3 2" />
     </>
   ),
+  wallet: (
+    <>
+      <path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H18a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V7.5Z" />
+      <path d="M3 9h13a2 2 0 0 1 0 4H3" />
+    </>
+  ),
+  users: (
+    <>
+      <circle cx="9" cy="8" r="3.2" />
+      <path d="M3 20c0-3 2.7-5 6-5s6 2 6 5" />
+      <path d="M16 5.5a3 3 0 0 1 0 5.6" />
+      <path d="M17 15.2c2.3.5 4 2.1 4 4.8" />
+    </>
+  ),
+  inbox: (
+    <>
+      <path d="M4 13h4l1.5 3h5L16 13h4" />
+      <path d="M4 13V6a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v7l-1.6 6.2a1 1 0 0 1-1 .8H6.6a1 1 0 0 1-1-.8L4 13Z" />
+    </>
+  ),
+  settings: (
+    <>
+      <circle cx="12" cy="12" r="3" />
+      <path d="M12 3v2M12 19v2M4.2 7.5l1.7 1M18.1 15.5l1.7 1M4.2 16.5l1.7-1M18.1 8.5l1.7-1" />
+    </>
+  ),
 };
 
 export type IconName = keyof typeof PATHS;

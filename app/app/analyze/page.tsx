@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { Icon } from '@/components/ui/Icon';
 import { useToast } from '@/components/ui/toast';
@@ -22,6 +22,16 @@ export default function AnalyzePage() {
   const [text, setText] = useState('');
   const [result, setResult] = useState<Analysis | null>(null);
   const [busy, setBusy] = useState(false);
+
+  // 从待确认队列跳过来时带着原文
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get('text');
+    if (q) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- 只在挂载时读一次 URL
+      setText(q);
+      setResult(analyze(q));
+    }
+  }, []);
 
   function run() {
     if (!text.trim()) return;

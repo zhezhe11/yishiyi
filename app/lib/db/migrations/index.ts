@@ -10,6 +10,7 @@ import * as m002 from './002_privacy';
 import * as m003 from './003_sync';
 import * as m004 from './004_import';
 import * as m005 from './005_capture_queue';
+import * as m006 from './006_key_text';
 
 export interface Migration {
   version: string;
@@ -23,4 +24,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: '003', name: 'sync', up: m003.up },
   { version: '004', name: 'import', up: m004.up },
   { version: '005', name: 'capture_queue', up: m005.up },
+  { version: '006', name: 'key_text', up: m006.up },
 ];

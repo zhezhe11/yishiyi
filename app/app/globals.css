@@ -21,3 +21,12 @@ a {
     grid-template-columns: 1fr !important;
   }
 }
+
+/* 导航项变多了（17 个），让侧栏可以滚动而不是被挤扁 */
+.nav {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.nav::-webkit-scrollbar {
+  width: 0;
+}
