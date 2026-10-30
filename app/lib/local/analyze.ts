@@ -11,6 +11,7 @@
  */
 
 import { DOMAIN_KINDS, type Domain } from '@/lib/domain/types';
+import { kindLabel } from '@/lib/domain/kind-labels';
 import { policyOf } from '@/lib/sensitivity/policy';
 
 export type Intent = 'record' | 'query' | 'plan' | 'meta';
@@ -141,7 +142,7 @@ export function analyze(raw: string, now = new Date()): Analysis {
   steps.push({
     key: 'dispatch',
     title: '分工与执行',
-    detail: kind ? `写入 ${route.label} › ${kind}` : '无法确定落库位置',
+    detail: kind ? `写入 ${route.label} › ${kindLabel(kind)}` : '无法确定落库位置',
     ok: kind !== null,
   });
 

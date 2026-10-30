@@ -72,3 +72,27 @@ export const SKILL_CATEGORY: Record<string, string> = {
   soft: '软技能',
   domain: '领域',
 };
+
+/** 协议 */
+export const PROTOCOL_LABEL: Record<string, string> = {
+  anthropic: 'Anthropic 兼容',
+  openai: 'OpenAI 兼容',
+};
+
+/** 外发模式（审计里会出现） */
+export const MODE_LABEL: Record<string, string> = {
+  aggregate: '聚合',
+  numbers: '仅数值',
+  masked: '脱敏文本',
+  full: '原文',
+  none: '不外发',
+};
+
+/** 抽取降级级别 */
+export const DEGRADE_LABEL: Record<string, string> = {
+  tool: '正常',
+  json_schema: '普通',
+  prompt: '兼容',
+  repair: '修复',
+  review: '需确认',
+};

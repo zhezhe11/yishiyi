@@ -6,6 +6,7 @@ import { Icon } from '@/components/ui/Icon';
 import { useToast } from '@/components/ui/toast';
 import { useStore } from '@/lib/local/store';
 import { analyze, domainLabel, toPayload, type Analysis } from '@/lib/local/analyze';
+import { kindLabel } from '@/lib/domain/kind-labels';
 
 const EXAMPLES = [
   '今天跑了 5 公里，用时 32 分钟',
@@ -233,7 +234,7 @@ export default function AnalyzeView() {
           >
             <span style={{ fontSize: 12, color: 'var(--txt-3)' }}>
               将写入：{result.domain ? domainLabel(result.domain) : '—'} ›{' '}
-              {result.kind ?? '—'} · {result.whenLabel}
+              {result.kind ? kindLabel(result.kind) : '—'} · {result.whenLabel}
             </span>
             <div style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
               <button className="btn" onClick={run}>

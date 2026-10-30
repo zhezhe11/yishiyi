@@ -24,6 +24,11 @@ import { encryptSecret, decryptSecret, maskKey } from '@/lib/keys/crypto';
 import { discoverProvider } from '@/lib/setup';
 import { fetchModels, suggestTiers } from '@/lib/providers/models';
 import { TERMS } from '@/lib/terms';
+import {
+  DEGRADE_LABEL,
+  MODE_LABEL,
+  PROTOCOL_LABEL,
+} from '@/lib/local/presentation';
 import { useTabParam } from '@/lib/local/use-tab';
 import ImportView from '@/components/views/ImportView';
 import InboxView from '@/components/views/InboxView';
@@ -215,7 +220,7 @@ function ProvidersTab({
               <div className="card-h">
                 <h3>{p.name}</h3>
                 {p.is_default ? <span className="badge b-green">默认</span> : null}
-                <span className="badge b-gray">{p.protocol}</span>
+                <span className="badge b-gray">{PROTOCOL_LABEL[p.protocol] ?? p.protocol}</span>
                 <div className="right">
                   <span
                     className={`badge ${p.tier === 'trusted' ? 'b-green' : 'b-amber'}`}
@@ -676,13 +681,16 @@ function PrivacyTab({
             >
               <span className="date">{String(row.at).slice(5, 16).replace('T', ' ')}</span>
               <span className="name">{row.provider_name}</span>
-              <span className="desc">{row.mode}</span>
+              <span className="desc">{MODE_LABEL[row.mode] ?? row.mode}</span>
               <span className="desc">
                 {row.record_count} 条 ·{' '}
                 {(row.input_tokens ?? 0) + (row.output_tokens ?? 0)} tok
               </span>
               <span className="date" style={{ textAlign: 'right' }}>
-                {row.error_code ?? row.degrade_level ?? '—'}
+                {row.error_code ??
+                  (row.degrade_level
+                    ? DEGRADE_LABEL[row.degrade_level] ?? row.degrade_level
+                    : '—')}
               </span>
             </div>
           ))

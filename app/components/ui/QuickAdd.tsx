@@ -9,6 +9,7 @@ import { DOMAIN_META } from '@/lib/local/presentation';
 import { policyOf } from '@/lib/sensitivity/policy';
 import { DOMAIN_FIELD_SCHEMAS } from '@/lib/llm/schemas/envelope';
 import { DOMAIN_KINDS, type Domain } from '@/lib/domain/types';
+import { kindLabel } from '@/lib/domain/kind-labels';
 import type { FieldPolicy } from '@/lib/sensitivity/types';
 
 /**
@@ -160,7 +161,7 @@ export function QuickAdd({
           >
             {DOMAIN_KINDS[domain].map((k) => (
               <option key={k} value={k}>
-                {k}
+                {kindLabel(k)}
               </option>
             ))}
           </select>
