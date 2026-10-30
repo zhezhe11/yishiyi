@@ -3,7 +3,9 @@
 import { useEffect, useMemo, useState } from 'react';
 
 import { Icon } from '@/components/ui/Icon';
+import { MindMap, treeToText, type TreeNode } from '@/components/ui/MindMap';
 import { QuickAdd } from '@/components/ui/QuickAdd';
+import { useToast } from '@/components/ui/toast';
 import { useStore } from '@/lib/local/store';
 import {
   byDomain,
@@ -22,6 +24,7 @@ type Tab = 'records' | 'skills';
 
 export default function LearningPage() {
   const { records, status } = useStore();
+  const toast = useToast();
   const [tab, setTab] = useState<Tab>('records');
   const [adding, setAdding] = useState(false);
 
@@ -121,28 +124,48 @@ export default function LearningPage() {
 
           <div className="card pad">
             <div className="card-h">
-              <h3>学习投入</h3>
-              <span className="sub">TOPIC TREE</span>
-            </div>
-            <div className="mm-code" style={{ maxHeight: 260 }}>
-              {view.topicTree.length === 0 ? (
-                '还没有主题'
-              ) : (
-                view.topicTree.map((t) => (
-                  <div key={t.path}>
-                    {`${t.path}\n`}
-                    <span className="c">{`    ${t.minutes} 分钟 · ${t.count} 次\n`}</span>
-                  </div>
-                ))
-              )}
-            </div>
-            <div className="ai-bar">
-              <span className="lab">TOTAL</span>
-              <span style={{ fontFamily: 'var(--mono)', fontSize: 13 }}>
-                {view.totalMinutes} 分钟
+              <h3>思维导图</h3>
+              <span className="sub">
+                {view.topicRoot.children?.length ? `${view.topicNodes} NODES` : 'EMPTY'}
               </span>
+              <div className="right">
+                <button
+                  className="icon-btn"
+                  title="复制为缩进文本"
+                  onClick={() => {
+                    navigator.clipboard
+                      ?.writeText(view.topicText)
+                      .then(() => toast.show('缩进文本已复制，可直接发给 AI'))
+                      .catch(() => toast.show('复制失败，请手动选择文本'));
+                  }}
+                >
+                  <Icon name="copy" strokeWidth={1.8} />
+                </button>
+              </div>
+            </div>
+
+            <MindMap root={view.topicRoot} />
+
+            <div className="mm-code" style={{ marginTop: 12, maxHeight: 104 }}>
+              {view.topicText || '还没有学习主题'}
+            </div>
+
+            <div className="ai-bar">
+              <span className="lab">AI CHANNEL</span>
+              <button
+                className="btn btn-sm"
+                onClick={() => {
+                  navigator.clipboard
+                    ?.writeText(view.topicText)
+                    .then(() => toast.show('缩进文本已复制，可直接发给 AI'))
+                    .catch(() => toast.show('复制失败，请手动选择文本'));
+                }}
+              >
+                <Icon name="copy" strokeWidth={1.8} />
+                复制为缩进文本
+              </button>
               <span style={{ marginLeft: 'auto', color: 'var(--txt-3)', fontSize: 11 }}>
-                近 30 天 {view.last30Minutes} 分钟
+                {view.totalMinutes} 分钟 · 近 30 天 {view.last30Minutes}
               </span>
             </div>
           </div>
@@ -284,18 +307,9 @@ function buildView(records: RecordRow[]) {
     })
     .sort((a, b) => b.minutes - a.minutes);
 
-  const topicMinutes = new Map<string, { minutes: number; count: number }>();
-  for (const r of practices) {
-    const path = str(payloadOf(r), 'topicPath') ?? '未分类';
-    const acc = topicMinutes.get(path) ?? { minutes: 0, count: 0 };
-    acc.minutes += num(payloadOf(r), 'durationMin') ?? 0;
-    acc.count += 1;
-    topicMinutes.set(path, acc);
-  }
-
-  const topicTree = [...topicMinutes.entries()]
-    .map(([path, v]) => ({ path, ...v }))
-    .sort((a, b) => b.minutes - a.minutes);
+  const topicRoot = buildTopicTree(practices);
+  const topicText = (topicRoot.children?.length ?? 0) > 0 ? treeToText(topicRoot) : '';
+  const topicNodes = countNodes(topicRoot);
 
   const last30 = practices.filter(
     (r) => occurredAt(r).getTime() > Date.now() - 30 * 86_400_000,
@@ -304,7 +318,9 @@ function buildView(records: RecordRow[]) {
   return {
     practices,
     skills,
-    topicTree,
+    topicRoot,
+    topicText,
+    topicNodes,
     totalMinutes: Math.round(
       sumBy(practices, (r) => num(payloadOf(r), 'durationMin')),
     ),
@@ -312,6 +328,50 @@ function buildView(records: RecordRow[]) {
       sumBy(last30, (r) => num(payloadOf(r), 'durationMin')),
     ),
   };
+}
+
+/** 把「技术 > 后端 > Rust」这类路径拼成一棵树 */
+function buildTopicTree(practices: RecordRow[]): TreeNode {
+  const root: TreeNode = { name: '我的学习', children: [] };
+
+  const insert = (segments: string[]) => {
+    let cursor = root;
+    for (const seg of segments) {
+      cursor.children ??= [];
+      let next = cursor.children.find((c) => c.name === seg);
+      if (!next) {
+        next = { name: seg, children: [] };
+        cursor.children.push(next);
+      }
+      cursor = next;
+    }
+  };
+
+  for (const r of practices) {
+    const path = str(payloadOf(r), 'topicPath');
+    const segments = (path ?? str(payloadOf(r), 'name') ?? '未分类')
+      .split(/\s*[>›/·]\s*/)
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .slice(0, 4);
+    if (segments.length > 0) insert(segments);
+  }
+
+  // 去掉最后一级的空 children，让叶子看起来干净
+  const prune = (n: TreeNode) => {
+    if (!n.children || n.children.length === 0) {
+      delete n.children;
+      return;
+    }
+    n.children.forEach(prune);
+  };
+  prune(root);
+
+  return root;
+}
+
+function countNodes(n: TreeNode): number {
+  return 1 + (n.children ?? []).reduce((acc, c) => acc + countNodes(c), 0);
 }
 
 function Loading() {

@@ -286,6 +286,17 @@ export const DOMAIN_FIELD_SCHEMAS: Record<Domain, JSONSchema> = {
       startDate: DATE,
       endDate: DATE,
       days: { type: 'number', minimum: 0 },
+      // ── 城市相册用（设计稿的城市卡片）──
+      /** 评分 1–5 */
+      rating: { type: 'number', minimum: 1, maximum: 5 },
+      /** 这趟花了多少钱 */
+      cost: { type: 'number', minimum: 0 },
+      /** 标签：小吃 / 古城 / 适合慢走 */
+      tags: { type: 'array', items: { type: 'string', maxLength: 20 } },
+      /** 推荐什么 */
+      highlight: { type: 'string', maxLength: 300 },
+      /** 避雷什么 */
+      avoid: { type: 'string', maxLength: 300 },
       note: { type: 'string', maxLength: 2000 },
     },
   },
