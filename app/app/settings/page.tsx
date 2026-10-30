@@ -22,6 +22,7 @@ import {
 } from '@/lib/db/providers';
 import { encryptSecret, decryptSecret, maskKey } from '@/lib/keys/crypto';
 import { discoverProvider } from '@/lib/setup';
+import { fetchModels, suggestTiers } from '@/lib/providers/models';
 import { TERMS } from '@/lib/terms';
 import { useTabParam } from '@/lib/local/use-tab';
 import ImportView from '@/components/views/ImportView';
@@ -326,8 +327,50 @@ function ProviderEditor({
   const [deep, setDeep] = useState(initial?.models?.deep ?? 'claude-opus-5-5');
   const [tier, setTier] = useState<TrustTier>(initial?.tier ?? 'semi');
   const [busy, setBusy] = useState(false);
+  const [modelOptions, setModelOptions] = useState<string[]>([]);
+  const [fetchingModels, setFetchingModels] = useState(false);
+  const [modelError, setModelError] = useState<string | null>(null);
 
   const channel: 'direct' | 'proxy' = tier === 'trusted' ? 'direct' : 'proxy';
+
+  /** 用一个临时 key 去上游拉模型列表；编辑时留空则用已存的密文解出来 */
+  async function loadModels() {
+    setFetchingModels(true);
+    setModelError(null);
+    try {
+      const key = apiKey.trim()
+        ? apiKey.trim()
+        : initial?.api_key_enc
+          ? await decryptSecret(initial.api_key_enc)
+          : null;
+      if (!key) {
+        setModelError('先填 API Key');
+        return;
+      }
+      const res = await fetchModels({
+        baseUrl: baseUrl.trim() || (protocol === 'anthropic' ? 'https://api.anthropic.com' : 'https://api.openai.com'),
+        apiKey: key,
+        protocol,
+      });
+      if (!res.ok) {
+        setModelError(explainModelError(res.error?.code, res.error?.message));
+        return;
+      }
+      setModelOptions(res.models);
+      if (res.models.length === 0) {
+        setModelError('上游返回了空列表 —— 手动填模型名即可');
+      }
+    } finally {
+      setFetchingModels(false);
+    }
+  }
+
+  function autoTier() {
+    const s = suggestTiers(modelOptions);
+    if (s.parse) setParse(s.parse);
+    if (s.analyze) setAnalyze(s.analyze);
+    if (s.deep) setDeep(s.deep);
+  }
 
   async function save() {
     setBusy(true);
@@ -422,21 +465,81 @@ function ProviderEditor({
         />
       </div>
 
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 8,
+          marginBottom: 6,
+        }}
+      >
+        <div className="field-l" style={{ margin: 0 }}>
+          模型
+        </div>
+        <button
+          type="button"
+          className="btn btn-sm"
+          onClick={loadModels}
+          disabled={fetchingModels}
+          style={{ marginLeft: 'auto' }}
+        >
+          {fetchingModels ? '获取中…' : '从上游获取'}
+        </button>
+        {modelOptions.length > 0 ? (
+          <button type="button" className="btn btn-sm" onClick={autoTier}>
+            自动分档
+          </button>
+        ) : null}
+      </div>
+
+      {modelOptions.length > 0 ? (
+        <div style={{ fontSize: 11.5, color: 'var(--txt-3)', marginBottom: 8 }}>
+          已获取 {modelOptions.length} 个模型 —— 输入框里点一下可以选，也可以照旧手填。
+        </div>
+      ) : null}
+
+      {modelError ? (
+        <div style={{ fontSize: 11.5, color: 'var(--red)', marginBottom: 8 }}>
+          {modelError}
+        </div>
+      ) : null}
+
+      <datalist id="provider-models">
+        {modelOptions.map((m) => (
+          <option key={m} value={m} />
+        ))}
+      </datalist>
+
       <div className="row-2">
         <div>
           <div className="field-l">解析模型</div>
-          <input className="input" value={parse} onChange={(e) => setParse(e.target.value)} />
+          <input
+            className="input"
+            list="provider-models"
+            value={parse}
+            onChange={(e) => setParse(e.target.value)}
+          />
         </div>
         <div>
           <div className="field-l">分析模型</div>
-          <input className="input" value={analyze} onChange={(e) => setAnalyze(e.target.value)} />
+          <input
+            className="input"
+            list="provider-models"
+            value={analyze}
+            onChange={(e) => setAnalyze(e.target.value)}
+          />
         </div>
       </div>
       <div>
         <div className="field-l">深度模型</div>
-        <input className="input" value={deep} onChange={(e) => setDeep(e.target.value)} />
+        <input
+          className="input"
+          list="provider-models"
+          value={deep}
+          onChange={(e) => setDeep(e.target.value)}
+        />
         <div style={{ fontSize: 11, color: 'var(--txt-3)', marginTop: 4 }}>
-          模型名完全手填、原样发出，程序不校验 —— 中转站的别名也能用。
+          模型名原样发出，程序不校验 —— 中转站的别名、自定义名字都能用。
         </div>
       </div>
 
@@ -724,6 +827,25 @@ function TermsTab({
 
 function categoryLabel(c: RedactTermRow['category']): string {
   return { person: '人名', org: '机构', loc: '地点', secret: '敏感', custom: '自定义' }[c];
+}
+
+/** 拉模型失败时给一句能照着做的提示 */
+function explainModelError(code?: string, message?: string): string {
+  switch (code) {
+    case 'cors':
+      // 浏览器里 DNS 打不通和跨域被拦都是 TypeError，分不开 —— 两种可能都提
+      return '拉不到模型列表：可能是 Base URL 填错了，也可能是该服务商不允许浏览器直连（CORS）。手填模型名不受影响。';
+    case 'auth':
+      return '鉴权失败 —— Key 不对或已过期。';
+    case 'not_found':
+      return '该地址没有 /v1/models 接口 —— 手填模型名即可，不影响使用。';
+    case 'network':
+      return '连不上这个地址 —— 检查网络或 Base URL。';
+    case 'timeout':
+      return '请求超时 —— 服务商响应太慢。';
+    default:
+      return message ? `获取失败：${message}` : '获取失败，可以手填模型名。';
+  }
 }
 
 /* ════════════════════════════════ 数据 ════════════════════════════════ */

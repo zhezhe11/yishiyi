@@ -11,6 +11,7 @@ export * from './endpoint';
 export * from './errors';
 export * from './http';
 export * from './structured';
+export * from './models';
 export { AnthropicProvider } from './anthropic';
 export { OpenAICompatibleProvider } from './openai';
 

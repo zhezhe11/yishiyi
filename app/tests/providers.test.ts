@@ -6,6 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AnthropicProvider, OpenAICompatibleProvider, ProviderError } from '@/lib/providers';
+import { fetchModels, suggestTiers } from '@/lib/providers/models';
 import { buildEndpoint } from '@/lib/providers/endpoint';
 import { llmErrorFromStatus } from '@/lib/providers/errors';
 import type { ProviderConfig } from '@/lib/providers/types';
@@ -342,5 +343,81 @@ describe('OpenAI 兼容适配器', () => {
     );
     expect(deltas).toEqual(['你', '好']);
     expect(r.text).toBe('你好');
+  });
+});
+describe('从上游获取模型列表', () => {
+  const opts = {
+    baseUrl: 'https://api.anthropic.com',
+    apiKey: 'sk-test',
+    protocol: 'anthropic' as const,
+  };
+
+  it('标准 {data:[{id}]} 响应', async () => {
+    handlers.push((url) =>
+      url.endsWith('/v1/models')
+        ? json({ data: [{ id: 'claude-haiku-4-5' }, { id: 'claude-opus-5-5' }] })
+        : null,
+    );
+    const r = await fetchModels(opts);
+    expect(r.ok).toBe(true);
+    expect(r.models).toEqual(['claude-haiku-4-5', 'claude-opus-5-5']);
+  });
+
+  it('兼容 {models:[{id}]} 的中转站', async () => {
+    handlers.push(() => json({ models: [{ id: 'gpt-4o-mini' }, { id: 'gpt-4o' }] }));
+    const r = await fetchModels({ ...opts, protocol: 'openai' });
+    expect(r.models).toEqual(['gpt-4o-mini', 'gpt-4o']);
+  });
+
+  it('过滤空 id 与非法项', async () => {
+    handlers.push(() => json({ data: [{ id: 'a' }, { id: '' }, {}, { id: 42 }] }));
+    const r = await fetchModels(opts);
+    expect(r.models).toEqual(['a']);
+  });
+
+  it('没填 Key 直接拒绝，不发请求', async () => {
+    const before = calls.length;
+    const r = await fetchModels({ ...opts, apiKey: '  ' });
+    expect(r.ok).toBe(false);
+    expect(r.error?.code).toBe('auth');
+    expect(calls.length).toBe(before);
+  });
+
+  it('404 时明确告诉用户该手填', async () => {
+    handlers.push(() => json({ error: 'not found' }, 404));
+    const r = await fetchModels(opts);
+    expect(r.ok).toBe(false);
+    expect(r.error?.code).toBe('not_found');
+  });
+
+  it('401 归类为鉴权失败', async () => {
+    handlers.push(() => json({ error: { message: 'bad key' } }, 401));
+    const r = await fetchModels(opts);
+    expect(r.error?.code).toBe('auth');
+  });
+});
+
+describe('模型分档建议', () => {
+  it('按名字猜 haiku→解析、sonnet→分析、opus→深度', () => {
+    const s = suggestTiers(['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-4-5']);
+    expect(s.parse).toBe('claude-haiku-4-5');
+    expect(s.analyze).toBe('claude-sonnet-5-5');
+    expect(s.deep).toBe('claude-opus-5-5');
+  });
+
+  it('只有一个小模型时三档都指向它', () => {
+    const s = suggestTiers(['gpt-4o-mini']);
+    expect(s.parse).toBe('gpt-4o-mini');
+    expect(s.deep).toBe('gpt-4o-mini');
+  });
+
+  it('认不出名字也能兜底', () => {
+    const s = suggestTiers(['model-a', 'model-b', 'model-c']);
+    expect(s.parse).toBe('model-a');
+    expect(s.deep).toBe('model-c');
+  });
+
+  it('空列表返回空建议', () => {
+    expect(suggestTiers([])).toEqual({});
   });
 });
