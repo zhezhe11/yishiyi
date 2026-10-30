@@ -118,6 +118,24 @@ const PATHS: Record<string, ReactNode> = {
       <path d="M12 3v2M12 19v2M4.2 7.5l1.7 1M18.1 15.5l1.7 1M4.2 16.5l1.7-1M18.1 8.5l1.7-1" />
     </>
   ),
+  lock: (
+    <>
+      <rect x="4.5" y="10" width="15" height="10" rx="2.5" />
+      <path d="M8 10V7.5a4 4 0 0 1 8 0V10" />
+    </>
+  ),
+  send: <path d="M12 19V5M6 11l6-6 6 6" />,
+  clip: (
+    <>
+      <path d="M20 11.5l-8.2 8.2a4.5 4.5 0 0 1-6.4-6.4l8.5-8.5a3 3 0 0 1 4.3 4.3l-8.5 8.5a1.5 1.5 0 0 1-2.1-2.1l7.8-7.8" />
+    </>
+  ),
+  upload: (
+    <>
+      <path d="M12 16V5M7 9l5-5 5 5" />
+      <path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
+    </>
+  ),
 };
 
 export type IconName = keyof typeof PATHS;

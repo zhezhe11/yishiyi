@@ -48,3 +48,14 @@ a {
 .tabs::-webkit-scrollbar {
   height: 0;
 }
+
+/*
+ * 设计稿里用了但没定义的三变量 —— 浏览器会整条丢弃 background，
+ * 导致 AI 发送按钮和头像变成透明。按设计意图补上。
+ */
+:root {
+  --serif: "Songti SC", "Source Han Serif SC", "Noto Serif SC", Georgia,
+    "SimSun", serif;
+  --green-deep: #155445;
+  --green-lit: #6fc3a3;
+}
