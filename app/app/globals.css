@@ -6,9 +6,18 @@ body {
   height: 100%;
 }
 
-/* 设计稿用 body::before 画背景光晕，Next 的 body 上也会生效，无需重复 */
-
 /* 图表内外链的默认下划线去掉 */
 a {
   text-decoration: none;
+}
+
+/*
+ * 城市页的「地图 + 右侧卡片」两栏。
+ * 设计稿是纯桌面布局（最小 1280），窄屏时地图会被挤到 250px 左右，
+ * 看不清点位。这一条只作用于城市页，不影响其他页面的 cols-2。
+ */
+@media (max-width: 1100px) {
+  .cities-split {
+    grid-template-columns: 1fr !important;
+  }
 }

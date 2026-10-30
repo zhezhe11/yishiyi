@@ -52,7 +52,7 @@ export default function CitiesPage() {
         </div>
       </div>
 
-      <div className="cols-2" style={{ gridTemplateColumns: '1.45fr 1fr' }}>
+      <div className="cols-2 cities-split" style={{ gridTemplateColumns: '1.45fr 1fr' }}>
         <div className="map-card">
           <div className="card-h" style={{ marginBottom: 10 }}>
             <h3>点亮地图</h3>
