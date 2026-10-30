@@ -1,0 +1,346 @@
+/**
+ * Provider 适配器与降级链测试。
+ * fetch 全部 mock，不产生真实网络请求。
+ */
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { AnthropicProvider, OpenAICompatibleProvider, ProviderError } from '@/lib/providers';
+import { buildEndpoint } from '@/lib/providers/endpoint';
+import { llmErrorFromStatus } from '@/lib/providers/errors';
+import type { ProviderConfig } from '@/lib/providers/types';
+
+function cfg(over: Partial<ProviderConfig> = {}): ProviderConfig {
+  return {
+    id: 'p1',
+    name: '测试接入点',
+    protocol: 'anthropic',
+    baseUrl: 'https://api.anthropic.com',
+    apiKey: 'sk-test',
+    headers: {},
+    models: {},
+    timeoutMs: 5000,
+    maxRetries: 0,
+    retryBaseDelayMs: 1,
+    dailyTokenBudget: null,
+    tier: 'trusted',
+    channel: 'direct',
+    ...over,
+  };
+}
+
+type Handler = (url: string, body: Record<string, unknown>) => Response | null;
+
+let handlers: Handler[] = [];
+let calls: Array<{ url: string; body: Record<string, unknown> }> = [];
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json' },
+  });
+}
+
+function sse(chunks: string[]): Response {
+  const stream = new ReadableStream({
+    start(c) {
+      for (const chunk of chunks) c.enqueue(new TextEncoder().encode(chunk));
+      c.close();
+    },
+  });
+  return new Response(stream, { status: 200 });
+}
+
+beforeEach(() => {
+  handlers = [];
+  calls = [];
+  vi.stubGlobal('fetch', async (input: unknown, init: RequestInit = {}) => {
+    const url = String(input);
+    let body: Record<string, unknown> = {};
+    if (typeof init.body === 'string') {
+      try {
+        body = JSON.parse(init.body) as Record<string, unknown>;
+      } catch {
+        body = {};
+      }
+    }
+    calls.push({ url, body });
+    for (const h of handlers) {
+      const res = h(url, body);
+      if (res) return res;
+    }
+    return json({ error: 'no handler' }, 500);
+  });
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+/* ------------------------------------------------------------------ */
+
+describe('端点拼接', () => {
+  it('自动补 /v1，不重复补', () => {
+    expect(buildEndpoint('https://a.com', '/messages')).toBe('https://a.com/v1/messages');
+    expect(buildEndpoint('https://a.com/v1', '/messages')).toBe('https://a.com/v1/messages');
+    expect(buildEndpoint('https://a.com/', '/models')).toBe('https://a.com/v1/models');
+  });
+});
+
+describe('错误映射（单一事实源）', () => {
+  it('401 鉴权、429 限流、5xx 服务端', () => {
+    expect(llmErrorFromStatus(401).code).toBe('auth');
+    expect(llmErrorFromStatus(403).code).toBe('permission');
+    expect(llmErrorFromStatus(404).code).toBe('not_found');
+    expect(llmErrorFromStatus(429).code).toBe('rate_limit');
+    expect(llmErrorFromStatus(429).retryable).toBe(true);
+    expect(llmErrorFromStatus(503).code).toBe('overloaded');
+    expect(llmErrorFromStatus(500).code).toBe('server');
+    expect(llmErrorFromStatus(400).code).toBe('bad_request');
+  });
+
+  it('从响应体里取错误信息', () => {
+    const e = llmErrorFromStatus(401, { error: { message: 'invalid key' } });
+    expect(e.message).toBe('invalid key');
+  });
+});
+
+describe('Anthropic 适配器', () => {
+  it('complete 返回文本与用量', async () => {
+    handlers.push(() =>
+      json({
+        content: [{ type: 'text', text: '你好' }],
+        usage: { input_tokens: 10, output_tokens: 3 },
+      }),
+    );
+    const p = new AnthropicProvider(cfg());
+    const r = await p.complete({
+      model: 'claude-haiku-4-5',
+      messages: [{ role: 'user', content: '嗨' }],
+    });
+    expect(r.text).toBe('你好');
+    expect(r.usage).toEqual({ inputTokens: 10, outputTokens: 3 });
+  });
+
+  it('工具调用成功 → level = tool', async () => {
+    handlers.push(() =>
+      json({
+        content: [
+          { type: 'tool_use', name: 'emit', input: { ok: true } },
+        ],
+        usage: { input_tokens: 5, output_tokens: 2 },
+      }),
+    );
+    const p = new AnthropicProvider(cfg());
+    const r = await p.parseStructured({
+      model: 'm',
+      instructions: '抽取',
+      input: '数据',
+      schema: { type: 'object', properties: { ok: { type: 'boolean' } }, required: ['ok'] },
+    });
+    expect(r.level).toBe('tool');
+    expect(r.value).toEqual({ ok: true });
+  });
+
+  it('不支持工具调用 → 落到提示约束 level = prompt', async () => {
+    handlers.push((_url, body) => {
+      if (body.tools) {
+        // 服务商忽略了工具，直接回文本
+        return json({ content: [{ type: 'text', text: '我不调用工具' }] });
+      }
+      return json({ content: [{ type: 'text', text: '{"ok":true}' }] });
+    });
+    const p = new AnthropicProvider(cfg());
+    const r = await p.parseStructured({
+      model: 'm',
+      instructions: '抽取',
+      input: '数据',
+      schema: { type: 'object', properties: { ok: { type: 'boolean' } }, required: ['ok'] },
+    });
+    expect(r.level).toBe('prompt');
+    expect(r.value).toEqual({ ok: true });
+  });
+
+  it('带 markdown 围栏的响应也能解析（不算 repair）', async () => {
+    handlers.push((_url, body) => {
+      if (body.tools) return json({ content: [{ type: 'text', text: '不用工具' }] });
+      return json({ content: [{ type: 'text', text: '```json\n{"ok":true}\n```' }] });
+    });
+    const p = new AnthropicProvider(cfg());
+    const r = await p.parseStructured({
+      model: 'm',
+      instructions: '抽取',
+      input: '数据',
+      schema: { type: 'object', properties: { ok: { type: 'boolean' } }, required: ['ok'] },
+    });
+    expect(r.level).toBe('prompt');
+  });
+
+  it('全都解析不出来 → level = review，但保留原文', async () => {
+    handlers.push(() =>
+      json({ content: [{ type: 'text', text: '抱歉，我无法完成' }] }),
+    );
+    const p = new AnthropicProvider(cfg());
+    const r = await p.parseStructured({
+      model: 'm',
+      instructions: '抽取',
+      input: '数据',
+      schema: { type: 'object', properties: { ok: { type: 'boolean' } } },
+    });
+    expect(r.level).toBe('review');
+    expect(r.value).toBeNull();
+    expect(r.raw).toBe('抱歉，我无法完成');
+    expect(r.error?.code).toBe('parse_failed');
+  });
+
+  it('鉴权失败直接抛，不继续降级', async () => {
+    handlers.push(() => json({ error: { message: 'bad key' } }, 401));
+    const p = new AnthropicProvider(cfg({ maxRetries: 2 }));
+    await expect(
+      p.parseStructured({
+        model: 'm',
+        instructions: 'x',
+        input: 'y',
+        schema: { type: 'object' },
+      }),
+    ).rejects.toBeInstanceOf(ProviderError);
+  });
+
+  it('流式解析 content_block_delta', async () => {
+    handlers.push(() =>
+      sse([
+        'event: message_start\ndata: {"type":"message_start","message":{"usage":{"input_tokens":4}}}\n\n',
+        'data: {"type":"content_block_delta","delta":{"text":"你"}}\n\n',
+        'data: {"type":"content_block_delta","delta":{"text":"好"}}\n\n',
+        'data: {"type":"message_delta","usage":{"output_tokens":2}}\n\n',
+      ]),
+    );
+    const p = new AnthropicProvider(cfg());
+    const deltas: string[] = [];
+    const r = await p.stream(
+      { model: 'm', messages: [{ role: 'user', content: '嗨' }] },
+      (d) => deltas.push(d),
+    );
+    expect(deltas).toEqual(['你', '好']);
+    expect(r.text).toBe('你好');
+  });
+
+  it('listModels 过滤空值', async () => {
+    handlers.push((url) =>
+      url.endsWith('/models')
+        ? json({ data: [{ id: 'a' }, { id: '' }, {}] })
+        : null,
+    );
+    const p = new AnthropicProvider(cfg());
+    expect(await p.listModels()).toEqual(['a']);
+  });
+});
+
+describe('OpenAI 兼容适配器', () => {
+  const schema = {
+    type: 'object' as const,
+    properties: { ok: { type: 'boolean' as const } },
+    required: ['ok'],
+  };
+
+  it('函数调用成功 → level = tool', async () => {
+    handlers.push(() =>
+      json({
+        choices: [
+          {
+            message: {
+              tool_calls: [{ function: { name: 'emit', arguments: '{"ok":true}' } }],
+            },
+          },
+        ],
+        usage: { prompt_tokens: 8, completion_tokens: 4 },
+      }),
+    );
+    const p = new OpenAICompatibleProvider(cfg({ protocol: 'openai' }));
+    const r = await p.parseStructured({ model: 'm', instructions: 'x', input: 'y', schema });
+    expect(r.level).toBe('tool');
+    expect(r.value).toEqual({ ok: true });
+    expect(r.usage).toEqual({ inputTokens: 8, outputTokens: 4 });
+  });
+
+  it('工具被拒（400）→ 走 response_format → level = json_schema', async () => {
+    handlers.push((_url, body) => {
+      if (body.tools) return json({ error: 'tools not supported' }, 400);
+      if (body.response_format) {
+        return json({ choices: [{ message: { content: '{"ok":true}' } }] });
+      }
+      return json({ choices: [{ message: { content: '{"ok":true}' } }] });
+    });
+    const p = new OpenAICompatibleProvider(cfg({ protocol: 'openai' }));
+    const r = await p.parseStructured({ model: 'm', instructions: 'x', input: 'y', schema });
+    expect(r.level).toBe('json_schema');
+  });
+
+  it('坏 JSON 靠修补器救回 → level = repair', async () => {
+    handlers.push((_url, body) => {
+      if (body.tools) return json({ error: 'nope' }, 400);
+      // 尾逗号 + 中文引号，前两档都解析不了
+      return json({ choices: [{ message: { content: '{"ok": true,}' } }] });
+    });
+    const p = new OpenAICompatibleProvider(cfg({ protocol: 'openai' }));
+    const r = await p.parseStructured({ model: 'm', instructions: 'x', input: 'y', schema });
+    expect(r.level).toBe('repair');
+    expect(r.value).toEqual({ ok: true });
+  });
+
+  it('全都不行 → review', async () => {
+    handlers.push(() => json({ choices: [{ message: { content: '不知道' } }] }));
+    const p = new OpenAICompatibleProvider(cfg({ protocol: 'openai' }));
+    const r = await p.parseStructured({ model: 'm', instructions: 'x', input: 'y', schema });
+    expect(r.level).toBe('review');
+    expect(r.value).toBeNull();
+  });
+
+  it('429 会重试，重试成功', async () => {
+    let n = 0;
+    handlers.push(() => {
+      n += 1;
+      if (n === 1) return json({ error: 'slow down' }, 429);
+      return json({ choices: [{ message: { content: '好' } }] });
+    });
+    const p = new OpenAICompatibleProvider(
+      cfg({ protocol: 'openai', maxRetries: 1, retryBaseDelayMs: 1 }),
+    );
+    const r = await p.complete({ model: 'm', messages: [{ role: 'user', content: '嗨' }] });
+    expect(r.text).toBe('好');
+    expect(n).toBe(2);
+  });
+
+  it('401 不重试', async () => {
+    let n = 0;
+    handlers.push(() => {
+      n += 1;
+      return json({ error: 'bad' }, 401);
+    });
+    const p = new OpenAICompatibleProvider(
+      cfg({ protocol: 'openai', maxRetries: 3, retryBaseDelayMs: 1 }),
+    );
+    await expect(
+      p.complete({ model: 'm', messages: [{ role: 'user', content: '嗨' }] }),
+    ).rejects.toBeInstanceOf(ProviderError);
+    expect(n).toBe(1);
+  });
+
+  it('流式解析 delta.content', async () => {
+    handlers.push(() =>
+      sse([
+        'data: {"choices":[{"delta":{"content":"你"}}]}\n\n',
+        'data: {"choices":[{"delta":{"content":"好"}}]}\n\n',
+        'data: [DONE]\n\n',
+      ]),
+    );
+    const p = new OpenAICompatibleProvider(cfg({ protocol: 'openai' }));
+    const deltas: string[] = [];
+    const r = await p.stream(
+      { model: 'm', messages: [{ role: 'user', content: '嗨' }] },
+      (d) => deltas.push(d),
+    );
+    expect(deltas).toEqual(['你', '好']);
+    expect(r.text).toBe('你好');
+  });
+});

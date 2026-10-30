@@ -10,6 +10,7 @@
  */
 
 import { TERMS } from '@/lib/terms';
+import { llmErrorFromStatus } from '@/lib/providers/errors';
 
 export type ProbeErrorKind =
   | 'auth'          // Key 不正确或已过期
@@ -64,52 +65,46 @@ export function isBrowser(): boolean {
 
 /**
  * 把 HTTP 状态码归类。
+ *
+ * 状态码 → 错误码的映射统一由 lib/providers/errors.ts 决定，
+ * 这里只负责把错误码翻译成面向用户的一句话与可能原因。
+ * 避免两处各写一套映射然后慢慢漂移。
  */
-export function classifyStatus(status: number): Omit<
-  ProbeFailure,
-  'raw'
-> {
-  if (status === 401) {
-    return {
-      kind: 'auth',
-      title: '鉴权失败',
-      causes: [...KEY_CAUSES],
-      tryNextCandidate: true,
-      retryable: false,
-      status,
-    };
+export function classifyStatus(status: number): Omit<ProbeFailure, 'raw'> {
+  const { code } = llmErrorFromStatus(status);
+
+  if (code === 'auth') {
+    return status === 403
+      ? {
+          kind: 'auth',
+          title: '无权访问',
+          causes: [...KEY_CAUSES, '该 Key 可能没有这个模型或端点的权限'],
+          tryNextCandidate: true,
+          retryable: false,
+          status,
+        }
+      : {
+          kind: 'auth',
+          title: '鉴权失败',
+          causes: [...KEY_CAUSES],
+          tryNextCandidate: true,
+          retryable: false,
+          status,
+        };
   }
-  if (status === 403) {
-    return {
-      kind: 'auth',
-      title: '无权访问',
-      causes: [...KEY_CAUSES, '该 Key 可能没有这个模型或端点的权限'],
-      tryNextCandidate: true,
-      retryable: false,
-      status,
-    };
-  }
-  if (status === 404) {
+
+  if (code === 'not_found') {
     return {
       kind: 'not_found',
-      title: '端点不存在',
+      title: status === 405 || status === 501 ? '该端点不支持此方法' : '端点不存在',
       causes: [...ADDRESS_CAUSES],
       tryNextCandidate: true,
       retryable: false,
       status,
     };
   }
-  if (status === 405 || status === 501) {
-    return {
-      kind: 'not_found',
-      title: '该端点不支持此方法',
-      causes: [...ADDRESS_CAUSES],
-      tryNextCandidate: true,
-      retryable: false,
-      status,
-    };
-  }
-  if (status === 429) {
+
+  if (code === 'rate_limit') {
     return {
       kind: 'rate_limit',
       title: '被限流',
@@ -119,7 +114,8 @@ export function classifyStatus(status: number): Omit<
       status,
     };
   }
-  if (status === 400 || status === 422) {
+
+  if (code === 'bad_request') {
     return {
       kind: 'bad_request',
       title: '请求被拒绝',
@@ -129,7 +125,8 @@ export function classifyStatus(status: number): Omit<
       status,
     };
   }
-  if (status === 529 || status === 503) {
+
+  if (code === 'overloaded') {
     return {
       kind: 'overloaded',
       title: '服务繁忙',
@@ -139,7 +136,8 @@ export function classifyStatus(status: number): Omit<
       status,
     };
   }
-  if (status >= 500) {
+
+  if (code === 'server' || code === 'timeout' || code === 'network') {
     return {
       kind: 'server',
       title: '服务端错误',
@@ -149,6 +147,7 @@ export function classifyStatus(status: number): Omit<
       status,
     };
   }
+
   return {
     kind: 'unknown',
     title: `未预期的响应（${status}）`,

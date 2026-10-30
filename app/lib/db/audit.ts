@@ -37,6 +37,8 @@ export interface AuditInput {
   errorCode?: string | null;
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /**
  * 追加一条审计。
  * 失败也写（带 errorCode）—— 失败也是数据流向的一部分。
@@ -45,6 +47,13 @@ export async function appendAudit(
   db: DbClient,
   input: AuditInput,
 ): Promise<void> {
+  // providerId 是外键，非 UUID（比如测试里的临时 id）会被数据库拒绝，
+  // 审计不必因此整条丢掉 —— 降级为 null，其余信息照记。
+  const providerId =
+    input.providerId && UUID_RE.test(input.providerId)
+      ? input.providerId
+      : null;
+
   await db.query(
     `insert into llm_audit (
        user_id, session_id, purpose, provider_id, provider_name, provider_tier,
@@ -58,7 +67,7 @@ export async function appendAudit(
       input.userId,
       input.sessionId ?? null,
       input.purpose,
-      input.providerId ?? null,
+      providerId,
       input.providerName,
       input.providerTier,
       input.mode,

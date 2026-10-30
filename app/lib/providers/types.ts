@@ -25,6 +25,12 @@ export type LLMErrorCode =
   | 'permission'
   | 'not_found'
   | 'network'
+  /**
+   * 浏览器跨域被拦截。
+   * 与 network 分开是因为处置完全不同：network 该重试或换网络，
+   * cors 该改走服务器转发（§32.2）。两者在浏览器里都是 TypeError。
+   */
+  | 'cors'
   | 'timeout'
   | 'rate_limit'
   | 'overloaded'
@@ -192,6 +198,8 @@ export interface ProviderConfig {
   models: Partial<Record<LLMPurpose, string>>;
   timeoutMs: number;
   maxRetries: number;
+  /** 重试退避基数（毫秒）。测试里调小以免等待 */
+  retryBaseDelayMs?: number;
   /** 触顶后提示；null 表示不限制 */
   dailyTokenBudget: number | null;
   /** 信任等级（§22.6） */

@@ -22,7 +22,8 @@ export type SyncTable =
   | 'state_log'
   | 'workout'
   | 'provider_config'
-  | 'redact_term';
+  | 'redact_term'
+  | 'capture_queue';
 
 export interface ChangeRow {
   seq: string;

@@ -13,3 +13,4 @@ export * from './metrics';
 export * from './entities';
 export * from './sync';
 export * from './audit';
+export * from './capture-queue';

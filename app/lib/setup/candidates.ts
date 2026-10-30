@@ -6,6 +6,7 @@
  */
 
 import type { Protocol } from '@/lib/providers/types';
+import { normalizeBaseUrl } from '@/lib/providers/endpoint';
 
 export const OFFICIAL_BASE_URL: Record<Protocol, string> = {
   anthropic: 'https://api.anthropic.com',
@@ -20,20 +21,9 @@ export interface ProbeCandidate {
   source: 'official' | 'custom';
 }
 
-/**
- * 拼端点。
- * 自动处理尾部斜杠，以及 baseUrl 是否已经含 /v1 —— 避免用户填错。
- */
-export function buildEndpoint(baseUrl: string, suffix: string): string {
-  const base = baseUrl.trim().replace(/\/+$/, '');
-  if (/\/v\d+$/.test(base)) return `${base}${suffix}`;
-  return `${base}/v1${suffix}`;
-}
-
-/** 把用户填的地址整理成规范形式 */
-export function normalizeBaseUrl(input: string): string {
-  return input.trim().replace(/\/+$/, '');
-}
+// 端点拼接已移到 lib/providers/endpoint.ts —— Provider 层也要用，
+// 依赖方向应该是 setup → providers，不能反过来。
+export { buildEndpoint, normalizeBaseUrl } from '@/lib/providers/endpoint';
 
 export interface CandidateOptions {
   /** 用户填的地址；留空表示用官方 */
