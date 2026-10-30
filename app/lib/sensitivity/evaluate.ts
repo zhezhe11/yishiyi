@@ -8,7 +8,7 @@
  * 依据：《人类成长助手-需求与方案.md》§24.2–§24.6、§25.4
  */
 
-import { collectValues } from '@/lib/domain/path';
+import { collectValues, getPath } from '@/lib/domain/path';
 import { policyOf } from './policy';
 import {
   bumpLevel,
@@ -151,6 +151,15 @@ export function evaluate(input: EvaluateInput): EvaluationResult {
     containsThirdPartyName = true;
     level = bumpLevel(level);
     reasons.push('thirdPartyName');
+  }
+
+  /* ⑤b 域内条件升级 —— 同字段不同取值敏感度不同（如私有仓库项目名） */
+  for (const esc of policy.escalations ?? []) {
+    const actual = getPath(input.payload, esc.when.path);
+    if (actual === esc.when.equals) {
+      level = maxLevel(level, esc.to);
+      reasons.push(`escalate:${esc.reason}`);
+    }
   }
 
   /* ⑥ 导入源基线：导入内容不得低于该基线（§24.6） */

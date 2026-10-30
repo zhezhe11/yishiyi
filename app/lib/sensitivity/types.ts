@@ -107,6 +107,16 @@ export interface DomainPolicy {
   quasiIdentifiers: string[];
   /** 该域哪些 metricKey 走聚合 */
   aggregateMetrics: string[];
+  /**
+   * 条件升级：满足条件时整条记录提到该级别。
+   * 用于"同一个字段在不同取值下敏感度不同"的情形 ——
+   * 例如私有仓库的项目名属于内部未公开信息（§24.2）。
+   */
+  escalations?: Array<{
+    when: { path: string; equals: unknown };
+    to: Level;
+    reason: string;
+  }>;
 }
 
 /** 敏感度比较：V 按最坏情况（S4）计 */

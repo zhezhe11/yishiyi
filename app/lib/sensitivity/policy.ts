@@ -239,6 +239,10 @@ export const DOMAIN_POLICIES: Record<Domain, DomainPolicy> = {
     unknownField: UNKNOWN,
     quasiIdentifiers: [],
     aggregateMetrics: ['work.count'],
+    // 私有仓库 = 内部未公开项目，项目名本身可能含客户名或内部系统名
+    escalations: [
+      { when: { path: 'visible', equals: false }, to: 'S3', reason: 'privateProject' },
+    ],
     fields: [
       { path: 'title', level: 'S0', sendMode: 'numbers', shape: 'string' },
       { path: 'workType', level: 'S1', sendMode: 'numbers', shape: 'enum',
