@@ -1,0 +1,214 @@
+'use client';
+
+/**
+ * 本地数据仓库（浏览器内 PGlite）。
+ *
+ * 数据存在 IndexedDB 里，不出设备。同一套 SQL 与服务端 Postgres 一致
+ * （§28.9 选 PGlite 的理由）。云端同步接上之后，这里会多一个 pull/push 循环。
+ */
+
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+
+import type { DbClient } from '@/lib/db/client';
+import type { RecordRow } from '@/lib/db/records';
+import type { Domain } from '@/lib/domain/types';
+
+export type StoreStatus = 'loading' | 'ready' | 'error';
+
+export interface AddRecordInput {
+  domain: Domain;
+  kind: string;
+  occurredAt: Date;
+  title: string;
+  payload: Record<string, unknown>;
+  note?: string | null;
+}
+
+export interface Store {
+  status: StoreStatus;
+  error?: string;
+  records: RecordRow[];
+  /** 首次灌入的示例数据是否还在 */
+  seeded: boolean;
+  refresh: () => Promise<void>;
+  add: (input: AddRecordInput) => Promise<void>;
+  clearAll: () => Promise<void>;
+}
+
+const Ctx = createContext<Store | null>(null);
+
+const LOCAL_EMAIL = 'local@yishiyi';
+
+export function LocalDbProvider({ children }: { children: ReactNode }) {
+  const [status, setStatus] = useState<StoreStatus>('loading');
+  const [error, setError] = useState<string>();
+  const [records, setRecords] = useState<RecordRow[]>([]);
+  const [seeded, setSeeded] = useState(false);
+
+  const dbRef = useRef<DbClient | null>(null);
+  const userIdRef = useRef<string | null>(null);
+
+  const load = useCallback(async (db: DbClient, userId: string) => {
+    const { listRecords } = await import('@/lib/db/records');
+    const rows = await listRecords(db, { userId, limit: 3000 });
+    setRecords(rows);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    (async () => {
+      try {
+        // 动态导入 —— PGlite 带 WASM，只在浏览器里加载
+        const [{ PgliteDbClient }, { migrate }, seedMod] = await Promise.all([
+          import('@/lib/db/drivers/pglite'),
+          import('@/lib/db/migrate'),
+          import('@/lib/local/seed'),
+        ]);
+
+        const db = await PgliteDbClient.create({ dataDir: 'idb://yishiyi' });
+        if (cancelled) {
+          await db.close();
+          return;
+        }
+        dbRef.current = db;
+
+        await migrate(db);
+
+        // 本地用户（还没有登录体系）
+        const existing = await db.query<{ id: string }>(
+          'select id from app_user where email = $1',
+          [LOCAL_EMAIL],
+        );
+        let userId = existing[0]?.id;
+        if (!userId) {
+          const created = await db.query<{ id: string }>(
+            `insert into app_user (email, display_name, track)
+             values ($1, '我', 'career') returning id`,
+            [LOCAL_EMAIL],
+          );
+          userId = created[0].id;
+        }
+        userIdRef.current = userId;
+
+        const didSeed = await seedMod.seedIfEmpty(db, userId);
+        if (cancelled) return;
+        setSeeded(didSeed);
+
+        await load(db, userId);
+        if (!cancelled) setStatus('ready');
+      } catch (err) {
+        if (cancelled) return;
+        setError(err instanceof Error ? err.message : String(err));
+        setStatus('error');
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [load]);
+
+  const refresh = useCallback(async () => {
+    const db = dbRef.current;
+    const userId = userIdRef.current;
+    if (db && userId) await load(db, userId);
+  }, [load]);
+
+  const add = useCallback(
+    async (input: AddRecordInput) => {
+      const db = dbRef.current;
+      const userId = userIdRef.current;
+      if (!db || !userId) throw new Error('本地数据库还没准备好');
+
+      const [
+        { insertRecord },
+        { evaluate },
+        { POLICY_VERSION },
+        { redact },
+      ] = await Promise.all([
+        import('@/lib/db/records'),
+        import('@/lib/sensitivity/evaluate'),
+        import('@/lib/sensitivity/policy'),
+        import('@/lib/redact'),
+      ]);
+
+      // 写入前扫一遍将要落库的文本，判定才算数
+      const scan = redact(
+        [input.title, input.note ?? '', ...stringValues(input.payload)].join(' '),
+        { providerId: 'local' },
+      );
+
+      const verdict = evaluate({
+        domain: input.domain,
+        payload: input.payload,
+        note: input.note ?? null,
+        source: { type: 'manual' },
+        providerTier: 'trusted',
+        redact: { counts: scan.counts, personCount: scan.personCount },
+      });
+
+      await insertRecord(db, {
+        userId,
+        domain: input.domain,
+        kind: input.kind,
+        occurredAt: input.occurredAt,
+        title: input.title,
+        note: input.note ?? null,
+        payload: input.payload,
+        confidence: 1,
+        verdict,
+        policyVersion: POLICY_VERSION,
+        source: 'manual',
+      });
+
+      setSeeded(false);
+      await load(db, userId);
+    },
+    [load],
+  );
+
+  const clearAll = useCallback(async () => {
+    const db = dbRef.current;
+    const userId = userIdRef.current;
+    if (!db || !userId) return;
+    await db.query(
+      `update record set deleted_at = now(), updated_at = now()
+        where user_id = $1 and deleted_at is null`,
+      [userId],
+    );
+    setSeeded(false);
+    await load(db, userId);
+  }, [load]);
+
+  const value = useMemo<Store>(
+    () => ({ status, error, records, seeded, refresh, add, clearAll }),
+    [status, error, records, seeded, refresh, add, clearAll],
+  );
+
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+export function useStore(): Store {
+  const ctx = useContext(Ctx);
+  if (!ctx) throw new Error('useStore 必须在 LocalDbProvider 内使用');
+  return ctx;
+}
+
+function stringValues(v: unknown): string[] {
+  if (typeof v === 'string') return [v];
+  if (Array.isArray(v)) return v.flatMap(stringValues);
+  if (v && typeof v === 'object') {
+    return Object.values(v as Record<string, unknown>).flatMap(stringValues);
+  }
+  return [];
+}

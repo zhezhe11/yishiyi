@@ -1,26 +1,14 @@
-@import "tailwindcss";
+/* 设计稿的样式在 design.css 里，这里只放应用层的少量补充 */
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
+/* Next 的根节点要撑满 */
+html,
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  height: 100%;
+}
+
+/* 设计稿用 body::before 画背景光晕，Next 的 body 上也会生效，无需重复 */
+
+/* 图表内外链的默认下划线去掉 */
+a {
+  text-decoration: none;
 }

@@ -194,6 +194,17 @@ export const DOMAIN_FIELD_SCHEMAS: Record<Domain, JSONSchema> = {
     },
   },
 
+  body: {
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+      weightKg: { type: 'number', minimum: 20, maximum: 400 },
+      bodyFatPct: { type: 'number', minimum: 1, maximum: 70 },
+      restingHr: { type: 'integer', minimum: 25, maximum: 220 },
+      note: { type: 'string', maxLength: 2000 },
+    },
+  },
+
   sport: {
     type: 'object',
     additionalProperties: false,
@@ -247,7 +258,13 @@ export const DOMAIN_FIELD_SCHEMAS: Record<Domain, JSONSchema> = {
       level: SCALE_1_5,
       source: { type: 'string', enum: ['learn', 'practice', 'use'] },
       evidence: { type: 'array', items: { type: 'string', maxLength: 200 } },
-      note: { type: 'string', maxLength: 2000 },
+      // ── 学习记录用（设计稿的「学习」视图）──
+      /** 主题路径，如「技术 > 后端 > Rust」 */
+      topicPath: { type: 'string', maxLength: 200 },
+      durationMin: { type: 'number', minimum: 0, maximum: 1440 },
+      /** 进度 0–100 */
+      progress: { type: 'number', minimum: 0, maximum: 100 },
+      note: { type: 'string', maxLength: 4000 },
     },
   },
 
@@ -354,6 +371,28 @@ export const DOMAIN_FIELD_SCHEMAS: Record<Domain, JSONSchema> = {
       /** 是否公开可见 —— 内部未公开项目属于 S3 敏感 */
       visible: { type: 'boolean' },
       detail: { type: 'string', maxLength: 2000 },
+    },
+  },
+
+  trend: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['title'],
+    properties: {
+      title: { type: 'string', maxLength: 200 },
+      /** 社会趋势 / 个人处境 */
+      scope: { type: 'string', enum: ['society', 'personal'] },
+      /** 时间跨度 */
+      horizon: { type: 'string', enum: ['near', 'mid', 'long'] },
+      status: {
+        type: 'string',
+        enum: ['tracking', 'confirmed', 'dropped'],
+      },
+      /** 0–100 的把握度 */
+      confidence: { type: 'number', minimum: 0, maximum: 100 },
+      /** 这条趋势对「我」意味着什么 */
+      implication: { type: 'string', maxLength: 1000 },
+      detail: { type: 'string', maxLength: 4000 },
     },
   },
 };

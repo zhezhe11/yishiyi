@@ -131,6 +131,7 @@ function fieldLabel(path: string): string {
 function defaultKind(domain: Domain): string {
   const kinds: Record<Domain, string> = {
     state: 'mood',
+    body: 'weight',
     sport: 'other',
     stage: 'stage',
     skill: 'skill_level',
@@ -140,6 +141,7 @@ function defaultKind(domain: Domain): string {
     social: 'meet',
     goal: 'goal',
     work: 'project',
+    trend: 'observation',
   };
   return kinds[domain];
 }

@@ -56,6 +56,24 @@ export const DOMAIN_POLICIES: Record<Domain, DomainPolicy> = {
     ],
   },
 
+  /* ── 身体：体重 / 体脂 / 静息心率（设计稿的「体重追踪」）──── */
+  body: {
+    domain: 'body',
+    baseLevel: 'S2',
+    unknownField: UNKNOWN,
+    quasiIdentifiers: [],
+    aggregateMetrics: ['body.weight', 'body.fat_pct', 'body.resting_hr'],
+    fields: [
+      { path: 'weightKg', level: 'S2', sendMode: 'aggregate', shape: 'number',
+        metricKey: 'body.weight', unit: 'kg' },
+      { path: 'bodyFatPct', level: 'S2', sendMode: 'aggregate', shape: 'number',
+        metricKey: 'body.fat_pct', unit: '%' },
+      { path: 'restingHr', level: 'S1', sendMode: 'aggregate', shape: 'number',
+        metricKey: 'body.resting_hr', unit: 'bpm' },
+      { path: 'note', ...freeText },
+    ],
+  },
+
   /* ── 运动：训练与大事件 ─────────────────────────────────── */
   sport: {
     domain: 'sport',
@@ -119,6 +137,11 @@ export const DOMAIN_POLICIES: Record<Domain, DomainPolicy> = {
       { path: 'source', level: 'S1', sendMode: 'numbers', shape: 'enum',
         enumValues: ['learn', 'practice', 'use'] },
       { path: 'evidence', level: 'S1', sendMode: 'numbers', shape: 'array' },
+      // 学习记录（设计稿「学习」视图）
+      { path: 'topicPath', level: 'S0', sendMode: 'numbers', shape: 'string' },
+      { path: 'durationMin', level: 'S1', sendMode: 'numbers', shape: 'number',
+        metricKey: 'skill.study_minutes', unit: 'min' },
+      { path: 'progress', level: 'S1', sendMode: 'numbers', shape: 'number' },
       { path: 'note', ...freeText },
     ],
   },
@@ -251,6 +274,29 @@ export const DOMAIN_POLICIES: Record<Domain, DomainPolicy> = {
       { path: 'publishedAt', level: 'S1', sendMode: 'numbers', shape: 'date' },
       // visible=false 表示内部未公开项目 —— 风险在 detail 里，由自由文本判定
       { path: 'visible', level: 'S0', sendMode: 'numbers', shape: 'boolean' },
+      { path: 'detail', ...freeText },
+    ],
+  },
+
+  /* ── 未来趋势（设计稿「未来趋势」视图）───────────────────── */
+  trend: {
+    domain: 'trend',
+    baseLevel: 'S2',
+    unknownField: UNKNOWN,
+    quasiIdentifiers: [],
+    aggregateMetrics: [],
+    fields: [
+      // 趋势标题常常就是对「我」的判断（"AI 应用层成为新入口"），按私密处理
+      { path: 'title', level: 'S2', sendMode: 'masked', shape: 'string' },
+      { path: 'scope', level: 'S0', sendMode: 'numbers', shape: 'enum',
+        enumValues: ['society', 'personal'] },
+      { path: 'horizon', level: 'S0', sendMode: 'numbers', shape: 'enum',
+        enumValues: ['near', 'mid', 'long'] },
+      { path: 'status', level: 'S0', sendMode: 'numbers', shape: 'enum',
+        enumValues: ['tracking', 'confirmed', 'dropped'] },
+      { path: 'confidence', level: 'S1', sendMode: 'numbers', shape: 'number',
+        metricKey: 'trend.confidence', unit: '%' },
+      { path: 'implication', ...freeText },
       { path: 'detail', ...freeText },
     ],
   },

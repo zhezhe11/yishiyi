@@ -1,0 +1,359 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+
+import { Modal } from './Modal';
+import { useToast } from './toast';
+import { useStore, type AddRecordInput } from '@/lib/local/store';
+import { DOMAIN_META } from '@/lib/local/presentation';
+import { policyOf } from '@/lib/sensitivity/policy';
+import { DOMAIN_FIELD_SCHEMAS } from '@/lib/llm/schemas/envelope';
+import { DOMAIN_KINDS, type Domain } from '@/lib/domain/types';
+import type { FieldPolicy } from '@/lib/sensitivity/types';
+
+/**
+ * 快速记录 —— 字段由域策略驱动。
+ *
+ * 新增域或改字段时不用动这个组件：表单自己会长出来。
+ */
+
+const DOMAINS: Domain[] = [
+  'sport',
+  'body',
+  'state',
+  'skill',
+  'reading',
+  'geo',
+  'stage',
+  'trend',
+  'social',
+  'goal',
+  'work',
+  'finance',
+];
+
+/** 这些字段由表单单独处理，不渲染成普通输入 */
+const SKIP = new Set(['occurredAt', 'note']);
+
+export function QuickAdd({
+  open,
+  onClose,
+  initialDomain = 'sport',
+}: {
+  open: boolean;
+  onClose: () => void;
+  initialDomain?: Domain;
+}) {
+  const { add } = useStore();
+  const toast = useToast();
+
+  const [domain, setDomain] = useState<Domain>(initialDomain);
+  const [kind, setKind] = useState<string>(DOMAIN_KINDS[initialDomain][0]);
+  const [title, setTitle] = useState('');
+  const [note, setNote] = useState('');
+  const [when, setWhen] = useState(() => todayInput());
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+
+  const fields = useMemo(
+    () =>
+      policyOf(domain).fields.filter(
+        (f) => !SKIP.has(f.path) && !f.freeTextCarrier,
+      ),
+    [domain],
+  );
+
+  const required = useMemo(() => {
+    const req = DOMAIN_FIELD_SCHEMAS[domain]?.required ?? [];
+    return new Set(req as string[]);
+  }, [domain]);
+
+  function switchDomain(next: Domain) {
+    setDomain(next);
+    setKind(DOMAIN_KINDS[next][0]);
+    setValues({});
+  }
+
+  async function submit() {
+    const payload: Record<string, unknown> = {};
+    for (const f of fields) {
+      const raw = values[f.path];
+      if (raw === undefined || raw === '') continue;
+      const v = coerce(f, raw);
+      if (v !== undefined) payload[f.path] = v;
+    }
+
+    // 有些域把标题也存进 payload
+    if ('title' in (DOMAIN_FIELD_SCHEMAS[domain]?.properties ?? {}) && title) {
+      payload.title = title;
+    }
+    if (domain === 'skill' && !payload.name && title) payload.name = title;
+    if (domain === 'reading' && title) payload.title = title;
+
+    const record: AddRecordInput = {
+      domain,
+      kind,
+      occurredAt: new Date(`${when}T12:00:00`),
+      title: title || defaultTitle(domain),
+      payload,
+      note: note || null,
+    };
+
+    setBusy(true);
+    try {
+      await add(record);
+      toast.show('已记录，数据存在这台设备上');
+      setTitle('');
+      setNote('');
+      setValues({});
+      onClose();
+    } catch (err) {
+      toast.show(err instanceof Error ? err.message : '记录失败');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="新建记录"
+      sub="QUICK ADD"
+      footer={
+        <>
+          <span className="hint">只存在本机浏览器</span>
+          <div className="right">
+            <button className="btn" onClick={onClose}>
+              取消
+            </button>
+            <button className="btn btn-primary" onClick={submit} disabled={busy}>
+              {busy ? '保存中…' : '保存'}
+            </button>
+          </div>
+        </>
+      }
+    >
+      <div>
+        <div className="field-l">记录到</div>
+        <div className="chips">
+          {DOMAINS.map((d) => (
+            <button
+              key={d}
+              className={`chip${d === domain ? ' on' : ''}`}
+              onClick={() => switchDomain(d)}
+              type="button"
+            >
+              {DOMAIN_META[d].label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="row-2">
+        <div>
+          <div className="field-l">具体类型</div>
+          <select
+            className="input"
+            value={kind}
+            onChange={(e) => setKind(e.target.value)}
+          >
+            {DOMAIN_KINDS[domain].map((k) => (
+              <option key={k} value={k}>
+                {k}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <div className="field-l">时间</div>
+          <input
+            className="input"
+            type="date"
+            value={when}
+            onChange={(e) => setWhen(e.target.value)}
+          />
+        </div>
+      </div>
+
+      <div>
+        <div className="field-l">
+          标题 {required.size > 0 ? <span className="req">*</span> : null}
+        </div>
+        <input
+          className="input"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          placeholder={placeholderFor(domain)}
+        />
+      </div>
+
+      <div className="row-2">
+        {fields.map((f) => (
+          <div key={f.path}>
+            <div className="field-l">
+              {labelOf(f.path)}
+              {required.has(f.path) ? <span className="req">*</span> : null}
+            </div>
+            {f.shape === 'enum' ? (
+              <select
+                className="input"
+                value={values[f.path] ?? ''}
+                onChange={(e) =>
+                  setValues((v) => ({ ...v, [f.path]: e.target.value }))
+                }
+              >
+                <option value="">—</option>
+                {(f.enumValues ?? []).map((o) => (
+                  <option key={o} value={o}>
+                    {enumLabel(f.path, o)}
+                  </option>
+                ))}
+              </select>
+            ) : f.shape === 'boolean' ? (
+              <div className="seg">
+                <button
+                  type="button"
+                  className={values[f.path] === 'true' ? 'on' : ''}
+                  onClick={() => setValues((v) => ({ ...v, [f.path]: 'true' }))}
+                >
+                  是
+                </button>
+                <button
+                  type="button"
+                  className={values[f.path] === 'false' ? 'on' : ''}
+                  onClick={() => setValues((v) => ({ ...v, [f.path]: 'false' }))}
+                >
+                  否
+                </button>
+              </div>
+            ) : (
+              <div className="input-wrap">
+                <input
+                  className="input"
+                  inputMode={f.shape === 'number' || f.shape === 'money' ? 'decimal' : 'text'}
+                  value={values[f.path] ?? ''}
+                  onChange={(e) =>
+                    setValues((v) => ({ ...v, [f.path]: e.target.value }))
+                  }
+                  placeholder={f.shape === 'number' || f.shape === 'money' ? '0' : ''}
+                />
+                {f.unit ? <span className="unit">{f.unit}</span> : null}
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+
+      <div>
+        <div className="field-l">备注</div>
+        <textarea
+          className="input"
+          rows={2}
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          placeholder="今天发生了什么、状态如何…"
+        />
+      </div>
+    </Modal>
+  );
+}
+
+function coerce(f: FieldPolicy, raw: string): unknown {
+  switch (f.shape) {
+    case 'number':
+    case 'money': {
+      const n = Number(raw.replace(/[^\d.\-]/g, ''));
+      return Number.isFinite(n) ? n : undefined;
+    }
+    case 'boolean':
+      return raw === 'true';
+    case 'array':
+      return raw.split(/[,;、]/).map((s) => s.trim()).filter(Boolean);
+    default:
+      return raw;
+  }
+}
+
+function todayInput(): string {
+  const d = new Date();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${d.getFullYear()}-${m}-${day}`;
+}
+
+function defaultTitle(domain: Domain): string {
+  return DOMAIN_META[domain].label;
+}
+
+function placeholderFor(domain: Domain): string {
+  const map: Partial<Record<Domain, string>> = {
+    sport: '硬拉 120kg、跑了 5 公里…',
+    body: '晨起体重',
+    skill: 'Rust 所有权模型',
+    reading: '读完《…》',
+    geo: '泉州',
+    trend: 'AI 应用层成为新入口',
+    stage: '搬到杭州',
+    social: '和老周吃饭',
+  };
+  return map[domain] ?? '';
+}
+
+function labelOf(path: string): string {
+  const map: Record<string, string> = {
+    weightKg: '体重',
+    bodyFatPct: '体脂率',
+    restingHr: '静息心率',
+    sport: '运动类型',
+    distanceKm: '距离',
+    durationMin: '时长',
+    rpe: '强度 RPE',
+    isPb: '是否 PR',
+    mood: '情绪 1–5',
+    sleepHours: '睡眠小时',
+    energy: '精力 1–5',
+    stress: '压力 1–5',
+    name: '名称',
+    category: '类别',
+    level: '熟练度 1–5',
+    source: '来源',
+    topicPath: '主题路径',
+    progress: '进度 %',
+    author: '作者',
+    status: '状态',
+    rating: '评分',
+    pages: '页数',
+    place: '地点',
+    country: '国家',
+    purpose: '目的',
+    days: '停留天数',
+    personName: '对方',
+    relation: '关系',
+    activity: '活动',
+    scope: '作用域',
+    horizon: '时间跨度',
+    confidence: '把握度 %',
+    visible: '公开',
+    workType: '类型',
+  };
+  return map[path] ?? path;
+}
+
+function enumLabel(path: string, value: string): string {
+  const map: Record<string, Record<string, string>> = {
+    sport: { run: '跑步', lift: '力量训练', swim: '游泳', cycle: '骑行', walk: '步行', other: '其他' },
+    category: { hard: '技术', soft: '软技能', domain: '领域' },
+    source: { learn: '学习', practice: '练习', use: '使用' },
+    status: { reading: '在读', finished: '读完', abandoned: '弃读', want: '想读', tracking: '追踪中', confirmed: '已验证', dropped: '已放弃' },
+    placeType: { city: '城市', country: '国家', region: '地区', venue: '场所' },
+    purpose: { live: '居住', work: '工作', study: '读书', travel: '旅行', other: '其他' },
+    activity: { meet: '见面', call: '通话', event: '活动', conflict: '冲突', milestone: '里程碑', review: '复盘' },
+    scope: { society: '社会', personal: '个人' },
+    horizon: { near: '近期', mid: '中期', long: '长期' },
+    workType: { article: '文章', code: '代码', talk: '演讲', certificate: '证书', course: '课程', project: '项目' },
+    track: { student: '学业', career: '职场' },
+    type: { income: '收入', expense: '支出', invest: '投资' },
+  };
+  return map[path]?.[value] ?? value;
+}

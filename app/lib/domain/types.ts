@@ -7,18 +7,20 @@
  * 依据：《人类成长助手-需求与方案.md》§2 十域、§14.2 实体模型、§16.1 解析信封
  */
 
-/** 十个数据域 */
+/** 十二个数据域（在 §2 十域基础上，按 UI 设计稿新增 body / trend） */
 export type Domain =
   | 'state'    // 状态：情绪 / 睡眠 / 精力
+  | 'body'     // 身体：体重 / 体脂 / 静息心率（设计稿的「体重追踪」）
   | 'sport'    // 运动：训练 / 大事件
   | 'stage'    // 成长轨迹：学业 / 职业双轨
-  | 'skill'    // 技能集
+  | 'skill'    // 技能集（含学习记录）
   | 'geo'      // 地理：到访 / 居住
   | 'reading'  // 阅读
   | 'finance'  // 财务
   | 'social'   // 人际与关键事件
   | 'goal'     // 目标与习惯
-  | 'work';    // 作品与输出
+  | 'work'     // 作品与输出
+  | 'trend';   // 未来趋势（设计稿的「未来趋势」视图）
 
 /** 实体类型，对应 entity.type 列 */
 export type EntityType =
@@ -38,6 +40,7 @@ export type EntityType =
  */
 export const DOMAIN_KINDS: Record<Domain, readonly string[]> = {
   state: ['mood', 'sleep', 'energy'],
+  body: ['weight', 'bodyfat', 'resting_hr'],
   sport: ['run', 'lift', 'swim', 'cycle', 'walk', 'other'],
   stage: ['stage', 'milestone'],
   skill: ['skill_practice', 'skill_level'],
@@ -47,6 +50,7 @@ export const DOMAIN_KINDS: Record<Domain, readonly string[]> = {
   social: ['meet', 'event', 'review'],
   goal: ['goal', 'habit_checkin'],
   work: ['publish', 'talk', 'cert', 'course', 'project'],
+  trend: ['observation', 'signal'],
 };
 
 /** 判断一个 kind 是否属于该域 */

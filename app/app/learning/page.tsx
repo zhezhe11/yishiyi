@@ -1,0 +1,326 @@
+'use client';
+
+import { useEffect, useMemo, useState } from 'react';
+
+import { Icon } from '@/components/ui/Icon';
+import { QuickAdd } from '@/components/ui/QuickAdd';
+import { useStore } from '@/lib/local/store';
+import {
+  byDomain,
+  newestFirst,
+  num,
+  occurredAt,
+  payloadOf,
+  relativeTime,
+  str,
+  sumBy,
+} from '@/lib/local/derive';
+import { SKILL_CATEGORY } from '@/lib/local/presentation';
+import type { RecordRow } from '@/lib/db/records';
+
+type Tab = 'records' | 'skills';
+
+export default function LearningPage() {
+  const { records, status } = useStore();
+  const [tab, setTab] = useState<Tab>('records');
+  const [adding, setAdding] = useState(false);
+
+  // 总览页的「我的技能」卡片带 ?tab=skills 进来，挂载时读一次
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 只在挂载时同步一次 URL，之后由用户点击控制
+    if (q.get('tab') === 'skills') setTab('skills');
+  }, []);
+
+  const view = useMemo(
+    () => (status === 'ready' ? buildView(records) : null),
+    [records, status],
+  );
+
+  if (!view) return <Loading />;
+
+  return (
+    <>
+      <div className="page-head">
+        <div>
+          <h1>学习</h1>
+          <p>学习记录 + 技能树，一条链走完「学了什么 → 会了什么」</p>
+        </div>
+        <div className="actions">
+          <button className="btn" onClick={() => setAdding(true)}>
+            + 记一笔学习
+          </button>
+          <button
+            className="btn btn-primary"
+            onClick={() => setTab(tab === 'skills' ? 'records' : 'skills')}
+          >
+            <Icon name={tab === 'skills' ? 'bookOpen' : 'sparkle'} strokeWidth={1.8} />
+            {tab === 'skills' ? '看学习记录' : '看我的技能'}
+          </button>
+        </div>
+      </div>
+
+      <div className="tabs">
+        <button
+          className={tab === 'records' ? 'on' : ''}
+          onClick={() => setTab('records')}
+        >
+          学习记录 <span className="num">{view.practices.length}</span>
+        </button>
+        <button
+          className={tab === 'skills' ? 'on' : ''}
+          onClick={() => setTab('skills')}
+        >
+          我的技能 <span className="num">{view.skills.length}</span>
+        </button>
+      </div>
+
+      {tab === 'records' ? (
+        <div className="cols-2">
+          <div className="card pad" style={{ padding: '16px 20px' }}>
+            <div className="card-h">
+              <h3>最近记录</h3>
+              <span className="sub">SORT · DATE DESC</span>
+            </div>
+            <div className="acts" style={{ margin: '0 -6px' }}>
+              {view.practices.length === 0 ? (
+                <p style={{ color: 'var(--txt-3)', fontSize: 13 }}>还没有学习记录。</p>
+              ) : (
+                view.practices.slice(0, 8).map((r) => {
+                  const p = payloadOf(r);
+                  const progress = num(p, 'progress');
+                  const minutes = num(p, 'durationMin');
+                  return (
+                    <div className="rec" key={r.id}>
+                      <div className="rec-date">
+                        <b>{occurredAt(r).getDate()}</b>
+                        {occurredAt(r).getMonth() + 1}月
+                      </div>
+                      <div className="rec-body">
+                        <div className="rec-title">{r.title ?? str(p, 'name')}</div>
+                        {r.note ? <div className="rec-note">{r.note}</div> : null}
+                        <div className="rec-meta">
+                          {str(p, 'topicPath') ? (
+                            <span className="badge b-blue">{str(p, 'topicPath')}</span>
+                          ) : null}
+                          {minutes ? <span>{minutes} MIN</span> : null}
+                          {progress !== null ? <span>进度 {progress}%</span> : null}
+                        </div>
+                        {progress !== null ? (
+                          <div className="progress-line" style={{ marginTop: 8 }}>
+                            <i style={{ width: `${Math.min(100, progress)}%` }} />
+                          </div>
+                        ) : null}
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+
+          <div className="card pad">
+            <div className="card-h">
+              <h3>学习投入</h3>
+              <span className="sub">TOPIC TREE</span>
+            </div>
+            <div className="mm-code" style={{ maxHeight: 260 }}>
+              {view.topicTree.length === 0 ? (
+                '还没有主题'
+              ) : (
+                view.topicTree.map((t) => (
+                  <div key={t.path}>
+                    {`${t.path}\n`}
+                    <span className="c">{`    ${t.minutes} 分钟 · ${t.count} 次\n`}</span>
+                  </div>
+                ))
+              )}
+            </div>
+            <div className="ai-bar">
+              <span className="lab">TOTAL</span>
+              <span style={{ fontFamily: 'var(--mono)', fontSize: 13 }}>
+                {view.totalMinutes} 分钟
+              </span>
+              <span style={{ marginLeft: 'auto', color: 'var(--txt-3)', fontSize: 11 }}>
+                近 30 天 {view.last30Minutes} 分钟
+              </span>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="cols-2b">
+          {view.skills.map((s) => (
+            <div className="skill" key={s.name}>
+              <div className="skill-h">
+                <h4>{s.name}</h4>
+                <span className={`badge ${s.category === 'hard' ? 'b-blue' : 'b-purple'}`}>
+                  {SKILL_CATEGORY[s.category] ?? '技能'}
+                </span>
+                <div className="lvl">
+                  {[1, 2, 3, 4, 5].map((i) => (
+                    <i key={i} className={i <= s.level ? 'on' : ''} />
+                  ))}
+                  <span>{levelLabel(s.level)}</span>
+                </div>
+              </div>
+              <div className="path">
+                <div className="p now">
+                  <div className="k">现状</div>
+                  <div className="v">{s.now || '—'}</div>
+                </div>
+                <div className="arrow">›</div>
+                <div className="p next">
+                  <div className="k">最近一次</div>
+                  <div className="v">{s.lastTitle || '—'}</div>
+                </div>
+                <div className="arrow">›</div>
+                <div className="p goal">
+                  <div className="k">累计投入</div>
+                  <div className="v">{s.minutes} 分钟</div>
+                </div>
+              </div>
+              <div className="skill-f">
+                <span>{s.count} 条记录</span>
+                <span>·</span>
+                <span>
+                  {s.lastAt ? relativeTime(s.lastAt) : '—'}
+                </span>
+                <div className="right">
+                  <span className="badge b-gray">
+                    {s.evidence} 条证据
+                  </span>
+                </div>
+              </div>
+            </div>
+          ))}
+
+          <div
+            className="skill"
+            style={{
+              borderStyle: 'dashed',
+              background: 'transparent',
+              display: 'grid',
+              placeItems: 'center',
+              minHeight: 200,
+            }}
+          >
+            <button
+              onClick={() => setAdding(true)}
+              style={{
+                color: 'var(--txt-3)',
+                fontSize: 12.5,
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: 8,
+              }}
+            >
+              <span
+                style={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: '50%',
+                  border: '1px dashed var(--line-2)',
+                  display: 'grid',
+                  placeItems: 'center',
+                  fontSize: 16,
+                }}
+              >
+                +
+              </span>
+              添加一项技能
+            </button>
+          </div>
+        </div>
+      )}
+
+      <QuickAdd open={adding} onClose={() => setAdding(false)} initialDomain="skill" />
+    </>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+
+function levelLabel(level: number): string {
+  return ['', '入门', '熟悉', '熟练', '精通', '专家'][level] ?? '入门';
+}
+
+function buildView(records: RecordRow[]) {
+  const skill = byDomain(records, 'skill');
+  const practices = newestFirst(skill.filter((r) => r.kind === 'skill_practice'));
+  const levels = skill.filter((r) => r.kind === 'skill_level');
+
+  const byName = new Map<string, RecordRow[]>();
+  for (const r of practices) {
+    const name = str(payloadOf(r), 'name') ?? '未归类';
+    const list = byName.get(name) ?? [];
+    list.push(r);
+    byName.set(name, list);
+  }
+
+  const latestLevel = new Map<string, number>();
+  for (const r of levels) {
+    const name = str(payloadOf(r), 'name');
+    const lv = num(payloadOf(r), 'level');
+    if (name && lv !== null) latestLevel.set(name, Math.max(latestLevel.get(name) ?? 0, lv));
+  }
+
+  const skills = [...byName.entries()]
+    .map(([name, list]) => {
+      const sorted = newestFirst(list);
+      const last = sorted[0];
+      const p = payloadOf(last);
+      return {
+        name,
+        category: str(p, 'category') ?? 'hard',
+        level: latestLevel.get(name) ?? num(p, 'level') ?? 3,
+        now: str(p, 'topicPath') ?? '',
+        lastTitle: last.title ?? '',
+        minutes: Math.round(sumBy(list, (r) => num(payloadOf(r), 'durationMin'))),
+        count: list.length,
+        lastAt: occurredAt(last),
+        evidence: (p.evidence as unknown[] | undefined)?.length ?? 0,
+      };
+    })
+    .sort((a, b) => b.minutes - a.minutes);
+
+  const topicMinutes = new Map<string, { minutes: number; count: number }>();
+  for (const r of practices) {
+    const path = str(payloadOf(r), 'topicPath') ?? '未分类';
+    const acc = topicMinutes.get(path) ?? { minutes: 0, count: 0 };
+    acc.minutes += num(payloadOf(r), 'durationMin') ?? 0;
+    acc.count += 1;
+    topicMinutes.set(path, acc);
+  }
+
+  const topicTree = [...topicMinutes.entries()]
+    .map(([path, v]) => ({ path, ...v }))
+    .sort((a, b) => b.minutes - a.minutes);
+
+  const last30 = practices.filter(
+    (r) => occurredAt(r).getTime() > Date.now() - 30 * 86_400_000,
+  );
+
+  return {
+    practices,
+    skills,
+    topicTree,
+    totalMinutes: Math.round(
+      sumBy(practices, (r) => num(payloadOf(r), 'durationMin')),
+    ),
+    last30Minutes: Math.round(
+      sumBy(last30, (r) => num(payloadOf(r), 'durationMin')),
+    ),
+  };
+}
+
+function Loading() {
+  return (
+    <div className="page-head">
+      <div>
+        <h1>学习</h1>
+        <p>正在打开本地数据库…</p>
+      </div>
+    </div>
+  );
+}

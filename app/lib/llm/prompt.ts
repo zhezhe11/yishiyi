@@ -48,15 +48,17 @@ export function wrapUserText(text: string): string {
 function domainLabel(domain: Domain): string {
   const labels: Record<Domain, string> = {
     state: '状态',
+    body: '身体',
     sport: '运动',
     stage: '成长轨迹',
-    skill: '技能',
+    skill: '技能与学习',
     geo: '地理',
     reading: '阅读',
     finance: '财务',
     social: '人际与关键事件',
     goal: '目标与习惯',
     work: '作品与输出',
+    trend: '未来趋势',
   };
   return labels[domain];
 }
