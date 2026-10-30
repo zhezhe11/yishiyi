@@ -30,3 +30,21 @@ a {
 .nav::-webkit-scrollbar {
   width: 0;
 }
+/* 合并后每个视图自己的操作行（原本在 page-head 里） */
+.view-tools {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  margin: -4px 0 14px;
+  flex-wrap: wrap;
+}
+
+/* 合并页的标签行，标签多时允许横向滚动 */
+.tabs {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tabs::-webkit-scrollbar {
+  height: 0;
+}

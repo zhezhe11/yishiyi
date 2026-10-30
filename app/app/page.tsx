@@ -255,7 +255,7 @@ function buildModules(records: RecordRow[]): ModuleCard[] {
     {
       key: 'fitness',
       name: '健身',
-      href: '/fitness',
+      href: '/body',
       icon: 'dumbbell',
       count: sport.length,
       desc: lastSport?.title ?? '还没有训练记录',
@@ -264,7 +264,7 @@ function buildModules(records: RecordRow[]): ModuleCard[] {
     {
       key: 'learning',
       name: '学习记录',
-      href: '/learning',
+      href: '/growth',
       icon: 'bookOpen',
       count: skillPractice.length,
       desc: lastSkill?.title ?? '还没有学习记录',
@@ -275,7 +275,7 @@ function buildModules(records: RecordRow[]): ModuleCard[] {
     {
       key: 'skills',
       name: '我的技能',
-      href: '/learning?tab=skills',
+      href: '/growth?tab=skills',
       icon: 'sparkle',
       count: new Set(
         skillLevel.map((r) => (r.payload as { name?: string })?.name),
@@ -288,7 +288,7 @@ function buildModules(records: RecordRow[]): ModuleCard[] {
     {
       key: 'trends',
       name: '未来趋势',
-      href: '/trends',
+      href: '/timeline?tab=trends',
       icon: 'trend',
       count: trend.length,
       desc: lastTrend?.title ?? '还没有追踪任何趋势',
@@ -306,7 +306,7 @@ function buildModules(records: RecordRow[]): ModuleCard[] {
     {
       key: 'cities',
       name: '城市足迹',
-      href: '/cities',
+      href: '/journey',
       icon: 'pin',
       count: new Set(geo.map((r) => (r.payload as { place?: string })?.place)).size,
       desc: lastGeo?.title ?? '还没有城市记录',
@@ -316,7 +316,7 @@ function buildModules(records: RecordRow[]): ModuleCard[] {
     {
       key: 'books',
       name: '书籍',
-      href: '/books',
+      href: '/journey?tab=books',
       icon: 'book',
       count: reading.length,
       desc: lastBook?.title ?? '还没有读书记录',

@@ -23,21 +23,27 @@ import {
 import { encryptSecret, decryptSecret, maskKey } from '@/lib/keys/crypto';
 import { discoverProvider } from '@/lib/setup';
 import { TERMS } from '@/lib/terms';
+import { useTabParam } from '@/lib/local/use-tab';
+import ImportView from '@/components/views/ImportView';
+import InboxView from '@/components/views/InboxView';
 import type { CapabilityKey, Protocol, TrustTier } from '@/lib/providers/types';
 
-type Tab = 'providers' | 'privacy' | 'terms' | 'data';
+type Tab = 'providers' | 'privacy' | 'terms' | 'data' | 'import' | 'inbox';
 
 const TABS: Array<{ key: Tab; label: string }> = [
   { key: 'providers', label: 'AI 连接' },
   { key: 'privacy', label: '隐私' },
   { key: 'terms', label: '敏感词典' },
   { key: 'data', label: '数据' },
+  { key: 'import', label: '导入' },
+  { key: 'inbox', label: '待确认' },
 ];
 
 export default function SettingsPage() {
   const { status, db, userId, records, clearAll } = useStore();
   const toast = useToast();
-  const [tab, setTab] = useState<Tab>('providers');
+  const [tabRaw, setTab] = useTabParam('providers');
+  const tab = tabRaw as Tab;
   const [editing, setEditing] = useState<ProviderRow | 'new' | null>(null);
 
   const { data, reload } = useAsyncData(
@@ -119,6 +125,9 @@ export default function SettingsPage() {
           toast={toast.show}
         />
       ) : null}
+
+      {tab === 'import' ? <ImportView /> : null}
+      {tab === 'inbox' ? <InboxView /> : null}
 
       {editing ? (
         <ProviderEditor

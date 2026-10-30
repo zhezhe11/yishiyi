@@ -16,34 +16,23 @@ interface NavEntry {
   group: NavGroup;
 }
 
-type NavGroup = 'workspace' | 'life' | 'intelligence' | 'system';
+type NavGroup = 'workspace' | 'intelligence' | 'system';
 
 const NAV: NavEntry[] = [
   { href: '/', label: '总览', icon: 'grid', no: '01', group: 'workspace' },
-  { href: '/fitness', label: '健身', icon: 'dumbbell', no: '02', group: 'workspace' },
-  { href: '/state', label: '状态', icon: 'clock', no: '03', group: 'workspace' },
-  { href: '/learning', label: '学习', icon: 'bookOpen', no: '04', group: 'workspace' },
-  { href: '/cities', label: '城市足迹', icon: 'pin', no: '05', group: 'workspace' },
-  { href: '/books', label: '书籍', icon: 'book', no: '06', group: 'workspace' },
+  { href: '/body', label: '身体', icon: 'dumbbell', no: '02', group: 'workspace' },
+  { href: '/growth', label: '成长', icon: 'bookOpen', no: '03', group: 'workspace' },
+  { href: '/journey', label: '足迹', icon: 'pin', no: '04', group: 'workspace' },
+  { href: '/life', label: '生活', icon: 'wallet', no: '05', group: 'workspace' },
 
-  { href: '/finance', label: '财务', icon: 'wallet', no: '07', group: 'life' },
-  { href: '/social', label: '人际', icon: 'users', no: '08', group: 'life' },
-  { href: '/goal', label: '目标习惯', icon: 'check', no: '09', group: 'life' },
-  { href: '/work', label: '作品', icon: 'copy', no: '10', group: 'life' },
+  { href: '/timeline', label: '时间线', icon: 'timeline', no: '06', group: 'intelligence' },
+  { href: '/ai', label: '智能', icon: 'sparkle', no: '07', group: 'intelligence' },
 
-  { href: '/trends', label: '未来趋势', icon: 'trend', no: '11', group: 'intelligence' },
-  { href: '/timeline', label: '事件时间线', icon: 'timeline', no: '12', group: 'intelligence' },
-  { href: '/analyze', label: '需求分析', icon: 'sparkle', no: '13', group: 'intelligence' },
-  { href: '/ai', label: 'AI 助手', icon: 'sparkle', no: '14', group: 'intelligence' },
-
-  { href: '/import', label: '导入', icon: 'download', no: '15', group: 'system' },
-  { href: '/inbox', label: '待确认', icon: 'inbox', no: '16', group: 'system' },
-  { href: '/settings', label: '设置', icon: 'settings', no: '17', group: 'system' },
+  { href: '/settings', label: '设置', icon: 'settings', no: '08', group: 'system' },
 ];
 
 const GROUP_LABEL: Record<NavGroup, string> = {
   workspace: 'Workspace',
-  life: 'Life',
   intelligence: 'Intelligence',
   system: 'System',
 };
