@@ -1,0 +1,15 @@
+/**
+ * 数据访问层入口。
+ */
+
+export type { DbClient, Row } from './client';
+export { PgDbClient, type PgOptions } from './drivers/pg';
+export { PgliteDbClient, type PgliteOptions } from './drivers/pglite';
+export { migrate, appliedVersions, type MigrateResult } from './migrate';
+export { MIGRATIONS, type Migration } from './migrations';
+
+export * from './records';
+export * from './metrics';
+export * from './entities';
+export * from './sync';
+export * from './audit';

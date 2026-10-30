@@ -1,0 +1,24 @@
+/**
+ * 迁移清单。
+ *
+ * 以 TS 模块而非 .sql 文件保存 —— 这样 SQL 会被打包进产物，
+ * 不依赖运行时读文件（edge / serverless 环境下 fs 不可靠）。
+ */
+
+import * as m001 from './001_core';
+import * as m002 from './002_privacy';
+import * as m003 from './003_sync';
+import * as m004 from './004_import';
+
+export interface Migration {
+  version: string;
+  name: string;
+  up: string;
+}
+
+export const MIGRATIONS: readonly Migration[] = [
+  { version: '001', name: 'core', up: m001.up },
+  { version: '002', name: 'privacy', up: m002.up },
+  { version: '003', name: 'sync', up: m003.up },
+  { version: '004', name: 'import', up: m004.up },
+];

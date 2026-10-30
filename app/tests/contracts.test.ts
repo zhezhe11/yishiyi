@@ -83,6 +83,7 @@ describe('域策略（§25）', () => {
   it('十个域都有策略', () => {
     for (const d of DOMAINS) {
       expect(policyOf(d).domain).toBe(d);
+      expect(DOMAIN_POLICIES[d]).toBe(policyOf(d));
     }
   });
 

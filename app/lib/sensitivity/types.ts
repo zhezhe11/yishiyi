@@ -73,6 +73,10 @@ export interface FieldPolicy {
   shape?: FieldShape;
   /** 归一化后写入 metric_value 的 key */
   metricKey?: string;
+  /** 指标单位，写入 metric_value.unit */
+  unit?: string;
+  /** 单位取自 payload 的另一个字段（如 finance.amount 的单位取自 currency） */
+  unitFrom?: string;
   /**
    * 动态指标键模板，如 'skill.{name}.level'。
    * {x} 取自同一 payload 的字段值，落库时替换（§14.6）。
