@@ -93,7 +93,7 @@ export function QuickAdd({
     const record: AddRecordInput = {
       domain,
       kind,
-      occurredAt: new Date(`${when}T12:00:00`),
+      occurredAt: resolveWhen(when),
       title: title || defaultTitle(domain),
       payload,
       note: note || null,
@@ -280,6 +280,13 @@ function todayInput(): string {
   const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
   return `${d.getFullYear()}-${m}-${day}`;
+}
+
+/** 日期框空着或填错时退回"现在"，别把 Invalid Date 传进数据库 */
+function resolveWhen(value: string): Date {
+  if (!value) return new Date();
+  const d = new Date(`${value}T12:00:00`);
+  return Number.isNaN(d.getTime()) ? new Date() : d;
 }
 
 function defaultTitle(domain: Domain): string {

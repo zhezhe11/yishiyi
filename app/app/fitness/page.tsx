@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 
 import { Icon } from '@/components/ui/Icon';
+import { Modal } from '@/components/ui/Modal';
 import { QuickAdd } from '@/components/ui/QuickAdd';
 import { useToast } from '@/components/ui/toast';
 import { useStore } from '@/lib/local/store';
@@ -10,7 +11,6 @@ import {
   average,
   byDomain,
   fmtDateShort,
-  inRange,
   newestFirst,
   num,
   occurredAt,
@@ -42,6 +42,8 @@ export default function FitnessPage() {
   const [rpe, setRpe] = useState<'low' | 'mid' | 'high'>('mid');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
+  const [weightOpen, setWeightOpen] = useState(false);
+  const [weightValue, setWeightValue] = useState('');
 
   if (!view) return <Loading />;
 
@@ -70,21 +72,25 @@ export default function FitnessPage() {
   }
 
   async function logWeight() {
-    const raw = window.prompt('今天的体重（kg）');
-    if (!raw) return;
-    const kg = Number(raw);
+    const kg = Number(weightValue);
     if (!Number.isFinite(kg) || kg <= 0) {
       toast.show('请输入一个数字');
       return;
     }
-    await add({
-      domain: 'body',
-      kind: 'weight',
-      occurredAt: new Date(),
-      title: '体重',
-      payload: { weightKg: kg },
-    });
-    toast.show('已记录体重');
+    try {
+      await add({
+        domain: 'body',
+        kind: 'weight',
+        occurredAt: new Date(),
+        title: '体重',
+        payload: { weightKg: kg },
+      });
+      toast.show('已记录体重');
+      setWeightOpen(false);
+      setWeightValue('');
+    } catch (err) {
+      toast.show(err instanceof Error ? err.message : '记录失败');
+    }
   }
 
   return (
@@ -95,7 +101,7 @@ export default function FitnessPage() {
           <p>训练、力量 PR 与体重，都记在一处</p>
         </div>
         <div className="actions">
-          <button className="btn" onClick={logWeight}>
+          <button className="btn" onClick={() => setWeightOpen(true)}>
             <Icon name="scale" strokeWidth={1.8} />
             记体重
           </button>
@@ -224,7 +230,7 @@ export default function FitnessPage() {
               >
                 {busy ? '保存中…' : '记录这次训练'}
               </button>
-              <button className="btn btn-green" onClick={logWeight}>
+              <button className="btn btn-green" onClick={() => setWeightOpen(true)}>
                 + 体重
               </button>
             </div>
@@ -236,7 +242,7 @@ export default function FitnessPage() {
             <h3>体重追踪</h3>
             <span className="sub">30D</span>
             <div className="right">
-              <button className="btn btn-sm" onClick={logWeight}>
+              <button className="btn btn-sm" onClick={() => setWeightOpen(true)}>
                 记体重
               </button>
             </div>
@@ -351,6 +357,45 @@ export default function FitnessPage() {
       </div>
 
       <QuickAdd open={adding} onClose={() => setAdding(false)} initialDomain="sport" />
+
+      <Modal
+        open={weightOpen}
+        onClose={() => setWeightOpen(false)}
+        title="记体重"
+        sub="WEIGHT"
+        width={360}
+        footer={
+          <>
+            <span className="hint">只存在本机浏览器</span>
+            <div className="right">
+              <button className="btn" onClick={() => setWeightOpen(false)}>
+                取消
+              </button>
+              <button className="btn btn-primary" onClick={logWeight}>
+                保存
+              </button>
+            </div>
+          </>
+        }
+      >
+        <div>
+          <div className="field-l">今天的体重</div>
+          <div className="input-wrap">
+            <input
+              className="input"
+              inputMode="decimal"
+              autoFocus
+              placeholder="70.4"
+              value={weightValue}
+              onChange={(e) => setWeightValue(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') logWeight();
+              }}
+            />
+            <span className="unit">KG</span>
+          </div>
+        </div>
+      </Modal>
     </>
   );
 }
@@ -495,4 +540,3 @@ function Loading() {
   );
 }
 
-void inRange;

@@ -404,7 +404,12 @@ export async function listPending(
 }
 
 export function toDate(v: Date | string): Date {
-  return v instanceof Date ? v : new Date(v);
+  const d = v instanceof Date ? v : new Date(v);
+  // 无效日期交给数据库会报 "Invalid time value"，对用户毫无意义
+  if (Number.isNaN(d.getTime())) {
+    throw new Error('时间格式无效 —— 请检查日期是否填写正确');
+  }
+  return d;
 }
 
 export { policyOf };
