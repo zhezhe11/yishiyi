@@ -7,6 +7,7 @@
 
 import type { DbClient } from './client';
 import { policyOf } from '@/lib/sensitivity/policy';
+import { collectValues } from '@/lib/domain/path';
 import { slugify } from '@/lib/domain/slug';
 import type { Domain } from '@/lib/domain/types';
 
@@ -16,27 +17,7 @@ export interface MetricSample {
   unit: string | null;
 }
 
-/**
- * 按路径从 payload 取值，路径支持 'a.b' 与 'a[].c'。
- * 返回数组（数组字段会展开成多个值）。
- */
-export function collectValues(payload: unknown, path: string): unknown[] {
-  let current: unknown[] = [payload];
-  for (const part of path.split('.')) {
-    const isArray = part.endsWith('[]');
-    const key = isArray ? part.slice(0, -2) : part;
-    const next: unknown[] = [];
-    for (const c of current) {
-      if (c === null || typeof c !== 'object') continue;
-      const v = (c as Record<string, unknown>)[key];
-      if (v === undefined || v === null) continue;
-      if (Array.isArray(v)) next.push(...v);
-      else next.push(v);
-    }
-    current = next;
-  }
-  return current;
-}
+export { collectValues };
 
 /** 替换模板里的 {field}，值做 slug 化以保证指标键稳定 */
 export function resolveTemplate(
