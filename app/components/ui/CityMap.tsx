@@ -135,7 +135,16 @@ export function CityMap({ visited }: { visited: VisitedCity[] }) {
     return lines;
   }, [view]);
 
-  // 标签防重叠：按屏幕坐标贪心占位
+  /**
+   * 文字与点随缩放一起放大（用户要的是「放大后字也变大」）。
+   * 各自设了上限：放到 600% 时如果按比例走，字会有 57 个单位，糊成一片。
+   */
+  const textScale = Math.min(view.z, 2.4);
+  const dotScale = Math.min(view.z, 2.2);
+  const fontSize = 9.5 * textScale;
+  const labelGap = 6 + 4.4 * dotScale;
+
+  // 标签防重叠：按屏幕坐标贪心占位（尺寸跟着缩放走，否则会误判重叠）
   const labels = useMemo(() => {
     const occupied: Array<{ x: number; y: number; w: number; h: number }> = [];
     const out: Array<{ x: number; y: number; text: string }> = [];
@@ -146,9 +155,9 @@ export function CityMap({ visited }: { visited: VisitedCity[] }) {
       const [x, y] = project(c);
       if (x < -40 || x > W + 40 || y < -20 || y > H + 20) continue;
 
-      const fs = 9.5;
+      const fs = fontSize;
       const w = [...c.name].reduce((a, ch) => a + (ch.charCodeAt(0) > 255 ? fs : fs * 0.56), 0);
-      const box = { x: x + 8, y: y - fs / 2, w: w + 2, h: fs + 2 };
+      const box = { x: x + labelGap, y: y - fs / 2, w: w + 2, h: fs + 2 };
       const hit = occupied.some(
         (o) =>
           box.x < o.x + o.w &&
@@ -158,11 +167,11 @@ export function CityMap({ visited }: { visited: VisitedCity[] }) {
       );
       if (hit) continue;
       occupied.push(box);
-      out.push({ x: x + 8, y: y + 3, text: c.name });
+      out.push({ x: x + labelGap, y: y + fs * 0.32, text: c.name });
     }
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view, visitedMap]);
+  }, [view, visitedMap, fontSize, labelGap]);
 
   const zoomPct = Math.round(view.z * 100);
 
@@ -198,7 +207,7 @@ export function CityMap({ visited }: { visited: VisitedCity[] }) {
             if (visitedMap.has(c.name)) return null;
             const [x, y] = project(c);
             if (x < 0 || x > W || y < 0 || y > H) return null;
-            return <circle key={c.name} cx={x} cy={y} r={1.9} />;
+            return <circle key={c.name} cx={x} cy={y} r={1.9 * dotScale} />;
           })}
         </g>
 
@@ -224,9 +233,9 @@ export function CityMap({ visited }: { visited: VisitedCity[] }) {
                 }
                 onMouseLeave={() => setTip(null)}
               >
-                <circle cx={x} cy={y} r={14} fill="url(#dotGlow)" />
-                <circle cx={x} cy={y} r={4.4} fill="#2F6B52" />
-                <circle cx={x} cy={y} r={1.6} fill="#FFFDF8" />
+                <circle cx={x} cy={y} r={14 * dotScale} fill="url(#dotGlow)" />
+                <circle cx={x} cy={y} r={4.4 * dotScale} fill="#2F6B52" />
+                <circle cx={x} cy={y} r={1.6 * dotScale} fill="#FFFDF8" />
               </g>
             );
           })}
@@ -234,7 +243,7 @@ export function CityMap({ visited }: { visited: VisitedCity[] }) {
 
         <g
           fontFamily='Inter,"PingFang SC","Microsoft YaHei",sans-serif'
-          fontSize="9.5"
+          fontSize={fontSize}
           fill="#5C5A4E"
           pointerEvents="none"
         >
