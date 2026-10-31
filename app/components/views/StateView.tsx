@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import { Icon } from '@/components/ui/Icon';
 import { QuickAdd } from '@/components/ui/QuickAdd';
 import { useStore } from '@/lib/local/store';
+import { useRecordDetail } from '@/components/record/RecordDetail';
 import { Compareable } from '@/components/compare/Compareable';
 import { dailyAvg } from '@/lib/analysis/series';
 import {
@@ -33,6 +34,7 @@ interface Band {
 
 export default function StateView() {
   const { records, status } = useStore();
+  const { open } = useRecordDetail();
   const [adding, setAdding] = useState(false);
 
   const view = useMemo(
@@ -215,7 +217,7 @@ export default function StateView() {
             view.recent.map((r) => {
               const p = payloadOf(r);
               return (
-                <div className="rec" key={r.id}>
+                <div className="rec" key={r.id} onClick={() => open(r.id)} style={{ cursor: 'pointer' }}>
                   <div className="rec-date">
                     <b>{occurredAt(r).getDate()}</b>
                     {occurredAt(r).getMonth() + 1}月

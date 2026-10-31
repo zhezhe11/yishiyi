@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import { Icon } from '@/components/ui/Icon';
 import { QuickAdd } from '@/components/ui/QuickAdd';
 import { useStore } from '@/lib/local/store';
+import { useRecordDetail } from '@/components/record/RecordDetail';
 import { Compareable } from '@/components/compare/Compareable';
 import { dailySum, summarize } from '@/lib/analysis/series';
 import { byDomain, newestFirst, num, occurredAt, payloadOf, str, sumBy } from '@/lib/local/derive';
@@ -18,6 +19,7 @@ const TYPE_LABEL: Record<string, string> = {
 
 export default function FinanceView() {
   const { records, status } = useStore();
+  const { open } = useRecordDetail();
   const [adding, setAdding] = useState(false);
 
   const view = useMemo(
@@ -171,7 +173,7 @@ export default function FinanceView() {
               const type = str(p, 'type') ?? 'expense';
               const amount = num(p, 'amount') ?? 0;
               return (
-                <div className="rec" key={r.id}>
+                <div className="rec" key={r.id} onClick={() => open(r.id)} style={{ cursor: 'pointer' }}>
                   <div className="rec-date">
                     <b>{occurredAt(r).getDate()}</b>
                     {occurredAt(r).getMonth() + 1}月

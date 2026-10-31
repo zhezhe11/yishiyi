@@ -5,11 +5,13 @@ import { useMemo, useState } from 'react';
 import { Icon } from '@/components/ui/Icon';
 import { QuickAdd } from '@/components/ui/QuickAdd';
 import { useStore } from '@/lib/local/store';
+import { useRecordDetail } from '@/components/record/RecordDetail';
 import { byDomain, newestFirst, num, occurredAt, payloadOf, relativeTime, str } from '@/lib/local/derive';
 import type { RecordRow } from '@/lib/db/records';
 
 export default function GoalView() {
   const { records, status } = useStore();
+  const { open } = useRecordDetail();
   const [adding, setAdding] = useState(false);
 
   const view = useMemo(
@@ -114,7 +116,7 @@ export default function GoalView() {
             view.recent.map((r) => {
               const p = payloadOf(r.record);
               return (
-                <div className="rec" key={r.id}>
+                <div className="rec" key={r.id} onClick={() => open(r.id)} style={{ cursor: 'pointer' }}>
                   <div className="rec-date">
                     <b>{r.lastAt.getDate()}</b>
                     {r.lastAt.getMonth() + 1}月

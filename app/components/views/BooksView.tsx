@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import { Icon } from '@/components/ui/Icon';
 import { QuickAdd } from '@/components/ui/QuickAdd';
 import { useStore } from '@/lib/local/store';
+import { useRecordDetail } from '@/components/record/RecordDetail';
 import { WordCloud } from '@/components/charts/WordCloud';
 import {
   byDomain,
@@ -21,6 +22,7 @@ import type { RecordRow } from '@/lib/db/records';
 
 export default function BooksView() {
   const { records, status } = useStore();
+  const { open } = useRecordDetail();
   const [adding, setAdding] = useState(false);
 
   const view = useMemo(
@@ -87,7 +89,7 @@ export default function BooksView() {
               <p style={{ color: 'var(--txt-3)', fontSize: 13 }}>还没有书。</p>
             ) : (
               view.all.map((b) => (
-                <div className="rec" key={b.id}>
+                <div className="rec" key={b.id} onClick={() => open(b.id)} style={{ cursor: 'pointer' }}>
                   <div className="rec-date">
                     <b>{occurredAt(b.record).getDate()}</b>
                     {occurredAt(b.record).getMonth() + 1}月

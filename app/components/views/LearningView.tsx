@@ -8,6 +8,7 @@ import { SkillNetwork, type SkillEdge, type SkillNode } from '@/components/chart
 import { QuickAdd } from '@/components/ui/QuickAdd';
 import { useToast } from '@/components/ui/toast';
 import { useStore } from '@/lib/local/store';
+import { useRecordDetail } from '@/components/record/RecordDetail';
 import {
   byDomain,
   newestFirst,
@@ -25,6 +26,7 @@ type Tab = 'records' | 'skills';
 
 export default function LearningView() {
   const { records, status } = useStore();
+  const { open } = useRecordDetail();
   const toast = useToast();
   const [tab, setTab] = useState<Tab>('records');
   const [adding, setAdding] = useState(false);
@@ -87,7 +89,7 @@ export default function LearningView() {
                   const progress = num(p, 'progress');
                   const minutes = num(p, 'durationMin');
                   return (
-                    <div className="rec" key={r.id}>
+                    <div className="rec" key={r.id} onClick={() => open(r.id)} style={{ cursor: 'pointer' }}>
                       <div className="rec-date">
                         <b>{occurredAt(r).getDate()}</b>
                         {occurredAt(r).getMonth() + 1}月

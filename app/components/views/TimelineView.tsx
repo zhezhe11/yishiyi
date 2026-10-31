@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import { Icon } from '@/components/ui/Icon';
 import { QuickAdd } from '@/components/ui/QuickAdd';
 import { useStore } from '@/lib/local/store';
+import { useRecordDetail } from '@/components/record/RecordDetail';
 import {
   byDomain,
   newestFirst,
@@ -27,6 +28,7 @@ interface EventItem {
 
 export default function TimelineView() {
   const { records, status } = useStore();
+  const { open } = useRecordDetail();
   const [adding, setAdding] = useState(false);
 
   const view = useMemo(
@@ -87,7 +89,7 @@ export default function TimelineView() {
             <div className="card pad" style={{ padding: '16px 20px 6px' }}>
               <div className="acts" style={{ margin: '0 -6px' }}>
                 {view.byYear[year].map((e) => (
-                  <div className="rec" key={e.id}>
+                  <div className="rec" key={e.id} onClick={() => open(e.id)} style={{ cursor: 'pointer' }}>
                     <div className="rec-date">
                       <b>{e.at.getDate()}</b>
                       {e.at.getMonth() + 1}月

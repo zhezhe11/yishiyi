@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import { Icon } from '@/components/ui/Icon';
 import { QuickAdd } from '@/components/ui/QuickAdd';
 import { useStore } from '@/lib/local/store';
+import { useRecordDetail } from '@/components/record/RecordDetail';
 import { byDomain, newestFirst, occurredAt, payloadOf, relativeTime, str } from '@/lib/local/derive';
 import type { RecordRow } from '@/lib/db/records';
 
@@ -19,6 +20,7 @@ const WORK_TYPE: Record<string, string> = {
 
 export default function WorkView() {
   const { records, status } = useStore();
+  const { open } = useRecordDetail();
   const [adding, setAdding] = useState(false);
 
   const view = useMemo(
@@ -78,7 +80,7 @@ export default function WorkView() {
       ) : (
         <div className="cols-3">
           {view.all.map((w) => (
-            <div className="card pad" key={w.id}>
+            <div className="card pad" key={w.id} onClick={() => open(w.id)} style={{ cursor: 'pointer' }}>
               <div className="card-h">
                 <h3 style={{ fontSize: 13 }}>{w.title}</h3>
                 <div className="right">

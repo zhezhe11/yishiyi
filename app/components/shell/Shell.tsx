@@ -8,6 +8,7 @@ import { Icon, type IconName } from '@/components/ui/Icon';
 import { useToast } from '@/components/ui/toast';
 import { AiProvider, CompareProvider } from '@/components/compare/CompareContext';
 import { CompareTray } from '@/components/compare/CompareTray';
+import { RecordDetailProvider } from '@/components/record/RecordDetail';
 import { useStore } from '@/lib/local/store';
 
 interface NavEntry {
@@ -22,15 +23,16 @@ type NavGroup = 'workspace' | 'intelligence' | 'system';
 
 const NAV: NavEntry[] = [
   { href: '/', label: '总览', icon: 'grid', no: '01', group: 'workspace' },
-  { href: '/body', label: '身体', icon: 'dumbbell', no: '02', group: 'workspace' },
-  { href: '/growth', label: '成长', icon: 'bookOpen', no: '03', group: 'workspace' },
-  { href: '/journey', label: '足迹', icon: 'pin', no: '04', group: 'workspace' },
-  { href: '/life', label: '生活', icon: 'wallet', no: '05', group: 'workspace' },
+  { href: '/records', label: '全部记录', icon: 'list', no: '02', group: 'workspace' },
+  { href: '/body', label: '身体', icon: 'dumbbell', no: '03', group: 'workspace' },
+  { href: '/growth', label: '成长', icon: 'bookOpen', no: '04', group: 'workspace' },
+  { href: '/journey', label: '足迹', icon: 'pin', no: '05', group: 'workspace' },
+  { href: '/life', label: '生活', icon: 'wallet', no: '06', group: 'workspace' },
 
-  { href: '/timeline', label: '时间线', icon: 'timeline', no: '06', group: 'intelligence' },
-  { href: '/ai', label: '智能', icon: 'sparkle', no: '07', group: 'intelligence' },
+  { href: '/timeline', label: '时间线', icon: 'timeline', no: '07', group: 'intelligence' },
+  { href: '/ai', label: '智能', icon: 'sparkle', no: '08', group: 'intelligence' },
 
-  { href: '/settings', label: '设置', icon: 'settings', no: '08', group: 'system' },
+  { href: '/settings', label: '设置', icon: 'settings', no: '09', group: 'system' },
 ];
 
 const GROUP_LABEL: Record<NavGroup, string> = {
@@ -121,8 +123,10 @@ export function Shell({ children }: { children: ReactNode }) {
           <div className="wrap">
             <AiProvider>
               <CompareProvider>
-                <section className="view active">{children}</section>
-                <CompareTray />
+                <RecordDetailProvider>
+                  <section className="view active">{children}</section>
+                  <CompareTray />
+                </RecordDetailProvider>
               </CompareProvider>
             </AiProvider>
           </div>

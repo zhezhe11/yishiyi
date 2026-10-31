@@ -7,6 +7,7 @@ import { Modal } from '@/components/ui/Modal';
 import { QuickAdd } from '@/components/ui/QuickAdd';
 import { useToast } from '@/components/ui/toast';
 import { useStore } from '@/lib/local/store';
+import { useRecordDetail } from '@/components/record/RecordDetail';
 import { Compareable } from '@/components/compare/Compareable';
 import { dailySum, summarize } from '@/lib/analysis/series';
 import {
@@ -30,6 +31,7 @@ const SPORT_OPTIONS = ['lift', 'run', 'swim', 'cycle', 'walk'] as const;
 
 export default function FitnessView() {
   const { records, status, add } = useStore();
+  const { open } = useRecordDetail();
   const toast = useToast();
   const [adding, setAdding] = useState(false);
 
@@ -331,7 +333,7 @@ export default function FitnessView() {
               const d = occurredAt(r);
               const duration = num(p, 'durationMin');
               return (
-                <div className="rec" key={r.id}>
+                <div className="rec" key={r.id} onClick={() => open(r.id)} style={{ cursor: 'pointer' }}>
                   <div className="rec-date">
                     <b>{d.getDate()}</b>
                     {d.getMonth() + 1}月

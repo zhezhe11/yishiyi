@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import { Icon } from '@/components/ui/Icon';
 import { QuickAdd } from '@/components/ui/QuickAdd';
 import { useStore } from '@/lib/local/store';
+import { useRecordDetail } from '@/components/record/RecordDetail';
 import {
   byDomain,
   fmtDay,
@@ -23,6 +24,7 @@ import type { RecordRow } from '@/lib/db/records';
 
 export default function TrendsView() {
   const { records, status } = useStore();
+  const { open } = useRecordDetail();
   const [adding, setAdding] = useState(false);
 
   const view = useMemo(
@@ -78,7 +80,7 @@ export default function TrendsView() {
       ) : (
         <div className="cols-2b">
           {view.tracking.map((t) => (
-            <div className="trend" key={t.id}>
+            <div className="trend" key={t.id} onClick={() => open(t.id)} style={{ cursor: 'pointer' }}>
               <div className="trend-h">
                 <h4>{t.title}</h4>
                 <div className="right">
