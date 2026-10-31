@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { Icon } from '@/components/ui/Icon';
 import { useToast } from '@/components/ui/toast';
@@ -27,6 +27,44 @@ const SUGGESTIONS = [
   '根据我的记录，推测一下接下来几个月的趋势',
 ];
 
+/** 等待越久越可能是推理模型在慢慢算，把这件事说出来，比一直转圈让人安心 */
+const THINKING_HINTS = [
+  '正在读你的记录…',
+  '正在梳理…',
+  '正在组织回答…',
+  '推理模型会慢一些，还在算…',
+];
+
+function ThinkingBubble() {
+  const [elapsed, setElapsed] = useState(0);
+
+  useEffect(() => {
+    const timer = setInterval(() => setElapsed((n) => n + 1), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const hint = THINKING_HINTS[Math.min(Math.floor(elapsed / 4), THINKING_HINTS.length - 1)];
+
+  return (
+    <div className="ai-msg">
+      <div className="ai-av thinking">AI</div>
+      <div className="ai-text">
+        <div className="ai-thinking">
+          <span className="ai-typing">
+            <i />
+            <i />
+            <i />
+          </span>
+          <span key={hint} className="ai-think-hint">
+            {hint}
+          </span>
+          {elapsed >= 3 ? <span className="ai-think-time">{elapsed}s</span> : null}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function AiView() {
   const { records, status, db, userId } = useStore();
   const ai = useAi();
@@ -51,6 +89,14 @@ export default function AiView() {
     if (!db || !userId || !activeId) return null;
     return getSession(db, { userId, id: activeId });
   });
+
+  const threadRef = useRef<HTMLDivElement | null>(null);
+
+  // 新消息和思考气泡都贴在底部，滚过去才看得见
+  useEffect(() => {
+    const el = threadRef.current;
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+  }, [messages, busy]);
 
   // 切会话时把消息灌进来
   useEffect(() => {
@@ -313,7 +359,7 @@ export default function AiView() {
           </div>
         </div>
 
-        <div className="ai-thread" style={{ flex: 1, minHeight: 0 }}>
+        <div className="ai-thread" ref={threadRef} style={{ flex: 1, minHeight: 0 }}>
           <div className="ai-thread-inner">
             {messages.length === 0 ? (
               <div className="ai-empty">
@@ -369,14 +415,7 @@ export default function AiView() {
                 </div>
               ))
             )}
-            {busy ? (
-              <div className="ai-msg">
-                <div className="ai-av">AI</div>
-                <div className="ai-text" style={{ color: 'var(--txt-3)' }}>
-                  正在想…
-                </div>
-              </div>
-            ) : null}
+            {busy ? <ThinkingBubble /> : null}
           </div>
         </div>
 

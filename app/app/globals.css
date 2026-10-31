@@ -67,3 +67,56 @@ a {
     flex-basis: 148px !important;
   }
 }
+
+/*
+ * AI 思考中：三个呼吸的点（设计稿自带 aiBlink）+ 头像涟漪 + 轮换提示。
+ * 提示文字靠 key 更换触发已有的 fade 关键帧，读起来像在推进而不是卡住。
+ */
+.ai-thinking {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 22px;
+}
+.ai-think-hint {
+  font-size: 12.5px;
+  color: var(--txt-3);
+  animation: fade 0.45s var(--ease) both;
+}
+.ai-think-time {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  color: var(--txt-3);
+  opacity: 0.65;
+}
+.ai-av.thinking {
+  animation: avRipple 2.2s ease-out infinite;
+}
+@keyframes avRipple {
+  0% {
+    box-shadow:
+      0 4px 10px -6px rgba(31, 111, 92, 0.85),
+      inset 0 1px 0 rgba(255, 255, 255, 0.3),
+      0 0 0 0 rgba(31, 111, 92, 0.42);
+  }
+  70%,
+  100% {
+    box-shadow:
+      0 4px 10px -6px rgba(31, 111, 92, 0.85),
+      inset 0 1px 0 rgba(255, 255, 255, 0.3),
+      0 0 0 7px rgba(31, 111, 92, 0);
+  }
+}
+
+/* 系统里关掉动效的人，只留静态提示 */
+@media (prefers-reduced-motion: reduce) {
+  .ai-av.thinking,
+  .ai-think-hint,
+  .ai-typing i {
+    animation: none;
+  }
+  .ai-typing i {
+    opacity: 0.55;
+  }
+}
