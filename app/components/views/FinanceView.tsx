@@ -100,10 +100,38 @@ export default function FinanceView() {
         {view.months.length === 0 ? (
           <p style={{ color: 'var(--txt-3)', fontSize: 13 }}>还没有收支记录。</p>
         ) : (
-          <div style={{ display: 'flex', gap: 16, alignItems: 'flex-end', height: 160, marginTop: 12 }}>
+          <div style={{ display: 'flex', gap: 16, alignItems: 'flex-end', height: 176, marginTop: 12 }}>
             {view.months.map((m) => (
-              <div key={m.key} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
-                <div style={{ display: 'flex', gap: 3, alignItems: 'flex-end', height: 132 }}>
+              <div
+                key={m.key}
+                style={{
+                  flex: 1,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  gap: 4,
+                  height: '100%',
+                  borderRadius: 6,
+                  background: m.stage ? 'rgba(176,124,36,.07)' : 'transparent',
+                  borderTop: m.stage ? '2px solid rgba(176,124,36,.35)' : '2px solid transparent',
+                  paddingTop: 4,
+                }}
+              >
+                {m.stage ? (
+                  <span
+                    style={{
+                      fontSize: 9,
+                      color: 'var(--amber)',
+                      maxWidth: '100%',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {m.stage}
+                  </span>
+                ) : null}
+                <div style={{ display: 'flex', gap: 3, alignItems: 'flex-end', height: 120, marginTop: 'auto' }}>
                   <div
                     title={`收入 ${m.income}`}
                     style={{
@@ -206,14 +234,31 @@ function buildView(records: RecordRow[]) {
   const monthBalance = monthIncome - monthExpense;
 
   // 近 6 个月
+  // 职业阶段：每个阶段从自己的日期起，到下一个阶段为止
+  const stageRecords = records
+    .filter((r) => r.domain === 'stage')
+    .sort((a, b) => occurredAt(a).getTime() - occurredAt(b).getTime());
+  const stagePeriods = stageRecords.map((r, i) => ({
+    name: r.title ?? '某个阶段',
+    from: occurredAt(r).getTime(),
+    to:
+      i + 1 < stageRecords.length
+        ? occurredAt(stageRecords[i + 1]).getTime()
+        : now.getTime(),
+  }));
+
   const months = Array.from({ length: 6 }, (_, i) => {
     const d = new Date(now.getFullYear(), now.getMonth() - (5 - i), 1);
     const list = fin.filter((r) => inMonth(r, d.getFullYear(), d.getMonth()));
+    const p = stagePeriods.find(
+      (s) => d.getTime() >= s.from && d.getTime() < s.to,
+    );
     return {
       key: `${d.getFullYear()}-${d.getMonth()}`,
       label: `${d.getMonth() + 1}月`,
       income: sumType(list, 'income'),
       expense: sumType(list, 'expense'),
+      stage: p?.name ?? null,
     };
   });
 

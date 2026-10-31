@@ -17,19 +17,25 @@ export interface DomainMeta {
   href: string;
 }
 
+/**
+ * 域 → 展示信息。
+ *
+ * dot 是各域在主色系里的**可区分**色值 —— 泳道图相邻排列时，
+ * 两个域用同一个绿就分不出来了，所以每个域一个独立色相。
+ */
 export const DOMAIN_META: Record<Domain, DomainMeta> = {
-  state: { label: '状态', short: '状态', icon: 'clock', badge: 'b-purple', dot: 'var(--blue)', href: '/fitness' },
-  body: { label: '身体', short: '体重', icon: 'scale', badge: 'b-green', dot: 'var(--green)', href: '/fitness' },
-  sport: { label: '健身', short: '健身', icon: 'dumbbell', badge: 'b-blue', dot: 'var(--blue)', href: '/fitness' },
-  stage: { label: '成长轨迹', short: '时间线', icon: 'timeline', badge: 'b-red', dot: 'var(--red)', href: '/timeline' },
-  skill: { label: '学习', short: '学习', icon: 'bookOpen', badge: 'b-green', dot: 'var(--green)', href: '/learning' },
-  geo: { label: '城市', short: '城市', icon: 'pin', badge: 'b-purple', dot: '#7C63D8', href: '/cities' },
-  reading: { label: '书籍', short: '书籍', icon: 'book', badge: 'b-amber', dot: 'var(--amber)', href: '/books' },
-  finance: { label: '财务', short: '财务', icon: 'trend', badge: 'b-amber', dot: 'var(--amber)', href: '/' },
-  social: { label: '人际', short: '人际', icon: 'grid', badge: 'b-gray', dot: 'var(--txt-3)', href: '/' },
-  goal: { label: '目标', short: '目标', icon: 'check', badge: 'b-blue', dot: 'var(--blue)', href: '/' },
-  work: { label: '作品', short: '作品', icon: 'copy', badge: 'b-gray', dot: 'var(--txt-3)', href: '/' },
-  trend: { label: '未来趋势', short: '趋势', icon: 'trend', badge: 'b-amber', dot: 'var(--amber)', href: '/trends' },
+  state: { label: '状态', short: '状态', icon: 'clock', badge: 'b-purple', dot: '#7C63D8', href: '/body?tab=state' },
+  body: { label: '身体', short: '体重', icon: 'scale', badge: 'b-green', dot: '#2F8F8F', href: '/body' },
+  sport: { label: '健身', short: '健身', icon: 'dumbbell', badge: 'b-blue', dot: '#C2703A', href: '/body' },
+  stage: { label: '成长轨迹', short: '时间线', icon: 'timeline', badge: 'b-red', dot: '#4F5FA8', href: '/timeline' },
+  skill: { label: '学习', short: '学习', icon: 'bookOpen', badge: 'b-green', dot: '#4A7C63', href: '/growth' },
+  geo: { label: '城市', short: '城市', icon: 'pin', badge: 'b-purple', dot: '#C06CA8', href: '/journey' },
+  reading: { label: '书籍', short: '书籍', icon: 'book', badge: 'b-amber', dot: '#B07C24', href: '/journey?tab=books' },
+  finance: { label: '财务', short: '财务', icon: 'wallet', badge: 'b-amber', dot: '#A8453C', href: '/life' },
+  social: { label: '人际', short: '人际', icon: 'users', badge: 'b-gray', dot: '#8A7B5A', href: '/life?tab=social' },
+  goal: { label: '目标', short: '目标', icon: 'check', badge: 'b-blue', dot: '#3F8A6A', href: '/life?tab=goal' },
+  work: { label: '作品', short: '作品', icon: 'copy', badge: 'b-gray', dot: '#6B7A8F', href: '/growth?tab=work' },
+  trend: { label: '未来趋势', short: '趋势', icon: 'trend', badge: 'b-amber', dot: '#8C6A3F', href: '/timeline?tab=trends' },
 };
 
 /** 运动类型 → 中文 */

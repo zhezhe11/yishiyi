@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { QuickAdd } from '@/components/ui/QuickAdd';
+import { Swimlane } from '@/components/charts/Swimlane';
 import { useStore } from '@/lib/local/store';
 import {
   countSince,
@@ -33,6 +34,7 @@ interface ModuleCard {
 export default function OverviewPage() {
   const { records, status } = useStore();
   const [adding, setAdding] = useState(false);
+  const [days, setDays] = useState(90);
 
   // 数据就绪前不算任何东西 —— 预渲染阶段读当前时间会被 Next 拦下
   const view = useMemo(
@@ -119,6 +121,25 @@ export default function OverviewPage() {
             <span>{view.xLabels[2]}</span>
           </div>
         </div>
+      </div>
+
+      <div className="section-title">
+        时间轴
+        <span className="link" style={{ marginLeft: 'auto' }}>
+          {[30, 90, 180, 365].map((d) => (
+            <button
+              key={d}
+              className={`chip${days === d ? ' on' : ''}`}
+              style={{ height: 22, fontSize: 11, marginLeft: 6 }}
+              onClick={() => setDays(d)}
+            >
+              {d === 365 ? '一年' : `${d} 天`}
+            </button>
+          ))}
+        </span>
+      </div>
+      <div className="card pad">
+        <Swimlane records={records} days={days} />
       </div>
 
       <div className="section-title">

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { Icon } from '@/components/ui/Icon';
 import { MindMap, treeToText, type TreeNode } from '@/components/ui/MindMap';
+import { SkillNetwork, type SkillEdge, type SkillNode } from '@/components/charts/SkillNetwork';
 import { QuickAdd } from '@/components/ui/QuickAdd';
 import { useToast } from '@/components/ui/toast';
 import { useStore } from '@/lib/local/store';
@@ -163,7 +164,21 @@ export default function LearningView() {
           </div>
         </div>
       ) : (
-        <div className="cols-2b">
+        <>
+          <div className="card pad" style={{ marginBottom: 14 }}>
+            <div className="card-h">
+              <h3>技能网络</h3>
+              <span className="sub">SKILL GRAPH</span>
+              <div className="right">
+                <span className="badge b-gray">
+                  {view.graphNodes.length} 项 · {view.graphEdges.length} 条关系
+                </span>
+              </div>
+            </div>
+            <SkillNetwork nodes={view.graphNodes} edges={view.graphEdges} />
+          </div>
+
+          <div className="cols-2b">
           {view.skills.map((s) => (
             <div className="skill" key={s.name}>
               <div className="skill-h">
@@ -246,7 +261,8 @@ export default function LearningView() {
               添加一项技能
             </button>
           </div>
-        </div>
+          </div>
+        </>
       )}
 
       <QuickAdd open={adding} onClose={() => setAdding(false)} initialDomain="skill" />
@@ -290,6 +306,7 @@ function buildView(records: RecordRow[]) {
         category: str(p, 'category') ?? 'hard',
         level: latestLevel.get(name) ?? num(p, 'level') ?? 3,
         now: str(p, 'topicPath') ?? '',
+        parent: (str(p, 'topicPath') ?? '').split(/s*[>›/·]s*/).slice(0, -1).join(' > '),
         lastTitle: last.title ?? '',
         minutes: Math.round(sumBy(list, (r) => num(payloadOf(r), 'durationMin'))),
         count: list.length,
@@ -298,6 +315,29 @@ function buildView(records: RecordRow[]) {
       };
     })
     .sort((a, b) => b.minutes - a.minutes);
+
+  const graphNodes: SkillNode[] = skills.map((s) => ({
+    id: s.name,
+    label: s.name,
+    weight: s.minutes,
+    level: s.level,
+    category: s.category,
+  }));
+  const graphEdges: SkillEdge[] = [];
+  for (let i = 0; i < skills.length; i++) {
+    for (let j = i + 1; j < skills.length; j++) {
+      const a = skills[i];
+      const b = skills[j];
+      if (!a.parent || !b.parent) continue;
+      if (a.parent === b.parent) {
+        // 同一个二级主题下 → 强关系
+        graphEdges.push({ a: a.name, b: b.name, weight: 1 });
+      } else if (topSegment(a.parent) === topSegment(b.parent)) {
+        // 同属「技术」「职业」这类一级主题 → 弱关系
+        graphEdges.push({ a: a.name, b: b.name, weight: 0.35 });
+      }
+    }
+  }
 
   const topicRoot = buildTopicTree(practices);
   const topicText = (topicRoot.children?.length ?? 0) > 0 ? treeToText(topicRoot) : '';
@@ -310,6 +350,8 @@ function buildView(records: RecordRow[]) {
   return {
     practices,
     skills,
+    graphNodes,
+    graphEdges,
     topicRoot,
     topicText,
     topicNodes,
@@ -360,6 +402,10 @@ function buildTopicTree(practices: RecordRow[]): TreeNode {
   prune(root);
 
   return root;
+}
+
+function topSegment(parent: string): string {
+  return parent.split(/s*[>›/·]s*/)[0] ?? parent;
 }
 
 function countNodes(n: TreeNode): number {

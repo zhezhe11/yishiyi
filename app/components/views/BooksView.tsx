@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import { Icon } from '@/components/ui/Icon';
 import { QuickAdd } from '@/components/ui/QuickAdd';
 import { useStore } from '@/lib/local/store';
+import { WordCloud } from '@/components/charts/WordCloud';
 import {
   byDomain,
   newestFirst,
@@ -122,37 +123,13 @@ export default function BooksView() {
 
         <div className="card pad">
           <div className="card-h">
-            <h3>主题分布</h3>
+            <h3>主题词云</h3>
             <span className="sub">TOPICS</span>
-          </div>
-          {view.topics.length === 0 ? (
-            <p style={{ color: 'var(--txt-3)', fontSize: 13 }}>还没有主题标签。</p>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {view.topics.map((t) => (
-                <div key={t.name}>
-                  <div
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      fontSize: 12,
-                      marginBottom: 4,
-                    }}
-                  >
-                    <span>{t.name}</span>
-                    <span style={{ color: 'var(--txt-3)' }}>{t.count}</span>
-                  </div>
-                  <div className="progress-line">
-                    <i
-                      style={{
-                        width: `${Math.round((t.count / view.topics[0].count) * 100)}%`,
-                      }}
-                    />
-                  </div>
-                </div>
-              ))}
+            <div className="right">
+              <span className="badge b-gray">{view.topics.length} 个主题</span>
             </div>
-          )}
+          </div>
+          <WordCloud words={view.topics.map((t) => ({ text: t.name, weight: t.count }))} />
         </div>
       </div>
 
