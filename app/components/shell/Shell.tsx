@@ -6,6 +6,8 @@ import type { ReactNode } from 'react';
 
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { useToast } from '@/components/ui/toast';
+import { AiProvider, CompareProvider } from '@/components/compare/CompareContext';
+import { CompareTray } from '@/components/compare/CompareTray';
 import { useStore } from '@/lib/local/store';
 
 interface NavEntry {
@@ -117,7 +119,12 @@ export function Shell({ children }: { children: ReactNode }) {
 
         <div className="scroll">
           <div className="wrap">
-            <section className="view active">{children}</section>
+            <AiProvider>
+              <CompareProvider>
+                <section className="view active">{children}</section>
+                <CompareTray />
+              </CompareProvider>
+            </AiProvider>
           </div>
         </div>
       </div>

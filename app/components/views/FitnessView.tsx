@@ -7,6 +7,8 @@ import { Modal } from '@/components/ui/Modal';
 import { QuickAdd } from '@/components/ui/QuickAdd';
 import { useToast } from '@/components/ui/toast';
 import { useStore } from '@/lib/local/store';
+import { Compareable } from '@/components/compare/Compareable';
+import { dailySum, summarize } from '@/lib/analysis/series';
 import {
   average,
   byDomain,
@@ -105,16 +107,30 @@ export default function FitnessView() {
           </button></div>
 
       <div className="tiles">
-        <div className="tile">
-          <div className="tile-k">本月训练时长</div>
-          <div className="tile-v">
-            <strong>{view.monthMinutes}</strong>
-            <span>分钟</span>
+        <Compareable
+          item={{
+            id: 'sport.duration',
+            domain: 'sport',
+            label: '训练时长',
+            detail: '每天的训练分钟数',
+            series: view.trainSeries,
+            summary:
+              view.trainAvg === null
+                ? undefined
+                : `日均 ${Math.round(view.trainAvg)} 分钟`,
+          }}
+        >
+          <div className="tile">
+            <div className="tile-k">本月训练时长</div>
+            <div className="tile-v">
+              <strong>{view.monthMinutes}</strong>
+              <span>分钟</span>
+            </div>
+            <div className={`tile-d ${view.monthDelta >= 0 ? 'up' : 'down'}`}>
+              {view.monthDelta >= 0 ? '↑' : '↓'} {Math.abs(view.monthDelta)}% 相比上月
+            </div>
           </div>
-          <div className={`tile-d ${view.monthDelta >= 0 ? 'up' : 'down'}`}>
-            {view.monthDelta >= 0 ? '↑' : '↓'} {Math.abs(view.monthDelta)}% 相比上月
-          </div>
-        </div>
+        </Compareable>
         <div className="tile">
           <div className="tile-k">PR 次数</div>
           <div className="tile-v">
@@ -472,6 +488,8 @@ function buildView(records: RecordRow[]) {
     return d.getMonth() === prev.getMonth() && d.getFullYear() === prev.getFullYear();
   });
 
+  const trainSeries = dailySum(sport, (r) => num(payloadOf(r), 'durationMin'));
+  const trainSummary = summarize(trainSeries);
   const monthMinutes = Math.round(sumBy(thisMonth, (r) => num(payloadOf(r), 'durationMin')));
   const lastMonthMinutes = Math.round(sumBy(lastMonth, (r) => num(payloadOf(r), 'durationMin')));
   const monthDelta =
@@ -505,6 +523,8 @@ function buildView(records: RecordRow[]) {
   );
 
   return {
+    trainSeries,
+    trainAvg: trainSummary.avg,
     monthMinutes,
     monthDelta,
     prCount: prs.length,

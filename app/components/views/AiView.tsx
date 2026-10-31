@@ -5,47 +5,70 @@ import { useState } from 'react';
 
 import { Icon } from '@/components/ui/Icon';
 import { useToast } from '@/components/ui/toast';
+import { useAi } from '@/components/compare/CompareContext';
+import { ask, buildDataContext } from '@/lib/local/ai';
 import { useStore } from '@/lib/local/store';
-import { fmtDay } from '@/lib/local/derive';
 
 interface Message {
   role: 'user' | 'ai';
   text: string;
+  error?: boolean;
 }
 
-const MAX_LEN = 500;
+const SUGGESTIONS = [
+  '这个月我练了几次？',
+  '我的睡眠和训练量有关系吗？',
+  '最近一个月情绪怎么样？',
+  '读过的书里有哪些是讲思维方式的？',
+];
 
 export default function AiView() {
   const { records, status } = useStore();
+  const ai = useAi();
   const toast = useToast();
   const [draft, setDraft] = useState('');
   const [messages, setMessages] = useState<Message[]>([]);
+  const [withData, setWithData] = useState(true);
+  const [busy, setBusy] = useState(false);
 
   const ready = status === 'ready';
-  const total = records.length;
-  const canSend = draft.trim().length > 0;
+  const canSend = draft.trim().length > 0 && !busy;
 
-  function send() {
-    const text = draft.trim();
-    if (!text) return;
-    setMessages((m) => [
-      ...m,
-      { role: 'user', text },
-      {
-        role: 'ai',
-        text:
-          '还没有配置模型接入点。这个视图需要你自己的 API Key 才能对话。\n\n' +
-          '如果你只是想「把一段话变成结构化记录」，切到左边的「需求分析」—— 那个是纯本地规则，不需要 Key。',
-      },
-    ]);
+  async function send(text?: string) {
+    const q = (text ?? draft).trim();
+    if (!q || busy) return;
+
+    setMessages((m) => [...m, { role: 'user', text: q }]);
     setDraft('');
+    setBusy(true);
+
+    try {
+      const context = withData
+        ? `\n\n以下是用户本地的数据（只读，用于回答问题）：\n${buildDataContext(records)}`
+        : '';
+
+      const res = await ask(ai, {
+        purpose: 'analyze',
+        system:
+          '你在帮用户解读他自己记录的人生数据。只根据给出的数据回答，' +
+          '数据里没有的就直说没有，不要编。中文回答，简洁。',
+        messages: [{ role: 'user', content: q + context }],
+        maxTokens: 900,
+      });
+
+      setMessages((m) => [
+        ...m,
+        res.ok
+          ? { role: 'ai', text: res.text }
+          : { role: 'ai', text: res.error, error: true },
+      ]);
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
-    <div
-      className="ai-main"
-      style={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}
-    >
+    <div className="ai-main" style={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}>
       <div className="view-tools">
         <Link href="/ai?tab=analyze" className="btn btn-primary">
           <Icon name="sparkle" strokeWidth={1.8} />
@@ -69,9 +92,23 @@ export default function AiView() {
           style={{ padding: '14px 20px', borderBottom: '1px solid var(--line)' }}
         >
           <h3>对话</h3>
-          <span className="sub">NO PROVIDER</span>
+          <span className="sub">{ai.ready ? ai.providerName : 'NO PROVIDER'}</span>
           <div className="right">
-            <span className="badge b-amber">未配置接入点</span>
+            {ai.ready ? (
+              <label
+                className="badge b-gray"
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}
+              >
+                <input
+                  type="checkbox"
+                  checked={withData}
+                  onChange={(e) => setWithData(e.target.checked)}
+                />
+                引用我的数据
+              </label>
+            ) : (
+              <span className="badge b-amber">未配置接入点</span>
+            )}
           </div>
         </div>
 
@@ -82,15 +119,55 @@ export default function AiView() {
                 <div className="ai-empty-mark">
                   <Icon name="sparkle" size={22} />
                 </div>
-                <h4 style={{ marginTop: 12 }}>还没有连上模型</h4>
-                <p style={{ color: 'var(--txt-3)', fontSize: 13, marginTop: 6, maxWidth: 420, marginInline: 'auto' }}>
-                  这个视图走的是你自带的 Key（Anthropic / OpenAI 兼容 / 中转站都行）。
-                  在「设置 › AI 连接」里填一个接入点就能用。
-                </p>
-                <p style={{ color: 'var(--txt-3)', fontSize: 12, marginTop: 14 }}>
-                  现在库里有 {ready ? total : '…'} 条记录
-                  {ready ? ` · 最近更新 ${fmtDay(new Date())}` : ''}
-                </p>
+                <h4 style={{ marginTop: 12 }}>
+                  {ai.ready ? '问点什么' : '还没有连上模型'}
+                </h4>
+                {ai.ready ? (
+                  <>
+                    <p style={{ color: 'var(--txt-3)', fontSize: 13, marginTop: 6, maxWidth: 460, marginInline: 'auto' }}>
+                      模型会连同你勾选的数据一起回答。它看不到你的数据库，只能看到发过去的那部分。
+                    </p>
+                    <div
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 6,
+                        marginTop: 16,
+                        alignItems: 'center',
+                      }}
+                    >
+                      {SUGGESTIONS.map((s) => (
+                        <button
+                          key={s}
+                          className="chip"
+                          onClick={() => void send(s)}
+                          style={{ height: 26, fontSize: 12 }}
+                        >
+                          {s}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <p style={{ color: 'var(--txt-3)', fontSize: 13, marginTop: 6, maxWidth: 420, marginInline: 'auto' }}>
+                      这个视图走的是你自带的 Key（Anthropic / OpenAI 兼容 / 中转站都行）。
+                      在「设置 › AI 连接」里填一个接入点就能用。
+                    </p>
+                    <p style={{ color: 'var(--txt-3)', fontSize: 12, marginTop: 14 }}>
+                      现在库里有 {ready ? records.length : '…'} 条记录
+                    </p>
+                    <div style={{ marginTop: 14, display: 'flex', justifyContent: 'center' }}>
+                      <Link href="/settings?tab=providers" className="btn btn-primary">
+                        去配置接入点
+                      </Link>
+                    </div>
+                    <p style={{ color: 'var(--txt-3)', fontSize: 12, marginTop: 16 }}>
+                      不想配 Key 的话，切到左边的「需求分析」——
+                      那个是纯本地规则，不需要任何模型。
+                    </p>
+                  </>
+                )}
               </div>
             ) : (
               messages.map((m, i) => (
@@ -102,10 +179,20 @@ export default function AiView() {
                   <div className={`ai-av ${m.role === 'user' ? 'me' : ''}`}>
                     {m.role === 'user' ? '我' : 'AI'}
                   </div>
-                  <div className="ai-text">{m.text}</div>
+                  <div className="ai-text" style={m.error ? { color: 'var(--red)' } : undefined}>
+                    {m.text}
+                  </div>
                 </div>
               ))
             )}
+            {busy ? (
+              <div className="ai-msg">
+                <div className="ai-av">AI</div>
+                <div className="ai-text" style={{ color: 'var(--txt-3)' }}>
+                  正在想…
+                </div>
+              </div>
+            ) : null}
           </div>
         </div>
 
@@ -114,14 +201,19 @@ export default function AiView() {
             <textarea
               className="ai-input"
               rows={2}
-              maxLength={MAX_LEN}
-              placeholder="问点什么，或者让它读一遍你的数据…"
+              maxLength={500}
+              placeholder={
+                ai.ready
+                  ? '问点什么，比如「这个月我练了几次」…'
+                  : '配置接入点后才能对话'
+              }
               value={draft}
+              disabled={!ai.ready}
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                   e.preventDefault();
-                  send();
+                  void send();
                 }
               }}
             />
@@ -129,27 +221,17 @@ export default function AiView() {
               <button
                 className="ai-tool"
                 type="button"
-                onClick={() => toast.show('引用数据范围还没接上 —— 需要先配置接入点')}
+                onClick={() => toast.show('选具体的数据范围还没接上 —— 现在是最近 60 条')}
               >
                 <Icon name="clip" strokeWidth={1.8} />
                 引用数据
               </button>
-              <button
-                className="ai-tool"
-                type="button"
-                onClick={() => toast.show('附件上传还没做')}
-              >
-                <Icon name="upload" strokeWidth={1.8} />
-                附件
-              </button>
-              <span className="ai-count">
-                {draft.length} / {MAX_LEN}
-              </span>
+              <span className="ai-count">{draft.length} / 500</span>
               <button
                 className="ai-send"
                 type="button"
-                onClick={send}
-                disabled={!canSend}
+                onClick={() => void send()}
+                disabled={!canSend || !ai.ready}
                 aria-label="发送"
               >
                 <Icon name="send" strokeWidth={2} />
@@ -159,7 +241,9 @@ export default function AiView() {
 
           <div className="ai-note">
             <Icon name="lock" strokeWidth={1.9} />
-            AI 只读取你勾选的数据 · 本轮对话不会用于训练
+            {ai.ready
+              ? '只发送你勾选的数据 · 请确认该服务商的留存与训练政策'
+              : '配置接入点后，对话内容会发往该服务商'}
           </div>
         </div>
       </div>

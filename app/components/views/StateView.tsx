@@ -5,6 +5,8 @@ import { useMemo, useState } from 'react';
 import { Icon } from '@/components/ui/Icon';
 import { QuickAdd } from '@/components/ui/QuickAdd';
 import { useStore } from '@/lib/local/store';
+import { Compareable } from '@/components/compare/Compareable';
+import { dailyAvg } from '@/lib/analysis/series';
 import {
   byDomain,
   fmtDateShort,
@@ -48,34 +50,72 @@ export default function StateView() {
           </button></div>
 
       <div className="tiles">
-        <div className="tile">
-          <div className="tile-k">平均睡眠</div>
-          <div className="tile-v">
-            <strong>{view.sleepAvg ?? '—'}</strong>
-            <span>小时</span>
+        <Compareable
+          item={{
+            id: 'state.sleep',
+            domain: 'state',
+            label: '睡眠',
+            detail: '每天的平均睡眠小时数',
+            series: view.sleepSeries,
+            summary:
+              view.sleepAvg === null
+                ? undefined
+                : `均值 ${view.sleepAvg} 小时`,
+          }}
+        >
+          <div className="tile">
+            <div className="tile-k">平均睡眠</div>
+            <div className="tile-v">
+              <strong>{view.sleepAvg ?? '—'}</strong>
+              <span>小时</span>
+            </div>
+            <div className={`tile-d ${view.sleepTrend < 0 ? 'down' : 'up'}`}>
+              {view.sleepTrend === 0
+                ? '和上周持平'
+                : `比上周${view.sleepTrend > 0 ? '多' : '少'} ${Math.abs(view.sleepTrend)} 小时`}
+            </div>
           </div>
-          <div className={`tile-d ${view.sleepTrend < 0 ? 'down' : 'up'}`}>
-            {view.sleepTrend === 0
-              ? '和上周持平'
-              : `比上周${view.sleepTrend > 0 ? '多' : '少'} ${Math.abs(view.sleepTrend)} 小时`}
+        </Compareable>
+        <Compareable
+          item={{
+            id: 'state.mood',
+            domain: 'state',
+            label: '情绪',
+            detail: '每天的平均情绪分（1–5）',
+            series: view.moodSeries,
+            summary:
+              view.moodAvg === null
+                ? undefined
+                : `均值 ${view.moodAvg} 分`,
+          }}
+        >
+          <div className="tile">
+            <div className="tile-k">平均情绪</div>
+            <div className="tile-v">
+              <strong>{view.moodAvg ?? '—'}</strong>
+              <span>/ 5</span>
+            </div>
+            <div className="tile-d dim">记录 {view.moodDays} 天</div>
           </div>
-        </div>
-        <div className="tile">
-          <div className="tile-k">平均情绪</div>
-          <div className="tile-v">
-            <strong>{view.moodAvg ?? '—'}</strong>
-            <span>/ 5</span>
+        </Compareable>
+        <Compareable
+          item={{
+            id: 'state.energy',
+            domain: 'state',
+            label: '精力',
+            detail: '每天的平均精力分（1–5）',
+            series: view.energySeries,
+          }}
+        >
+          <div className="tile">
+            <div className="tile-k">精力低谷</div>
+            <div className="tile-v">
+              <strong>{view.lowEnergyDays}</strong>
+              <span>天</span>
+            </div>
+            <div className="tile-d dim">近 30 天精力 ≤ 2</div>
           </div>
-          <div className="tile-d dim">记录 {view.moodDays} 天</div>
-        </div>
-        <div className="tile">
-          <div className="tile-k">精力低谷</div>
-          <div className="tile-v">
-            <strong>{view.lowEnergyDays}</strong>
-            <span>天</span>
-          </div>
-          <div className="tile-d dim">近 30 天精力 ≤ 2</div>
-        </div>
+        </Compareable>
         <div className="tile">
           <div className="tile-k">连续记录</div>
           <div className="tile-v">
@@ -215,6 +255,9 @@ function round1(n: number): number {
 
 function buildView(records: RecordRow[]) {
   const state = byDomain(records, 'state');
+  const sleepSeries = dailyAvg(state, (r) => num(payloadOf(r), 'sleepHours'));
+  const moodSeries = dailyAvg(state, (r) => num(payloadOf(r), 'mood'));
+  const energySeries = dailyAvg(state, (r) => num(payloadOf(r), 'energy'));
   const today = startOfDay(new Date());
   const dates = Array.from({ length: SPAN }, (_, i) =>
     new Date(today.getTime() - (SPAN - 1 - i) * DAY),
@@ -269,6 +312,9 @@ function buildView(records: RecordRow[]) {
 
   return {
     dates,
+    sleepSeries,
+    moodSeries,
+    energySeries,
     bands,
     sleepAvg: avg(sleep) === null ? null : round1(avg(sleep)!),
     moodAvg: avg(mood) === null ? null : round1(avg(mood)!),

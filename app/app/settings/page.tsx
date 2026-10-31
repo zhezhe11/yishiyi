@@ -30,6 +30,7 @@ import {
   PROTOCOL_LABEL,
 } from '@/lib/local/presentation';
 import { useTabParam } from '@/lib/local/use-tab';
+import { useAi } from '@/components/compare/CompareContext';
 import ImportView from '@/components/views/ImportView';
 import InboxView from '@/components/views/InboxView';
 import type { CapabilityKey, Protocol, TrustTier } from '@/lib/providers/types';
@@ -67,6 +68,13 @@ export default function SettingsPage() {
   const providers = data?.providers ?? [];
   const terms = data?.terms ?? [];
 
+  const ai = useAi();
+  /** 数据列表与 AI 上下文一起刷新 —— 否则保存完接入点，AI 视图还以为没配 */
+  const refreshAll = async () => {
+    await reload();
+    await ai.reload();
+  };
+
   if (status !== 'ready' || !db || !userId) {
     return (
       <div className="page-head">
@@ -103,7 +111,7 @@ export default function SettingsPage() {
         <ProvidersTab
           providers={providers}
           onEdit={setEditing}
-          onChanged={reload}
+          onChanged={refreshAll}
           db={db}
           userId={userId}
           toast={toast.show}
@@ -117,7 +125,7 @@ export default function SettingsPage() {
           terms={terms}
           db={db}
           userId={userId}
-          onChanged={reload}
+          onChanged={refreshAll}
           toast={toast.show}
         />
       ) : null}
@@ -143,7 +151,7 @@ export default function SettingsPage() {
           onClose={() => setEditing(null)}
           onSaved={async () => {
             setEditing(null);
-            await reload();
+            await refreshAll();
           }}
           toast={toast.show}
         />

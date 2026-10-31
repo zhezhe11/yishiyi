@@ -5,6 +5,9 @@ import { useEffect, useState } from 'react';
 import { Icon } from '@/components/ui/Icon';
 import { useToast } from '@/components/ui/toast';
 import { useStore } from '@/lib/local/store';
+import { useAi } from '@/components/compare/CompareContext';
+import { capture } from '@/lib/capture/pipeline';
+import { modelFor } from '@/lib/local/ai';
 import { analyze, domainLabel, toPayload, type Analysis } from '@/lib/local/analyze';
 import { kindLabel } from '@/lib/domain/kind-labels';
 
@@ -17,12 +20,14 @@ const EXAMPLES = [
 ];
 
 export default function AnalyzeView() {
-  const { add, status } = useStore();
+  const { add, status, db, userId, refresh } = useStore();
+  const ai = useAi();
   const toast = useToast();
 
   const [text, setText] = useState('');
   const [result, setResult] = useState<Analysis | null>(null);
   const [busy, setBusy] = useState(false);
+  const [capturing, setCapturing] = useState(false);
 
   // 从待确认队列跳过来时带着原文
   useEffect(() => {
@@ -37,6 +42,51 @@ export default function AnalyzeView() {
   function run() {
     if (!text.trim()) return;
     setResult(analyze(text));
+  }
+
+  /** 走真实模型：脱敏 → 解析 → 落库 → 审计 → 同步日志 */
+  async function captureWithModel() {
+    if (!ai.ready || !ai.provider) {
+      toast.show(ai.error ?? '还没有配置接入点');
+      return;
+    }
+    const model = modelFor(ai, 'parse');
+    if (!model) {
+      toast.show('这个接入点没填解析模型 —— 在「设置 › AI 连接」里点「从上游获取」');
+      return;
+    }
+    if (!db || !userId) return;
+
+    setCapturing(true);
+    try {
+      const res = await capture({
+        db,
+        userId,
+        text,
+        provider: ai.provider,
+        providerTier: ai.tier,
+        model,
+        deviceId: 'local',
+      });
+
+      if (res.status === 'stored') {
+        toast.show(`模型解析完成，写入 ${res.records.length} 条记录`);
+        setText('');
+        setResult(null);
+        // capture 直接写库，不经过 store.add —— 必须手动刷新，否则侧栏和时间轴还是旧的
+        await refresh();
+      } else if (res.status === 'queued') {
+        toast.show('模型没能解析出结构，已放进待确认队列');
+      } else if (res.status === 'needs_trusted_provider') {
+        toast.show('这个接入点只允许发数值，自然语言解析不可用');
+      } else {
+        toast.show('解析失败');
+      }
+    } catch (err) {
+      toast.show(err instanceof Error ? err.message : '解析失败');
+    } finally {
+      setCapturing(false);
+    }
   }
 
   async function commit() {
@@ -239,6 +289,18 @@ export default function AnalyzeView() {
             <div style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
               <button className="btn" onClick={run}>
                 重新分析
+              </button>
+              <button
+                className="btn"
+                onClick={captureWithModel}
+                disabled={capturing || !ai.ready || !text.trim()}
+                title={
+                  ai.ready
+                    ? '让模型解析这段叙述并存库（会先脱敏）'
+                    : ai.error ?? '还没有配置接入点'
+                }
+              >
+                {capturing ? '模型解析中…' : '用模型解析并存库'}
               </button>
               <button
                 className="btn btn-primary"

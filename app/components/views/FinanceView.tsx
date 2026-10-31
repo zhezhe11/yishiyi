@@ -5,6 +5,8 @@ import { useMemo, useState } from 'react';
 import { Icon } from '@/components/ui/Icon';
 import { QuickAdd } from '@/components/ui/QuickAdd';
 import { useStore } from '@/lib/local/store';
+import { Compareable } from '@/components/compare/Compareable';
+import { dailySum, summarize } from '@/lib/analysis/series';
 import { byDomain, newestFirst, num, occurredAt, payloadOf, str, sumBy } from '@/lib/local/derive';
 import type { RecordRow } from '@/lib/db/records';
 
@@ -41,14 +43,28 @@ export default function FinanceView() {
           </div>
           <div className="tile-d dim">{view.monthLabel}</div>
         </div>
-        <div className="tile">
-          <div className="tile-k">本月支出</div>
-          <div className="tile-v">
-            <strong>{fmtWan(view.monthExpense)}</strong>
-            <span>元</span>
+        <Compareable
+          item={{
+            id: 'finance.expense',
+            domain: 'finance',
+            label: '支出',
+            detail: '每天的支出金额',
+            series: view.expenseSeries,
+            summary:
+              view.expenseAvg === null
+                ? undefined
+                : `日均 ${Math.round(view.expenseAvg)} 元`,
+          }}
+        >
+          <div className="tile">
+            <div className="tile-k">本月支出</div>
+            <div className="tile-v">
+              <strong>{fmtWan(view.monthExpense)}</strong>
+              <span>元</span>
+            </div>
+            <div className="tile-d dim">共 {view.monthExpenseCount} 笔</div>
           </div>
-          <div className="tile-d dim">共 {view.monthExpenseCount} 笔</div>
-        </div>
+        </Compareable>
         <div className="tile">
           <div className="tile-k">结余</div>
           <div className="tile-v">
@@ -166,6 +182,11 @@ function fmtWan(n: number): string {
 
 function buildView(records: RecordRow[]) {
   const fin = byDomain(records, 'finance');
+  const expenseSeries = dailySum(
+    fin.filter((r) => (str(payloadOf(r), 'type') ?? 'expense') === 'expense'),
+    (r) => num(payloadOf(r), 'amount'),
+  );
+  const expenseSum = summarize(expenseSeries);
   const now = new Date();
 
   const inMonth = (r: RecordRow, y: number, m: number) => {
@@ -203,6 +224,8 @@ function buildView(records: RecordRow[]) {
 
   return {
     months,
+    expenseSeries,
+    expenseAvg: expenseSum.avg,
     maxMonth: Math.max(1, ...months.flatMap((m) => [m.income, m.expense])),
     monthIncome,
     monthExpense,
