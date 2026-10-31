@@ -1,19 +1,24 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { Icon } from '@/components/ui/Icon';
 import { useToast } from '@/components/ui/toast';
 import { useAi } from '@/components/compare/CompareContext';
 import { ask, buildDataContext } from '@/lib/local/ai';
 import { useStore } from '@/lib/local/store';
-
-interface Message {
-  role: 'user' | 'ai';
-  text: string;
-  error?: boolean;
-}
+import { useAsyncData } from '@/lib/local/use-async';
+import { relativeTime } from '@/lib/local/derive';
+import {
+  createSession,
+  deleteSession,
+  getSession,
+  listSessions,
+  saveMessages,
+  titleFrom,
+  type ChatMessage,
+} from '@/lib/db/ai-sessions';
 
 const SUGGESTIONS = [
   '我去过哪些城市？',
@@ -23,26 +28,75 @@ const SUGGESTIONS = [
 ];
 
 export default function AiView() {
-  const { records, status } = useStore();
+  const { records, status, db, userId } = useStore();
   const ai = useAi();
   const toast = useToast();
+
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState('');
-  const [messages, setMessages] = useState<Message[]>([]);
   const [withData, setWithData] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState<string | null>(null);
+
+  const { data: sessions, reload: reloadSessions } = useAsyncData(
+    `ai-sessions:${userId ?? ''}`,
+    async () => {
+      if (!db || !userId) return [];
+      return listSessions(db, userId);
+    },
+  );
+
+  const { data: loaded } = useAsyncData(`ai-session:${activeId ?? ''}`, async () => {
+    if (!db || !userId || !activeId) return null;
+    return getSession(db, { userId, id: activeId });
+  });
+
+  // 切会话时把消息灌进来
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 从本地库读回会话内容
+    setMessages(loaded?.messages ?? []);
+  }, [loaded]);
 
   const ready = status === 'ready';
+  const list = sessions ?? [];
   const canSend = draft.trim().length > 0 && !busy;
+
+  async function persist(next: ChatMessage[], sessionId: string) {
+    if (!db || !userId) return;
+    await saveMessages(db, {
+      userId,
+      id: sessionId,
+      messages: next,
+      title: titleFrom(next),
+    });
+    await reloadSessions();
+  }
 
   async function send(text?: string) {
     const q = (text ?? draft).trim();
-    if (!q || busy) return;
+    if (!q || busy || !db || !userId) return;
 
-    setMessages((m) => [...m, { role: 'user', text: q }]);
-    setDraft('');
     setBusy(true);
+    setDraft('');
 
     try {
+      // 没有会话就先建一个
+      let sessionId = activeId;
+      if (!sessionId) {
+        const created = await createSession(db, { userId });
+        sessionId = created.id;
+        setActiveId(sessionId);
+      }
+
+      const withUser: ChatMessage[] = [
+        ...messages,
+        // eslint-disable-next-line react-hooks/purity -- 事件处理里取时间，不在渲染路径上
+        { role: 'user', text: q, at: Date.now() },
+      ];
+      setMessages(withUser);
+      await persist(withUser, sessionId);
+
       const context = withData
         ? `\n\n以下是用户本地的数据（只读，用于回答问题）：\n${buildDataContext(records)}`
         : '';
@@ -60,19 +114,45 @@ export default function AiView() {
         maxTokens: 4096,
       });
 
-      setMessages((m) => [
-        ...m,
-        res.ok
-          ? { role: 'ai', text: res.text }
-          : { role: 'ai', text: res.error, error: true },
-      ]);
+      // eslint-disable-next-line react-hooks/purity -- 事件处理里取时间，不在渲染路径上
+      const at = Date.now();
+      const answer: ChatMessage = res.ok
+        ? { role: 'ai', text: res.text, at }
+        : { role: 'ai', text: res.error, error: true, at };
+
+      const next = [...withUser, answer];
+      setMessages(next);
+      await persist(next, sessionId);
+    } catch (err) {
+      toast.show(err instanceof Error ? err.message : '发送失败');
     } finally {
       setBusy(false);
     }
   }
 
+  // 不立刻建行 —— 发第一条消息时 send() 才落库，避免点几下就堆一堆空会话
+  function newChat() {
+    setActiveId(null);
+    setMessages([]);
+    setConfirming(null);
+  }
+
+  async function remove(id: string) {
+    if (!db || !userId) return;
+    await deleteSession(db, { userId, id });
+    if (activeId === id) {
+      setActiveId(null);
+      setMessages([]);
+    }
+    setConfirming(null);
+    await reloadSessions();
+    toast.show('会话已删除');
+  }
+
+  const activeTitle = list.find((s) => s.id === activeId)?.title ?? '新对话';
+
   return (
-    <div className="ai-main" style={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+    <>
       <div className="view-tools">
         <Link href="/ai?tab=analyze" className="btn btn-primary">
           <Icon name="sparkle" strokeWidth={1.8} />
@@ -81,12 +161,127 @@ export default function AiView() {
       </div>
 
       <div
-        className="card"
         style={{
           display: 'flex',
-          flexDirection: 'column',
+          gap: 12,
           height: 'calc(100vh - 300px)',
           minHeight: 460,
+        }}
+      >
+      {/* 会话列表 */}
+      <aside
+        className="ai-sessions"
+        style={{
+          width: 210,
+          flex: '0 0 210px',
+          display: 'flex',
+          flexDirection: 'column',
+          border: '1px solid var(--line)',
+          borderRadius: 'var(--r-md)',
+          background: '#FFFDF8',
+          overflow: 'hidden',
+        }}
+      >
+        <div style={{ padding: 10, borderBottom: '1px solid var(--line)' }}>
+          <button
+            className="btn btn-sm btn-primary"
+            style={{ width: '100%' }}
+            onClick={newChat}
+            disabled={!ready}
+          >
+            <Icon name="plus" strokeWidth={2} />
+            新对话
+          </button>
+        </div>
+
+        <div style={{ flex: 1, overflowY: 'auto', padding: '6px 6px' }}>
+          {list.length === 0 ? (
+            <p style={{ fontSize: 11.5, color: 'var(--txt-3)', padding: '10px 8px', lineHeight: 1.6 }}>
+              还没有会话。发第一条消息就会自动建一个。
+            </p>
+          ) : (
+            list.map((s) => (
+              <div
+                key={s.id}
+                onClick={() => {
+                  setActiveId(s.id);
+                  setConfirming(null);
+                }}
+                style={{
+                  padding: '7px 8px',
+                  borderRadius: 6,
+                  cursor: 'pointer',
+                  background: s.id === activeId ? 'rgba(31,111,92,.10)' : 'transparent',
+                  borderLeft:
+                    s.id === activeId ? '2px solid var(--blue)' : '2px solid transparent',
+                  marginBottom: 2,
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <span
+                    style={{
+                      fontSize: 12,
+                      flex: 1,
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {s.title}
+                  </span>
+                  {confirming === s.id ? (
+                    <button
+                      className="btn btn-sm"
+                      style={{ height: 20, padding: '0 6px', fontSize: 10, color: 'var(--red)' }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void remove(s.id);
+                      }}
+                    >
+                      确认删
+                    </button>
+                  ) : (
+                    <button
+                      aria-label="删除会话"
+                      title="删除这个会话"
+                      style={{ color: 'var(--txt-3)', display: 'inline-flex', opacity: 0.7 }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setConfirming(s.id);
+                      }}
+                    >
+                      <Icon name="trash" size={12} />
+                    </button>
+                  )}
+                </div>
+                <div style={{ fontSize: 10, color: 'var(--txt-3)', marginTop: 2 }}>
+                  {s.count} 条 · {relativeTime(new Date(s.updated_at))}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+
+        <div
+          style={{
+            padding: '8px 10px',
+            borderTop: '1px solid var(--line)',
+            fontSize: 10.5,
+            color: 'var(--txt-3)',
+          }}
+        >
+          共 {list.length} 个会话 · 存在本机
+        </div>
+      </aside>
+
+      {/* 对话区 */}
+      <div
+        className="card"
+        style={{
+          flex: 1,
+          minWidth: 0,
+          display: 'flex',
+          flexDirection: 'column',
           padding: 0,
           overflow: 'hidden',
         }}
@@ -95,7 +290,9 @@ export default function AiView() {
           className="card-h"
           style={{ padding: '14px 20px', borderBottom: '1px solid var(--line)' }}
         >
-          <h3>对话</h3>
+          <h3 style={{ maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {activeTitle}
+          </h3>
           <span className="sub">{ai.ready ? ai.providerName : 'NO PROVIDER'}</span>
           <div className="right">
             {ai.ready ? (
@@ -131,22 +328,9 @@ export default function AiView() {
                     <p style={{ color: 'var(--txt-3)', fontSize: 13, marginTop: 6, maxWidth: 460, marginInline: 'auto' }}>
                       模型会连同你勾选的数据一起回答。它看不到你的数据库，只能看到发过去的那部分。
                     </p>
-                    <div
-                      style={{
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: 6,
-                        marginTop: 16,
-                        alignItems: 'center',
-                      }}
-                    >
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 16, alignItems: 'center' }}>
                       {SUGGESTIONS.map((s) => (
-                        <button
-                          key={s}
-                          className="chip"
-                          onClick={() => void send(s)}
-                          style={{ height: 26, fontSize: 12 }}
-                        >
+                        <button key={s} className="chip" onClick={() => void send(s)} style={{ height: 26, fontSize: 12 }}>
                           {s}
                         </button>
                       ))}
@@ -158,17 +342,13 @@ export default function AiView() {
                       这个视图走的是你自带的 Key（Anthropic / OpenAI 兼容 / 中转站都行）。
                       在「设置 › AI 连接」里填一个接入点就能用。
                     </p>
-                    <p style={{ color: 'var(--txt-3)', fontSize: 12, marginTop: 14 }}>
-                      现在库里有 {ready ? records.length : '…'} 条记录
-                    </p>
                     <div style={{ marginTop: 14, display: 'flex', justifyContent: 'center' }}>
                       <Link href="/settings?tab=providers" className="btn btn-primary">
                         去配置接入点
                       </Link>
                     </div>
                     <p style={{ color: 'var(--txt-3)', fontSize: 12, marginTop: 16 }}>
-                      不想配 Key 的话，切到左边的「需求分析」——
-                      那个是纯本地规则，不需要任何模型。
+                      不想配 Key 的话，切到左边的「需求分析」—— 那个是纯本地规则，不需要任何模型。
                     </p>
                   </>
                 )}
@@ -206,11 +386,7 @@ export default function AiView() {
               className="ai-input"
               rows={2}
               maxLength={500}
-              placeholder={
-                ai.ready
-                  ? '问点什么，比如「这个月我练了几次」…'
-                  : '配置接入点后才能对话'
-              }
+              placeholder={ai.ready ? '问点什么，比如「这个月我练了几次」…' : '配置接入点后才能对话'}
               value={draft}
               disabled={!ai.ready}
               onChange={(e) => setDraft(e.target.value)}
@@ -225,7 +401,7 @@ export default function AiView() {
               <button
                 className="ai-tool"
                 type="button"
-                onClick={() => toast.show('选具体的数据范围还没接上 —— 现在是最近 60 条')}
+                onClick={() => toast.show('选具体的数据范围还没接上 —— 现在是按域各取最近 12 条')}
               >
                 <Icon name="clip" strokeWidth={1.8} />
                 引用数据
@@ -251,6 +427,7 @@ export default function AiView() {
           </div>
         </div>
       </div>
-    </div>
+      </div>
+    </>
   );
 }

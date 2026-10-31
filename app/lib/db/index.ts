@@ -15,3 +15,4 @@ export * from './sync';
 export * from './audit';
 export * from './capture-queue';
 export * from './providers';
+export * from './ai-sessions';

@@ -59,3 +59,11 @@ a {
   --green-deep: #155445;
   --green-lit: #6fc3a3;
 }
+
+/* AI 助手的会话列表：窄屏收窄，但不隐藏 —— 它本身就是要能被删除的界面 */
+@media (max-width: 900px) {
+  .ai-sessions {
+    width: 148px !important;
+    flex-basis: 148px !important;
+  }
+}

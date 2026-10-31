@@ -1,0 +1,111 @@
+/**
+ * AI 会话读写。
+ */
+
+import type { DbClient } from './client';
+
+export interface ChatMessage {
+  role: 'user' | 'ai';
+  text: string;
+  error?: boolean;
+  /** 毫秒时间戳 */
+  at: number;
+}
+
+export interface SessionRow {
+  id: string;
+  title: string;
+  messages: ChatMessage[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SessionSummary {
+  id: string;
+  title: string;
+  count: number;
+  updated_at: string;
+}
+
+/** 列表不取消息体，只给标题和条数 */
+export async function listSessions(
+  db: DbClient,
+  userId: string,
+  limit = 50,
+): Promise<SessionSummary[]> {
+  return db.query<SessionSummary>(
+    `select id, title,
+            coalesce(jsonb_array_length(messages), 0) as count,
+            updated_at
+       from ai_session
+      where user_id = $1
+      order by updated_at desc
+      limit $2`,
+    [userId, limit],
+  );
+}
+
+export async function getSession(
+  db: DbClient,
+  args: { userId: string; id: string },
+): Promise<SessionRow | null> {
+  const rows = await db.query<SessionRow>(
+    'select id, title, messages, created_at, updated_at from ai_session where id = $2 and user_id = $1',
+    [args.userId, args.id],
+  );
+  return rows[0] ?? null;
+}
+
+export async function createSession(
+  db: DbClient,
+  args: { userId: string; title?: string },
+): Promise<{ id: string }> {
+  const rows = await db.query<{ id: string }>(
+    'insert into ai_session (user_id, title) values ($1, $2) returning id',
+    [args.userId, (args.title ?? '新对话').slice(0, 60)],
+  );
+  return { id: rows[0].id };
+}
+
+/** 整段覆盖写入 —— 会话短，比增量合并简单可靠 */
+export async function saveMessages(
+  db: DbClient,
+  args: { userId: string; id: string; messages: ChatMessage[]; title?: string },
+): Promise<void> {
+  await db.query(
+    `update ai_session
+        set messages = $3::jsonb,
+            title = coalesce($4, title),
+            updated_at = now()
+      where id = $2 and user_id = $1`,
+    [args.userId, args.id, JSON.stringify(args.messages), args.title ?? null],
+  );
+}
+
+export async function renameSession(
+  db: DbClient,
+  args: { userId: string; id: string; title: string },
+): Promise<void> {
+  await db.query(
+    'update ai_session set title = $3, updated_at = now() where id = $2 and user_id = $1',
+    [args.userId, args.id, args.title.slice(0, 60)],
+  );
+}
+
+export async function deleteSession(
+  db: DbClient,
+  args: { userId: string; id: string },
+): Promise<void> {
+  await db.query('delete from ai_session where id = $2 and user_id = $1', [
+    args.userId,
+    args.id,
+  ]);
+}
+
+/** 从第一条用户消息生成标题 */
+export function titleFrom(messages: ChatMessage[]): string {
+  const first = messages.find((m) => m.role === 'user');
+  if (!first) return '新对话';
+  const t = first.text.replace(/\s+/g, ' ').trim();
+  return t.length > 18 ? `${t.slice(0, 18)}…` : t || '新对话';
+}

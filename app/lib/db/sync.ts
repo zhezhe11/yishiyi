@@ -23,7 +23,8 @@ export type SyncTable =
   | 'workout'
   | 'provider_config'
   | 'redact_term'
-  | 'capture_queue';
+  | 'capture_queue'
+  | 'ai_session';
 
 export interface ChangeRow {
   seq: string;
