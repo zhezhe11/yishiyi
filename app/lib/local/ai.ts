@@ -129,6 +129,17 @@ export async function ask(
       maxTokens: args.maxTokens ?? 1200,
       signal: args.signal,
     });
+
+    // 空回复必须当成错误报出来，否则界面上是一张空白气泡 —— 用户不知道发生了什么
+    if (!res.text || res.text.trim() === '') {
+      return {
+        ok: false,
+        error:
+          '模型返回了空内容。常见原因：这个模型的回复被内容过滤、用的推理模型把结果放进了思考过程，' +
+          '或者 max_tokens 太小。换一个模型（设置 › AI 连接里的「分析模型」）或者把问题问得更具体一点再试。',
+      };
+    }
+
     return { ok: true, text: res.text };
   } catch (err) {
     return { ok: false, error: errText(err) };
@@ -152,58 +163,86 @@ import { policyOf } from '@/lib/sensitivity/policy';
 /**
  * 把本地记录压成一段可以塞进提示词的文本。
  *
- * 模型看不到数据库，想回答"这个月我练了几次"就得先把数据给它。
- * 这里只放最近 N 条 + 各域计数 —— 一次几千条会把上下文撑爆。
+ * **按域采样，不是取全局最近 N 条。** 这是个踩过的坑：
+ * 运动和状态几乎天天有，全局取最近 60 条会把更早的城市、书籍、
+ * 里程碑全挤出去，模型就会说「我只看到泉州」。
  */
 export function buildDataContext(
   records: RecordRow[],
-  limit = 60,
+  opts: { perDomain?: number } = {},
 ): string {
   if (records.length === 0) return '（还没有任何记录）';
 
-  const byDomain = new Map<string, number>();
+  const perDomain = opts.perDomain ?? 12;
+
+  const groups = new Map<string, RecordRow[]>();
   for (const r of records) {
-    byDomain.set(r.domain, (byDomain.get(r.domain) ?? 0) + 1);
+    const list = groups.get(r.domain) ?? [];
+    list.push(r);
+    groups.set(r.domain, list);
   }
-  const counts = [...byDomain.entries()]
-    .map(([d, n]) => `${DOMAIN_META[d as keyof typeof DOMAIN_META]?.label ?? d} ${n}`)
+
+  const counts = [...groups.entries()]
+    .sort((a, b) => b[1].length - a[1].length)
+    .map(([d, list]) => `${DOMAIN_META[d as keyof typeof DOMAIN_META]?.label ?? d} ${list.length}`)
     .join(' · ');
 
-  const recent = [...records]
-    .sort(
+  const sections: string[] = [];
+
+  for (const [domain, list] of groups) {
+    const label = DOMAIN_META[domain as keyof typeof DOMAIN_META]?.label ?? domain;
+    const sorted = [...list].sort(
       (a, b) =>
         new Date(b.occurred_at as unknown as string).getTime() -
         new Date(a.occurred_at as unknown as string).getTime(),
-    )
-    .slice(0, limit);
+    );
+    const shown = sorted.slice(0, perDomain);
+    const lines = shown.map(formatRow);
+    const rest = sorted.length - shown.length;
+    sections.push(
+      `【${label}】共 ${sorted.length} 条${rest > 0 ? `，以下是最近 ${shown.length} 条` : ''}\n${lines.join('\n')}`,
+    );
+  }
 
-  const lines = recent.map((r) => {
-    const d = new Date(r.occurred_at as unknown as string);
-    const date = `${d.getMonth() + 1}-${d.getDate()}`;
-    const domain = DOMAIN_META[r.domain as keyof typeof DOMAIN_META]?.label ?? r.domain;
-    const bits = topFields(r);
-    const title = r.title ? String(r.title) : '';
-    const note = r.note ? ` — ${r.note}` : '';
-    return `- ${date} [${domain}] ${title}${bits ? `（${bits}）` : ''}${note}`;
-  });
-
-  return [`各域记录数：${counts}`, '', '最近记录：', ...lines].join('\n');
+  return [`各域记录数：${counts}`, '', ...sections].join('\n\n');
 }
 
-/** 挑两三个数值字段写进摘要 */
+function formatRow(r: RecordRow): string {
+  const d = new Date(r.occurred_at as unknown as string);
+  const date = `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(
+    d.getDate(),
+  ).padStart(2, '0')}`;
+  const bits = topFields(r);
+  const title = r.title ? String(r.title) : '';
+  const note = r.note ? ` — ${r.note}` : '';
+  return `- ${date} ${title}${bits ? `（${bits}）` : ''}${note}`;
+}
+
+/** 挑几个能说明"这是哪条"的字段 —— 数字之外也要带地名、书名、人名 */
 function topFields(r: RecordRow): string {
   const p = payloadOf(r);
   const policy = policyOf(r.domain as Parameters<typeof policyOf>[0]);
   const out: string[] = [];
+
+  // 先放标识性文本，否则城市记录只会显示"天数 3"，城市名反而丢了
+  for (const key of ['place', 'personName', 'author', 'name', 'org', 'stageTitle', 'role']) {
+    const v = str(p, key);
+    if (v) {
+      out.push(v);
+      break;
+    }
+  }
+
   for (const f of policy.fields) {
-    if (out.length >= 3) break;
+    if (out.length >= 4) break;
     if (f.shape !== 'number' && f.shape !== 'money') continue;
     const v = num(p, f.path);
     if (v === null) continue;
     out.push(`${fieldLabel(r.domain, f.path)} ${v}${f.unit ?? ''}`);
   }
+
   if (out.length === 0) {
-    const cat = str(p, 'category') ?? str(p, 'place') ?? str(p, 'purpose');
+    const cat = str(p, 'category') ?? str(p, 'purpose') ?? str(p, 'activity');
     if (cat) out.push(cat);
   }
   return out.join('，');

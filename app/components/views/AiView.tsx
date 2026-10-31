@@ -16,10 +16,10 @@ interface Message {
 }
 
 const SUGGESTIONS = [
+  '我去过哪些城市？',
   '这个月我练了几次？',
   '我的睡眠和训练量有关系吗？',
-  '最近一个月情绪怎么样？',
-  '读过的书里有哪些是讲思维方式的？',
+  '根据我的记录，推测一下接下来几个月的趋势',
 ];
 
 export default function AiView() {
@@ -49,11 +49,15 @@ export default function AiView() {
 
       const res = await ask(ai, {
         purpose: 'analyze',
-        system:
-          '你在帮用户解读他自己记录的人生数据。只根据给出的数据回答，' +
-          '数据里没有的就直说没有，不要编。中文回答，简洁。',
+        system: [
+          '你在帮用户解读他自己记录的人生数据。',
+          '事实类问题：只根据给出的数据回答，数据里没有的就直说没有，不要编。',
+          '如果用户问的是趋势、预测或"接下来可能会怎样"，可以基于已有数据做推断，',
+          '但必须明确写成「推测」而不是既成事实，并说明依据是哪几条记录。',
+          '中文回答，简洁；需要时用分点，不要长篇大论。',
+        ].join(''),
         messages: [{ role: 'user', content: q + context }],
-        maxTokens: 900,
+        maxTokens: 1600,
       });
 
       setMessages((m) => [
