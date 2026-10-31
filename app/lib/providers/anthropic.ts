@@ -6,6 +6,7 @@
  */
 
 import { buildEndpoint } from './endpoint';
+import { extractText } from './extract';
 import { ProviderError } from './errors';
 import { getJson, normalizeUsage, postJson, postStream, withRetry } from './http';
 import { runDegradation, type StructuredAttempt } from './structured';
@@ -99,10 +100,7 @@ export class AnthropicProvider implements LLMProvider {
   }
 
   private textOf(body: AnthropicBody): string {
-    return (body.content ?? [])
-      .filter((c) => c.type === 'text')
-      .map((c) => c.text ?? '')
-      .join('');
+    return extractText('anthropic', body).text;
   }
 
   /* ---------------- LLMProvider ---------------- */
@@ -110,10 +108,14 @@ export class AnthropicProvider implements LLMProvider {
   async complete(req: CompletionRequest): Promise<CompletionResult> {
     const started = Date.now();
     const { body, usage } = await this.post(this.body(req), req.signal);
+    const ex = extractText('anthropic', body);
     return {
-      text: this.textOf(body),
+      text: ex.text,
       usage,
       latencyMs: Date.now() - started,
+      finishReason: ex.finishReason,
+      reasoning: ex.reasoning || undefined,
+      raw: body,
     };
   }
 

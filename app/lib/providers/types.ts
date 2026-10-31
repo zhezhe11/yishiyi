@@ -117,6 +117,12 @@ export interface CompletionResult {
   text: string;
   usage?: Usage;
   latencyMs: number;
+  /** 结束原因：stop / length / content_filter… */
+  finishReason?: string;
+  /** 模型的思考过程（推理模型会有，正文可能为空） */
+  reasoning?: string;
+  /** 原始响应体，排查兼容性问题用 —— 不要写进日志 */
+  raw?: unknown;
 }
 
 /**

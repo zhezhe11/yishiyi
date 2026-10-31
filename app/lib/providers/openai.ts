@@ -6,6 +6,7 @@
  */
 
 import { buildEndpoint } from './endpoint';
+import { extractText } from './extract';
 import { ProviderError } from './errors';
 import { getJson, normalizeUsage, postJson, postStream, withRetry } from './http';
 import { runDegradation, type StructuredAttempt } from './structured';
@@ -100,10 +101,7 @@ export class OpenAICompatibleProvider implements LLMProvider {
   }
 
   private textOf(body: OpenAIBody): string {
-    return (body.choices ?? [])
-      .map((c) => c.message?.content ?? '')
-      .filter((t) => t.length > 0)
-      .join('');
+    return extractText('openai', body).text;
   }
 
   /* ---------------- LLMProvider ---------------- */
@@ -111,7 +109,15 @@ export class OpenAICompatibleProvider implements LLMProvider {
   async complete(req: CompletionRequest): Promise<CompletionResult> {
     const started = Date.now();
     const { body, usage } = await this.post(this.body(req), req.signal);
-    return { text: this.textOf(body), usage, latencyMs: Date.now() - started };
+    const ex = extractText('openai', body);
+    return {
+      text: ex.text,
+      usage,
+      latencyMs: Date.now() - started,
+      finishReason: ex.finishReason,
+      reasoning: ex.reasoning || undefined,
+      raw: body,
+    };
   }
 
   async stream(

@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AnthropicProvider, OpenAICompatibleProvider, ProviderError } from '@/lib/providers';
 import { fetchModels, suggestTiers } from '@/lib/providers/models';
+import { extractText } from '@/lib/providers/extract';
 import { buildEndpoint } from '@/lib/providers/endpoint';
 import { llmErrorFromStatus } from '@/lib/providers/errors';
 import type { ProviderConfig } from '@/lib/providers/types';
@@ -419,5 +420,61 @@ describe('模型分档建议', () => {
 
   it('空列表返回空建议', () => {
     expect(suggestTiers([])).toEqual({});
+  });
+});
+
+describe('响应文本抽取（兼容中转站与推理模型）', () => {
+  it('OpenAI 标准：content 是字符串', () => {
+    const r = extractText('openai', { choices: [{ message: { content: '你好' } }] });
+    expect(r.text).toBe('你好');
+  });
+
+  it('OpenAI 变体：content 是分段数组', () => {
+    const r = extractText('openai', {
+      choices: [{ message: { content: [{ type: 'text', text: '你' }, { type: 'text', text: '好' }] } }],
+    });
+    expect(r.text).toBe('你好');
+  });
+
+  it('推理模型：正文为空但 reasoning_content 有内容', () => {
+    const r = extractText('openai', {
+      choices: [{ message: { content: '', reasoning_content: '先想一下…' }, finish_reason: 'stop' }],
+    });
+    expect(r.text).toBe('');
+    expect(r.reasoning).toBe('先想一下…');
+  });
+
+  it('老 completions 形状：choices[0].text', () => {
+    const r = extractText('openai', { choices: [{ text: '老格式' }] });
+    expect(r.text).toBe('老格式');
+  });
+
+  it('带出 finish_reason 供排查', () => {
+    const r = extractText('openai', {
+      choices: [{ message: { content: '' }, finish_reason: 'length' }],
+    });
+    expect(r.finishReason).toBe('length');
+  });
+
+  it('Anthropic：content 块拼接', () => {
+    const r = extractText('anthropic', {
+      content: [{ type: 'text', text: '你' }, { type: 'text', text: '好' }],
+      stop_reason: 'end_turn',
+    });
+    expect(r.text).toBe('你好');
+    expect(r.finishReason).toBe('end_turn');
+  });
+
+  it('Anthropic：只有 thinking 块时 reason 有值、正文为空', () => {
+    const r = extractText('anthropic', {
+      content: [{ type: 'thinking', thinking: '推理中' }],
+    });
+    expect(r.text).toBe('');
+    expect(r.reasoning).toBe('推理中');
+  });
+
+  it('空响应不抛错', () => {
+    expect(extractText('openai', {}).text).toBe('');
+    expect(extractText('anthropic', null).text).toBe('');
   });
 });

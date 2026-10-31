@@ -57,7 +57,7 @@ export default function AiView() {
           '中文回答，简洁；需要时用分点，不要长篇大论。',
         ].join(''),
         messages: [{ role: 'user', content: q + context }],
-        maxTokens: 1600,
+        maxTokens: 4096,
       });
 
       setMessages((m) => [

@@ -126,24 +126,64 @@ export async function ask(
       model,
       system: args.system,
       messages: args.messages,
-      maxTokens: args.maxTokens ?? 1200,
+      maxTokens: args.maxTokens ?? 4096,
       signal: args.signal,
     });
 
     // 空回复必须当成错误报出来，否则界面上是一张空白气泡 —— 用户不知道发生了什么
     if (!res.text || res.text.trim() === '') {
-      return {
-        ok: false,
-        error:
-          '模型返回了空内容。常见原因：这个模型的回复被内容过滤、用的推理模型把结果放进了思考过程，' +
-          '或者 max_tokens 太小。换一个模型（设置 › AI 连接里的「分析模型」）或者把问题问得更具体一点再试。',
-      };
+      return { ok: false, error: explainEmpty(res) };
     }
 
     return { ok: true, text: res.text };
   } catch (err) {
     return { ok: false, error: errText(err) };
   }
+}
+
+/** 空回复的几种成因分开说，别让用户猜 */
+function explainEmpty(res: {
+  reasoning?: string;
+  finishReason?: string;
+  raw?: unknown;
+}): string {
+  const fr = res.finishReason;
+
+  // 最隐蔽的一种：推理模型把整个输出预算烧在思考上，正文一个字都没剩。
+  // Anthropic 用 max_tokens，OpenAI 用 length，两个都要认。
+  if (fr === 'max_tokens' || fr === 'length') {
+    return (
+      '输出预算被用光了（stop_reason = ' + fr + '），正文一个字都没留下。\n\n' +
+      '这通常是推理模型：它先把大量 token 花在内部思考上，轮到写正文时已经没有额度。\n\n' +
+      '两个办法：\n' +
+      '· 换一个不推理的模型当「分析模型」（名字里带 chat / instruct，或没有 think / reason 字样）\n' +
+      '· 或者换一个上下文更长、输出上限更高的模型'
+    );
+  }
+
+  if (fr === 'content_filter') {
+    return '内容被服务商的安全过滤拦下了（stop_reason = content_filter）。换个问法或换个接入点试试。';
+  }
+
+  if (res.reasoning && res.reasoning.trim().length > 0) {
+    return (
+      `模型只返回了思考过程（${res.reasoning.length} 字），没有正文。\n\n` +
+      '这基本可以确定是推理模型 —— 它把内容放进了 reasoning 字段。' +
+      '解决：在「设置 › AI 连接」里把「分析模型」换成一个不推理的模型，再试一次。'
+    );
+  }
+
+  const keys =
+    res.raw && typeof res.raw === 'object'
+      ? Object.keys(res.raw as Record<string, unknown>).slice(0, 8).join(', ')
+      : '（没有响应体）';
+
+  return (
+    '模型返回了空内容，且响应结构和预期不符。\n\n' +
+    `响应里出现的字段：${keys}\n\n` +
+    '把这一行发给我，我可以针对这个服务商的返回格式做适配。' +
+    '临时办法是换一个模型或换一个接入点。'
+  );
 }
 
 function errText(err: unknown): string {
