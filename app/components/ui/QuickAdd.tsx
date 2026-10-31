@@ -34,7 +34,7 @@ const DOMAINS: Domain[] = [
 ];
 
 /** 这些字段由表单单独处理，不渲染成普通输入 */
-const SKIP = new Set(['occurredAt', 'note']);
+const SKIP = new Set(['occurredAt', 'note', 'title']);
 
 export function QuickAdd({
   open,
@@ -310,6 +310,38 @@ function placeholderFor(domain: Domain): string {
 
 function labelOf(path: string): string {
   const map: Record<string, string> = {
+    sleepQuality: '睡眠质量',
+    occurredAt: '时间',
+    note: '备注',
+    sets: '组次',
+    track: '轨道',
+    stageTitle: '阶段名称',
+    role: '角色',
+    org: '单位',
+    startDate: '开始日期',
+    endDate: '结束日期',
+    isCurrent: '是否当前',
+    detail: '详情',
+    evidence: '证据',
+    placeType: '地点类型',
+    cost: '花费',
+    tags: '标签',
+    highlight: '推荐',
+    avoid: '避雷',
+    title: '标题',
+    topics: '主题',
+    type: '类型',
+    amount: '金额',
+    currency: '币种',
+    account: '账户',
+    goalType: '目标类型',
+    target: '目标值',
+    unit: '单位',
+    dueDate: '截止日期',
+    cadence: '频率',
+    url: '链接',
+    publishedAt: '发布日期',
+    implication: '对我的影响',
     weightKg: '体重',
     bodyFatPct: '体脂率',
     restingHr: '静息心率',
@@ -354,7 +386,13 @@ function enumLabel(path: string, value: string): string {
     category: { hard: '技术', soft: '软技能', domain: '领域' },
     source: { learn: '学习', practice: '练习', use: '使用' },
     status: { reading: '在读', finished: '读完', abandoned: '弃读', want: '想读', tracking: '追踪中', confirmed: '已验证', dropped: '已放弃' },
-    placeType: { city: '城市', country: '国家', region: '地区', venue: '场所' },
+    placeType: {
+      city: '城市',
+      country: '国家',
+      region: '地区',
+      district: '区县',
+      venue: '场所',
+    },
     purpose: { live: '居住', work: '工作', study: '读书', travel: '旅行', other: '其他' },
     activity: { meet: '见面', call: '通话', event: '活动', conflict: '冲突', milestone: '里程碑', review: '复盘' },
     scope: { society: '社会', personal: '个人' },
@@ -362,6 +400,15 @@ function enumLabel(path: string, value: string): string {
     workType: { article: '文章', code: '代码', talk: '演讲', certificate: '证书', course: '课程', project: '项目' },
     track: { student: '学业', career: '职场' },
     type: { income: '收入', expense: '支出', invest: '投资' },
+    goalType: { goal: '目标', habit: '习惯' },
+    cadence: {
+      daily: '每天',
+      weekly: '每周',
+      monthly: '每月',
+      yearly: '每年',
+      once: '一次',
+    },
+    currency: { CNY: '人民币', USD: '美元', EUR: '欧元', JPY: '日元' },
   };
   return map[path]?.[value] ?? value;
 }
