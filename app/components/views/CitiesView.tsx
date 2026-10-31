@@ -3,12 +3,35 @@
 import { useMemo, useState } from 'react';
 
 import { Icon } from '@/components/ui/Icon';
+import { Modal } from '@/components/ui/Modal';
 import { CityMap, type VisitedCity } from '@/components/ui/CityMap';
 import { QuickAdd } from '@/components/ui/QuickAdd';
 import { useStore } from '@/lib/local/store';
+import { useRecordDetail } from '@/components/record/RecordDetail';
 import { byDomain, fmtDay, num, occurredAt, payloadOf, str, sumBy } from '@/lib/local/derive';
 import { CITY_INDEX, CITY_POINTS, normalizeCity } from '@/lib/local/city-coords';
 import type { RecordRow } from '@/lib/db/records';
+
+const PURPOSE: Record<string, string> = {
+  live: '居住',
+  work: '工作',
+  study: '求学',
+  travel: '旅行',
+  other: '其他',
+};
+
+interface Trip {
+  id: string;
+  at: Date;
+  days: number | null;
+  cost: number | null;
+  rating: number | null;
+  purpose: string | null;
+  tags: string[];
+  note: string | null;
+  highlight: string | null;
+  avoid: string | null;
+}
 
 interface CityAgg {
   name: string;
@@ -24,11 +47,14 @@ interface CityAgg {
   lastAt: Date;
   firstAt: Date;
   onMap: boolean;
+  trips: Trip[];
 }
 
 export default function CitiesView() {
   const { records, status } = useStore();
+  const { open } = useRecordDetail();
   const [adding, setAdding] = useState(false);
+  const [detailName, setDetailName] = useState<string | null>(null);
 
   const view = useMemo(
     () => (status === 'ready' ? buildView(records) : null),
@@ -37,12 +63,18 @@ export default function CitiesView() {
 
   if (!view) return <Loading />;
 
+  const detail = detailName
+    ? view.cities.find((c) => c.name === detailName) ?? null
+    : null;
+
   return (
     <>
-      <div className="view-tools"><button className="btn btn-primary" onClick={() => setAdding(true)}>
-            <Icon name="plus" strokeWidth={2} />
-            记录城市
-          </button></div>
+      <div className="view-tools">
+        <button className="btn btn-primary" onClick={() => setAdding(true)}>
+          <Icon name="plus" strokeWidth={2} />
+          记录城市
+        </button>
+      </div>
 
       <div className="cols-2 cities-split" style={{ gridTemplateColumns: '1.45fr 1fr' }}>
         <div className="map-card">
@@ -52,9 +84,7 @@ export default function CitiesView() {
               {view.onMapCount} / {CITY_POINTS.length} CITIES
             </span>
             <div className="right">
-              <span className="badge b-green">
-                ● 覆盖 {view.provinces} 省
-              </span>
+              <span className="badge b-green">● 覆盖 {view.provinces} 省</span>
               {view.offMap.length > 0 ? (
                 <span className="badge b-gray">{view.offMap.length} 座不在图上</span>
               ) : null}
@@ -89,14 +119,28 @@ export default function CitiesView() {
               </div>
             </div>
             <div className="tile">
+              <div className="tile-k">累计在外</div>
+              <div className="tile-v">
+                <strong>{view.totalDays}</strong>
+                <span>天</span>
+              </div>
+              <div className="tile-d dim">平均每次 {view.avgDays} 天</div>
+            </div>
+            <div className="tile">
               <div className="tile-k">总花费</div>
               <div className="tile-v">
                 <strong>{view.totalCostWan}</strong>
                 <span>万</span>
               </div>
-              <div className="tile-d dim">
-                人均 / 次 ¥{view.avgCost.toLocaleString()}
+              <div className="tile-d dim">人均 / 次 ¥{view.avgCost.toLocaleString()}</div>
+            </div>
+            <div className="tile">
+              <div className="tile-k">复访</div>
+              <div className="tile-v">
+                <strong>{view.revisits}</strong>
+                <span>座</span>
               </div>
+              <div className="tile-d dim">{view.revisitRate}% 的城市去过不止一次</div>
             </div>
           </div>
 
@@ -112,14 +156,11 @@ export default function CitiesView() {
                 </span>
               ) : (
                 view.offMap.map((c) => (
-                  <span className="chip" key={c}>
+                  <button className="chip" key={c} onClick={() => setDetailName(c)}>
                     {c}
-                  </span>
+                  </button>
                 ))
               )}
-              <span className="chip" style={{ borderStyle: 'dashed', color: 'var(--txt-3)' }}>
-                + 添加
-              </span>
             </div>
             <div style={{ fontSize: 11, color: 'var(--txt-3)', marginTop: 10, lineHeight: 1.6 }}>
               坐标库里没有的城市会单独列在这里，不影响记录。
@@ -149,7 +190,12 @@ export default function CitiesView() {
           </div>
         ) : (
           view.albums.map((c, i) => (
-            <div className="city" key={c.name}>
+            <div
+              className="city"
+              key={c.name}
+              onClick={() => setDetailName(c.name)}
+              style={{ cursor: 'pointer' }}
+            >
               <div className="city-cover">
                 <div className={`ph qz${(i % 5) + 1}`}>
                   <span>{c.tags[0] ?? c.name}</span>
@@ -161,6 +207,16 @@ export default function CitiesView() {
                   <span>{c.tags[1] ?? '旅途'}</span>
                 </div>
                 <div className="cover-count">{c.visits} 次</div>
+                <button
+                  className="cover-mask"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setDetailName(c.name);
+                  }}
+                >
+                  <Icon name="eye" strokeWidth={1.8} />
+                  查看行程
+                </button>
               </div>
 
               <div className="city-body">
@@ -222,11 +278,18 @@ export default function CitiesView() {
                     <b>{c.visits} 次</b>
                     <span>·</span>
                     <span>
-                      {c.firstAt.getFullYear()}.{String(c.firstAt.getMonth() + 1).padStart(2, '0')}
+                      {c.firstAt.getFullYear()}.
+                      {String(c.firstAt.getMonth() + 1).padStart(2, '0')}
                     </span>
                   </span>
                   <div style={{ marginLeft: 'auto', display: 'flex', gap: 6 }}>
-                    <button className="btn btn-sm" onClick={() => setAdding(true)}>
+                    <button
+                      className="btn btn-sm"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setAdding(true);
+                      }}
+                    >
                       + 记录
                     </button>
                   </div>
@@ -238,6 +301,118 @@ export default function CitiesView() {
       </div>
 
       <QuickAdd open={adding} onClose={() => setAdding(false)} initialDomain="geo" />
+
+      <Modal
+        open={detail !== null}
+        title={detail ? `${detail.name} · 行程簿` : ''}
+        sub={detail ? `${detail.visits} TRIPS` : undefined}
+        width={560}
+        onClose={() => setDetailName(null)}
+        footer={
+          <>
+            <span className="hint">点任意一行可编辑原始记录</span>
+            <div className="right">
+              <button
+                className="btn btn-sm"
+                onClick={() => {
+                  setDetailName(null);
+                  setAdding(true);
+                }}
+              >
+                + 记录
+              </button>
+              <button className="btn btn-sm btn-primary" onClick={() => setDetailName(null)}>
+                关闭
+              </button>
+            </div>
+          </>
+        }
+      >
+        {detail ? (
+          <>
+            <div
+              className="tiles"
+              style={{ gridTemplateColumns: 'repeat(4,1fr)', margin: '0 0 14px' }}
+            >
+              <div className="tile">
+                <div className="tile-k">到访</div>
+                <div className="tile-v">
+                  <strong>{detail.visits}</strong>
+                  <span>次</span>
+                </div>
+                <div className="tile-d dim">{fmtDay(detail.firstAt)} 起</div>
+              </div>
+              <div className="tile">
+                <div className="tile-k">累计</div>
+                <div className="tile-v">
+                  <strong>{detail.days}</strong>
+                  <span>天</span>
+                </div>
+              </div>
+              <div className="tile">
+                <div className="tile-k">花费</div>
+                <div className="tile-v">
+                  <strong>{(detail.cost / 10000).toFixed(1)}</strong>
+                  <span>万</span>
+                </div>
+              </div>
+              <div className="tile">
+                <div className="tile-k">评分</div>
+                <div className="tile-v">
+                  <strong>{detail.rating ?? '—'}</strong>
+                </div>
+              </div>
+            </div>
+
+            <div className="acts" style={{ margin: '0 -6px' }}>
+              {detail.trips.map((t) => (
+                <div
+                  className="rec"
+                  key={t.id}
+                  onClick={() => {
+                    setDetailName(null);
+                    open(t.id);
+                  }}
+                  style={{ cursor: 'pointer' }}
+                >
+                  <div className="rec-date">
+                    <b>{t.at.getDate()}</b>
+                    {t.at.getMonth() + 1}月
+                  </div>
+                  <div className="rec-body">
+                    <div className="rec-title">
+                      {t.at.getFullYear()}.{String(t.at.getMonth() + 1).padStart(2, '0')}.
+                      {String(t.at.getDate()).padStart(2, '0')}
+                      {t.purpose ? (
+                        <span className="badge b-gray">{PURPOSE[t.purpose] ?? t.purpose}</span>
+                      ) : null}
+                    </div>
+                    <div className="rec-note">
+                      {[
+                        t.days ? `${t.days} 天` : null,
+                        t.cost ? `¥${t.cost.toLocaleString()}` : null,
+                        t.rating ? `${t.rating} ★` : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ') || '这次没有记细节'}
+                    </div>
+                    {t.note ? <div className="rec-note">{t.note}</div> : null}
+                    <div className="rec-meta">
+                      {t.highlight ? <span>推荐 · {t.highlight}</span> : null}
+                      {t.avoid ? <span>避雷 · {t.avoid}</span> : null}
+                      {t.tags.map((tag) => (
+                        <span className="badge b-gray" key={tag}>
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </>
+        ) : null}
+      </Modal>
     </>
   );
 }
@@ -267,28 +442,32 @@ function buildView(records: RecordRow[]) {
     const name = normalizeCity(rawName);
     const at = occurredAt(r);
 
-    const cur = map.get(name) ?? {
+    const cur: CityAgg = map.get(name) ?? {
       name,
       country: str(p, 'country') ?? '',
       visits: 0,
       days: 0,
       cost: 0,
-      rating: null as number | null,
-      tags: [] as string[],
-      highlight: null as string | null,
-      avoid: null as string | null,
-      note: null as string | null,
+      rating: null,
+      tags: [],
+      highlight: null,
+      avoid: null,
+      note: null,
       lastAt: at,
       firstAt: at,
       onMap: CITY_INDEX.has(name),
+      trips: [],
     };
 
-    cur.visits += 1;
-    cur.days += num(p, 'days') ?? 0;
-    cur.cost += num(p, 'cost') ?? 0;
+    const days = num(p, 'days');
+    const cost = num(p, 'cost');
     const rating = num(p, 'rating');
-    if (rating !== null) cur.rating = Math.max(cur.rating ?? 0, rating);
     const tags = (p.tags as string[] | undefined) ?? [];
+
+    cur.visits += 1;
+    cur.days += days ?? 0;
+    cur.cost += cost ?? 0;
+    if (rating !== null) cur.rating = Math.max(cur.rating ?? 0, rating);
     for (const t of tags) if (!cur.tags.includes(t)) cur.tags.push(t);
     cur.highlight ??= str(p, 'highlight');
     cur.avoid ??= str(p, 'avoid');
@@ -297,12 +476,28 @@ function buildView(records: RecordRow[]) {
     if (at < cur.firstAt) cur.firstAt = at;
     cur.country ||= str(p, 'country') ?? '';
 
+    cur.trips.push({
+      id: r.id,
+      at,
+      days,
+      cost,
+      rating,
+      purpose: str(p, 'purpose'),
+      tags,
+      note: r.note ?? str(p, 'note'),
+      highlight: str(p, 'highlight'),
+      avoid: str(p, 'avoid'),
+    });
+
     map.set(name, cur);
   }
 
-  const cities = [...map.values()].sort(
-    (a, b) => b.lastAt.getTime() - a.lastAt.getTime(),
-  );
+  const cities = [...map.values()]
+    .map((c) => ({
+      ...c,
+      trips: c.trips.slice().sort((a, b) => b.at.getTime() - a.at.getTime()),
+    }))
+    .sort((a, b) => b.lastAt.getTime() - a.lastAt.getTime());
 
   const visited: VisitedCity[] = cities
     .filter((c) => c.onMap)
@@ -311,7 +506,10 @@ function buildView(records: RecordRow[]) {
   const offMap = cities.filter((c) => !c.onMap).map((c) => c.name);
 
   const totalCost = sumBy(cities, (c) => c.cost);
+  const totalDays = sumBy(cities, (c) => c.days);
   const trips = cities.reduce((n, c) => n + c.visits, 0);
+
+  const revisits = cities.filter((c) => c.visits > 1).length;
 
   // 最北：纬度最高的已点亮城市
   const north = cities
@@ -334,6 +532,10 @@ function buildView(records: RecordRow[]) {
     ).size,
     totalCostWan: (totalCost / 10000).toFixed(1),
     avgCost: trips > 0 ? Math.round(totalCost / trips) : 0,
+    totalDays,
+    avgDays: trips > 0 ? Math.round(totalDays / trips) : 0,
+    revisits,
+    revisitRate: cities.length === 0 ? 0 : Math.round((revisits / cities.length) * 100),
     northmost: north?.name ?? null,
     hardest: hardest
       ? `${hardest.name}：${hardest.avoid ?? hardest.note}${hardest.rating ? `（评分 ${hardest.rating}）` : ''}`

@@ -60,6 +60,12 @@ const PATHS: Record<string, ReactNode> = {
   ),
   plus: <path d="M12 5v14M5 12h14" />,
   edit: <path d="M4 20h4l10-10-4-4L4 16z" />,
+  eye: (
+    <>
+      <path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6Z" />
+      <circle cx="12" cy="12" r="2.6" />
+    </>
+  ),
   trash: <path d="M4 7h16M9 7V5h6v2M7 7l1 13h8l1-13" />,
   copy: (
     <>
