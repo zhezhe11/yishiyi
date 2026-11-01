@@ -5,7 +5,6 @@ import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 
 import { Icon, type IconName } from '@/components/ui/Icon';
-import { useToast } from '@/components/ui/toast';
 import { AiProvider, CompareProvider } from '@/components/compare/CompareContext';
 import { CompareTray } from '@/components/compare/CompareTray';
 import { RecordDetailProvider } from '@/components/record/RecordDetail';
@@ -44,7 +43,6 @@ const GROUP_LABEL: Record<NavGroup, string> = {
 export function Shell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { records, status } = useStore();
-  const toast = useToast();
 
   const current = NAV.find((n) => n.href === pathname) ?? NAV[0];
   const count = records.length;
@@ -97,24 +95,6 @@ export function Shell({ children }: { children: ReactNode }) {
             <b>{current.label}</b>
           </div>
           <div className="topbar-right">
-            <div className="save-state">
-              <i className="pulse" />
-              已保存 <em>· 本机</em>
-            </div>
-            <button
-              className="btn"
-              onClick={() => toast.show('数据已存在这台设备的浏览器里')}
-            >
-              <Icon name="save" />
-              保存
-            </button>
-            <button
-              className="btn"
-              onClick={() => toast.show('本地优先 —— 数据不出设备，暂无云端文件')}
-            >
-              <Icon name="folder" />
-              打开
-            </button>
             <div className="avatar">壹</div>
           </div>
         </header>
