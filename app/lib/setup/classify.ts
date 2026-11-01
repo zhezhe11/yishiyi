@@ -9,7 +9,6 @@
  * 和真的连不上长得一模一样 —— 所以要单独归为 cors。
  */
 
-import { TERMS } from '@/lib/terms';
 import { llmErrorFromStatus } from '@/lib/providers/errors';
 
 export type ProbeErrorKind =
@@ -162,7 +161,7 @@ export function classifyStatus(status: number): Omit<ProbeFailure, 'raw'> {
  * 把 fetch 抛出的异常归类。
  *
  * 浏览器里 CORS 被拦截和真连不上都是 TypeError，只能靠运行环境区分：
- * 浏览器 + TypeError → 报 cors 并提示改走服务器转发；
+ * 浏览器 + TypeError → 报 cors（原因说不准，几种可能都列出来）；
  * 服务端 → 报 network。
  */
 export function classifyThrown(err: unknown): Omit<ProbeFailure, 'raw'> {
@@ -193,10 +192,13 @@ export function classifyThrown(err: unknown): Omit<ProbeFailure, 'raw'> {
     if (isBrowser()) {
       return {
         kind: 'cors',
-        title: '浏览器跨域被拦截',
+        // 浏览器只给一个 TypeError：跨域 / DNS / 端口被禁 / 对方没跑都长这样。
+        // 断言成「跨域被拦截」会把人带偏，只能把几种可能都列出来。
+        title: '请求没能发出去',
         causes: [
+          '地址或端口写错，或者对方服务没在运行',
           '该服务商没有开放浏览器直连（缺少 CORS 响应头）',
-          `请把调用通道改成「${TERMS.channel.proxy}」`,
+          '可以先用浏览器直接打开 Base URL，确认这个地址本身是通的',
         ],
         tryNextCandidate: true,
         retryable: false,

@@ -316,9 +316,9 @@ function ProvidersTab({
       <div className="card pad" style={{ marginTop: 16, fontSize: 12, color: 'var(--txt-3)', lineHeight: 1.8 }}>
         <b style={{ color: 'var(--txt-2)' }}>关于直连的说明</b>
         <br />
-        浏览器直接请求大多数第三方中转站会被跨域拦截（CORS）。如果测试连接报「浏览器跨域被拦截」，
-        把信任等级改成「我信这个服务商」后调用通道会切到服务器转发，但那条路要等服务端做出来。
-        协议只有 Anthropic 兼容与 OpenAI 兼容两种，Base URL 填服务商给的地址。
+        浏览器直接请求大多数第三方中转站会被跨域拦截（CORS）。如果测试连接失败，浏览器只会给一个笼统的报错，
+        分不清是跨域、地址写错还是对方没在跑 —— 先用浏览器打开 Base URL 确认地址本身是通的。
+        协议只有 Anthropic 兼容与 OpenAI 兼容两种。
       </div>
     </>
   );
@@ -673,7 +673,12 @@ function PrivacyTab({
               共 {summary.calls} 次调用
             </div>
             {summary.byProvider.map((p) => (
-              <div className="tl-row" key={p.provider} style={{ gridTemplateColumns: '1fr 90px 60px' }}>
+              // 同一个接入点会因信任等级不同分几行，只用名字做 key 会撞
+              <div
+                className="tl-row"
+                key={`${p.provider}-${p.tier}`}
+                style={{ gridTemplateColumns: '1fr 90px 60px' }}
+              >
                 <span className="name">{p.provider}</span>
                 <span className="desc">{TERMS.trust[p.tier as TrustTier] ?? p.tier}</span>
                 <span className="date" style={{ textAlign: 'right' }}>

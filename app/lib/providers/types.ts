@@ -26,9 +26,9 @@ export type LLMErrorCode =
   | 'not_found'
   | 'network'
   /**
-   * 浏览器跨域被拦截。
-   * 与 network 分开是因为处置完全不同：network 该重试或换网络，
-   * cors 该改走服务器转发（§32.2）。两者在浏览器里都是 TypeError。
+   * 浏览器里请求没能发出去 —— 跨域、DNS、端口被禁、对方没在跑，
+   * fetch 失败时全都长成同一个 TypeError，分不出来。
+   * 与 network 分开是因为处置不同：network 可以重试，这里重试没用。
    */
   | 'cors'
   | 'timeout'

@@ -190,12 +190,15 @@ describe('错误分类（§14.6）', () => {
     expect(classifyThrown(e).kind).toBe('network');
   });
 
-  it('浏览器里的 fetch 失败 → 跨域被拦截，并提示改走服务器转发', () => {
+  it('浏览器里的 fetch 失败 → 归为 cors，但不说死是跨域', () => {
     vi.stubGlobal('window', { document: {} });
     const f = classifyThrown(new TypeError('Failed to fetch'));
     expect(f.kind).toBe('cors');
-    // 文案对着 TERMS 断言 —— 术语表是唯一事实源
-    expect(f.causes.join()).toContain(TERMS.channel.proxy);
+    // 浏览器只给一个 TypeError，跨域 / 端口被禁 / 对方没跑都长这样 ——
+    // 文案要把几种可能都列出来，不能断言成跨域，也不能指向还没做的服务器转发
+    expect(f.title).not.toContain('跨域');
+    expect(f.causes.join()).toContain('CORS');
+    expect(f.causes.join()).not.toContain(TERMS.channel.proxy);
   });
 
   it('证书错误单独归类', () => {
