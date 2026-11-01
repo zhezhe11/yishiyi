@@ -5,9 +5,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { Icon } from '@/components/ui/Icon';
 import { Modal } from '@/components/ui/Modal';
 import { QuickAdd } from '@/components/ui/QuickAdd';
+import { BookDetail } from '@/components/book/BookDetail';
 import { useStore } from '@/lib/local/store';
+import { useAsyncData } from '@/lib/local/use-async';
 import { useRecordDetail } from '@/components/record/RecordDetail';
 import { WordCloud } from '@/components/charts/WordCloud';
+import { bookExtras, type BookExtra } from '@/lib/db/book-notes';
 import {
   byDomain,
   num,
@@ -54,13 +57,20 @@ interface Book {
 }
 
 export default function BooksView() {
-  const { records, status } = useStore();
+  const { records, status, db, userId } = useStore();
   const { open } = useRecordDetail();
   const [adding, setAdding] = useState(false);
   const [tab, setTab] = useState('all');
   const [goal, setGoal] = useState(DEFAULT_GOAL);
   const [editing, setEditing] = useState(false);
   const [draftGoal, setDraftGoal] = useState(DEFAULT_GOAL);
+  const [detail, setDetail] = useState<Book | null>(null);
+  const [extrasRev, setExtrasRev] = useState(0);
+
+  const { data: extras } = useAsyncData(`book-extras:${userId ?? ''}:${extrasRev}`, async () => {
+    if (!db || !userId) return new Map<string, BookExtra>();
+    return bookExtras(db, { userId });
+  });
 
   useEffect(() => {
     const raw = localStorage.getItem(GOAL_KEY);
@@ -191,11 +201,13 @@ export default function BooksView() {
         </div>
       ) : (
         <div className="cols-3" style={{ marginBottom: 18 }}>
-          {shown.map((b, i) => (
+          {shown.map((b, i) => {
+            const extra = extras?.get(b.key);
+            return (
             <div
               key={b.key}
               className={`book${i % 3 === 1 ? ' g2' : i % 3 === 2 ? ' g3' : ''}`}
-              onClick={() => open(b.latestId)}
+              onClick={() => setDetail(b)}
               style={{ cursor: 'pointer' }}
             >
               <div className="spine" />
@@ -228,6 +240,18 @@ export default function BooksView() {
                       <span>{b.topics[0]}</span>
                     </>
                   ) : null}
+                  {extra?.notes ? (
+                    <>
+                      <span>·</span>
+                      <span className="days">{extra.notes} 条笔记</span>
+                    </>
+                  ) : null}
+                  {extra?.hasMap ? (
+                    <>
+                      <span>·</span>
+                      <span>导图</span>
+                    </>
+                  ) : null}
                   {b.stars ? (
                     <span className="stars">
                       {[1, 2, 3, 4, 5].map((s) => (
@@ -238,7 +262,8 @@ export default function BooksView() {
                 </div>
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -354,6 +379,20 @@ export default function BooksView() {
           <span className="unit">本</span>
         </div>
       </Modal>
+
+      <BookDetail
+        open={detail !== null}
+        onClose={() => {
+          setDetail(null);
+          setExtrasRev((n) => n + 1);
+        }}
+        bookKey={detail?.key ?? null}
+        title={detail?.title ?? ''}
+        author={detail?.author ?? ''}
+        topics={detail?.topics ?? []}
+        recordId={detail?.latestId ?? null}
+        onOpenRecord={open}
+      />
     </>
   );
 }

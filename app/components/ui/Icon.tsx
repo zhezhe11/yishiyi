@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 
 /**
  * 线性图标集 —— 与设计稿一致：24×24 视窗、1.7 描边、圆头圆角。
@@ -159,11 +159,13 @@ export function Icon({
   size,
   className,
   strokeWidth = 1.7,
+  style,
 }: {
   name: IconName;
   size?: number;
   className?: string;
   strokeWidth?: number;
+  style?: CSSProperties;
 }) {
   return (
     <svg
@@ -176,6 +178,7 @@ export function Icon({
       width={size}
       height={size}
       className={className}
+      style={style}
       aria-hidden="true"
     >
       {PATHS[name]}

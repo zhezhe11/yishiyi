@@ -24,7 +24,9 @@ export type SyncTable =
   | 'provider_config'
   | 'redact_term'
   | 'capture_queue'
-  | 'ai_session';
+  | 'ai_session'
+  | 'book_note'
+  | 'book_map';
 
 export interface ChangeRow {
   seq: string;

@@ -38,20 +38,29 @@ function heightFor(depth: number): number {
   return depth === 0 ? 28 : depth === 1 ? 24 : 22;
 }
 
-export function MindMap({ root }: { root: TreeNode }) {
-  const { nodes, links, width, height } = useMemo(() => layout(root), [root]);
+export function MindMap({
+  root,
+  emptyText = '还没有学习主题',
+}: {
+  root: TreeNode | null;
+  emptyText?: string;
+}) {
+  const { nodes, links, width, height } = useMemo(
+    () => (root ? layout(root) : { nodes: [], links: [], width: 0, height: 0 }),
+    [root],
+  );
 
   if (nodes.length === 0) {
     return (
       <div className="mm-stage" style={{ minHeight: 200, display: 'grid', placeItems: 'center' }}>
-        <span style={{ color: 'var(--txt-3)', fontSize: 12 }}>还没有学习主题</span>
+        <span style={{ color: 'var(--txt-3)', fontSize: 12 }}>{emptyText}</span>
       </div>
     );
   }
 
   return (
     <div className="mm-stage" style={{ minHeight: Math.min(360, height) }}>
-      <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="学习主题思维导图">
+      <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="思维导图">
         <defs>
           <linearGradient id="mmLinkGrad" x1="0" y1="0" x2="1" y2="0">
             <stop offset="0" stopColor="rgba(31,111,92,.55)" />

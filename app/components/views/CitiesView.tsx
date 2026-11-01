@@ -4,10 +4,13 @@ import { useMemo, useState } from 'react';
 
 import { Icon } from '@/components/ui/Icon';
 import { Modal } from '@/components/ui/Modal';
+import { AlbumModal } from '@/components/ui/AlbumModal';
 import { CityMap, type VisitedCity } from '@/components/ui/CityMap';
 import { QuickAdd } from '@/components/ui/QuickAdd';
 import { useStore } from '@/lib/local/store';
+import { useAsyncData } from '@/lib/local/use-async';
 import { useRecordDetail } from '@/components/record/RecordDetail';
+import { countPhotos } from '@/lib/db/photos';
 import { byDomain, fmtDay, num, occurredAt, payloadOf, str, sumBy } from '@/lib/local/derive';
 import { CITY_INDEX, CITY_POINTS, normalizeCity } from '@/lib/local/city-coords';
 import type { RecordRow } from '@/lib/db/records';
@@ -51,10 +54,20 @@ interface CityAgg {
 }
 
 export default function CitiesView() {
-  const { records, status } = useStore();
+  const { records, status, db, userId } = useStore();
   const { open } = useRecordDetail();
   const [adding, setAdding] = useState(false);
   const [detailName, setDetailName] = useState<string | null>(null);
+  const [album, setAlbum] = useState<{ id: string; title: string } | null>(null);
+  const [photoRev, setPhotoRev] = useState(0);
+
+  const { data: photoCounts } = useAsyncData(
+    `photo-counts:${userId ?? ''}:${photoRev}`,
+    async () => {
+      if (!db || !userId) return new Map<string, number>();
+      return countPhotos(db, { userId });
+    },
+  );
 
   const view = useMemo(
     () => (status === 'ready' ? buildView(records) : null),
@@ -405,6 +418,22 @@ export default function CitiesView() {
                           {tag}
                         </span>
                       ))}
+                      <button
+                        className="btn btn-sm"
+                        style={{ marginLeft: 'auto', height: 20, padding: '0 8px', fontSize: 10 }}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setAlbum({
+                            id: t.id,
+                            title: `${detail?.name ?? ''} · ${t.at.getFullYear()}.${String(
+                              t.at.getMonth() + 1,
+                            ).padStart(2, '0')}.${String(t.at.getDate()).padStart(2, '0')}`,
+                          });
+                        }}
+                      >
+                        <Icon name="clip" size={11} strokeWidth={1.8} />
+                        照片 {photoCounts?.get(t.id) ?? 0}
+                      </button>
                     </div>
                   </div>
                 </div>
@@ -413,6 +442,16 @@ export default function CitiesView() {
           </>
         ) : null}
       </Modal>
+
+      <AlbumModal
+        open={album !== null}
+        onClose={() => {
+          setAlbum(null);
+          setPhotoRev((n) => n + 1);
+        }}
+        recordId={album?.id ?? null}
+        title={album ? `${album.title} · 相册` : '相册'}
+      />
     </>
   );
 }

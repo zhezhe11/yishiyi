@@ -38,7 +38,9 @@ export function Modal({
       aria-modal="true"
       aria-hidden={!open}
     >
-      <div className="modal" style={width ? { width } : undefined}>
+      {/* 设计稿的 .modal 自带 width:100% 和 max-width:520px；这里只放宽上限，
+        窄屏时仍会自己收窄，不会顶出屏幕 */}
+      <div className="modal" style={width ? { maxWidth: width } : undefined}>
         <div className="modal-h">
           <h3>{title}</h3>
           {sub ? <span className="sub">{sub}</span> : null}
