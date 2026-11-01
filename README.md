@@ -76,4 +76,4 @@ npm run android:apk    # 安卓包 → android/app/build/outputs/apk/debug/
 
 ## 许可
 
-（待定）
+[MIT](LICENSE) © 壹拾一
