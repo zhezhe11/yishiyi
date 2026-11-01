@@ -429,7 +429,7 @@ export default function AiView() {
                       </Link>
                     </div>
                     <p style={{ color: 'var(--txt-3)', fontSize: 12, marginTop: 16 }}>
-                      不想配 Key 的话，切到左边的「需求分析」—— 那个不需要任何模型，纯规则推导。
+                      不想配 Key 的话，切到上面的「需求分析」—— 那个不需要任何模型，纯规则推导。
                     </p>
                   </>
                 )}

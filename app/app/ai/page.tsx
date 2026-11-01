@@ -5,12 +5,12 @@ import AiView from '@/components/views/AiView';
 import { useTabParam } from '@/lib/local/use-tab';
 
 const TABS = [
-  { key: 'analyze', label: '需求分析' },
   { key: 'chat', label: 'AI 助手' },
+  { key: 'analyze', label: '需求分析' },
 ];
 
 export default function AiPage() {
-  const [tab, select] = useTabParam('analyze');
+  const [tab, select] = useTabParam('chat');
 
   return (
     <>
