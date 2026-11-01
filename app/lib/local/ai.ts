@@ -9,7 +9,7 @@ import { createProvider, type LLMProvider } from '@/lib/providers';
 import { decryptSecret } from '@/lib/keys/crypto';
 import { listProviders, type ProviderRow } from '@/lib/db/providers';
 import type { DbClient } from '@/lib/db/client';
-import type { LLMPurpose, TrustTier } from '@/lib/providers/types';
+import type { LLMPurpose, TrustTier, Usage } from '@/lib/providers/types';
 
 export interface AiContext {
   /** 有没有可用的接入点 */
@@ -99,7 +99,11 @@ export function modelFor(
   return ctx.models[purpose] ?? ctx.models.parse ?? ctx.models.analyze ?? null;
 }
 
-/** 用某个任务档发一次对话 */
+/**
+ * 用某个任务档发一次对话。
+ *
+ * 返回里带上 usage 与耗时 —— 调用方要写审计（§27.2）。
+ */
 export async function ask(
   ctx: AiContext,
   args: {
@@ -109,15 +113,25 @@ export async function ask(
     maxTokens?: number;
     signal?: AbortSignal;
   },
-): Promise<{ ok: true; text: string } | { ok: false; error: string }> {
+): Promise<
+  | { ok: true; text: string; usage?: Usage; latencyMs: number }
+  | { ok: false; error: string; latencyMs: number }
+> {
+  const started = Date.now();
+
   if (!ctx.ready || !ctx.provider) {
-    return { ok: false, error: ctx.error ?? '没有可用的模型接入点' };
+    return {
+      ok: false,
+      error: ctx.error ?? '没有可用的模型接入点',
+      latencyMs: Date.now() - started,
+    };
   }
   const model = modelFor(ctx, args.purpose);
   if (!model) {
     return {
       ok: false,
       error: '这个接入点没填模型名 —— 在「设置 › AI 连接」里点「从上游获取」。',
+      latencyMs: Date.now() - started,
     };
   }
 
@@ -132,12 +146,12 @@ export async function ask(
 
     // 空回复必须当成错误报出来，否则界面上是一张空白气泡 —— 用户不知道发生了什么
     if (!res.text || res.text.trim() === '') {
-      return { ok: false, error: explainEmpty(res) };
+      return { ok: false, error: explainEmpty(res), latencyMs: res.latencyMs };
     }
 
-    return { ok: true, text: res.text };
+    return { ok: true, text: res.text, usage: res.usage, latencyMs: res.latencyMs };
   } catch (err) {
-    return { ok: false, error: errText(err) };
+    return { ok: false, error: errText(err), latencyMs: Date.now() - started };
   }
 }
 
@@ -189,120 +203,4 @@ function explainEmpty(res: {
 function errText(err: unknown): string {
   if (err instanceof Error) return err.message;
   return String(err);
-}
-
-/* ------------------------------------------------------------------ */
-/* 给模型的数据上下文                                                   */
-/* ------------------------------------------------------------------ */
-
-import type { RecordRow } from '@/lib/db/records';
-import { DOMAIN_META } from './presentation';
-import { num, payloadOf, str } from './derive';
-import { policyOf } from '@/lib/sensitivity/policy';
-
-/**
- * 把本地记录压成一段可以塞进提示词的文本。
- *
- * **按域采样，不是取全局最近 N 条。** 这是个踩过的坑：
- * 运动和状态几乎天天有，全局取最近 60 条会把更早的城市、书籍、
- * 里程碑全挤出去，模型就会说「我只看到泉州」。
- */
-export function buildDataContext(
-  records: RecordRow[],
-  opts: { perDomain?: number } = {},
-): string {
-  if (records.length === 0) return '（还没有任何记录）';
-
-  const perDomain = opts.perDomain ?? 12;
-
-  const groups = new Map<string, RecordRow[]>();
-  for (const r of records) {
-    const list = groups.get(r.domain) ?? [];
-    list.push(r);
-    groups.set(r.domain, list);
-  }
-
-  const counts = [...groups.entries()]
-    .sort((a, b) => b[1].length - a[1].length)
-    .map(([d, list]) => `${DOMAIN_META[d as keyof typeof DOMAIN_META]?.label ?? d} ${list.length}`)
-    .join(' · ');
-
-  const sections: string[] = [];
-
-  for (const [domain, list] of groups) {
-    const label = DOMAIN_META[domain as keyof typeof DOMAIN_META]?.label ?? domain;
-    const sorted = [...list].sort(
-      (a, b) =>
-        new Date(b.occurred_at as unknown as string).getTime() -
-        new Date(a.occurred_at as unknown as string).getTime(),
-    );
-    const shown = sorted.slice(0, perDomain);
-    const lines = shown.map(formatRow);
-    const rest = sorted.length - shown.length;
-    sections.push(
-      `【${label}】共 ${sorted.length} 条${rest > 0 ? `，以下是最近 ${shown.length} 条` : ''}\n${lines.join('\n')}`,
-    );
-  }
-
-  return [`各域记录数：${counts}`, '', ...sections].join('\n\n');
-}
-
-function formatRow(r: RecordRow): string {
-  const d = new Date(r.occurred_at as unknown as string);
-  const date = `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(
-    d.getDate(),
-  ).padStart(2, '0')}`;
-  const bits = topFields(r);
-  const title = r.title ? String(r.title) : '';
-  const note = r.note ? ` — ${r.note}` : '';
-  return `- ${date} ${title}${bits ? `（${bits}）` : ''}${note}`;
-}
-
-/** 挑几个能说明"这是哪条"的字段 —— 数字之外也要带地名、书名、人名 */
-function topFields(r: RecordRow): string {
-  const p = payloadOf(r);
-  const policy = policyOf(r.domain as Parameters<typeof policyOf>[0]);
-  const out: string[] = [];
-
-  // 先放标识性文本，否则城市记录只会显示"天数 3"，城市名反而丢了
-  for (const key of ['place', 'personName', 'author', 'name', 'org', 'stageTitle', 'role']) {
-    const v = str(p, key);
-    if (v) {
-      out.push(v);
-      break;
-    }
-  }
-
-  for (const f of policy.fields) {
-    if (out.length >= 4) break;
-    if (f.shape !== 'number' && f.shape !== 'money') continue;
-    const v = num(p, f.path);
-    if (v === null) continue;
-    out.push(`${fieldLabel(r.domain, f.path)} ${v}${f.unit ?? ''}`);
-  }
-
-  if (out.length === 0) {
-    const cat = str(p, 'category') ?? str(p, 'purpose') ?? str(p, 'activity');
-    if (cat) out.push(cat);
-  }
-  return out.join('，');
-}
-
-const FIELD_LABEL: Record<string, string> = {
-  distanceKm: '距离',
-  durationMin: '时长',
-  weightKg: '体重',
-  sleepHours: '睡眠',
-  mood: '情绪',
-  energy: '精力',
-  amount: '金额',
-  days: '天数',
-  progress: '进度',
-  level: '熟练度',
-  rating: '评分',
-};
-
-function fieldLabel(domain: string, path: string): string {
-  void domain;
-  return FIELD_LABEL[path] ?? path;
 }

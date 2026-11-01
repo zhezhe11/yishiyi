@@ -79,6 +79,131 @@ export const SKILL_CATEGORY: Record<string, string> = {
   domain: '领域',
 };
 
+/** 技能来源 */
+export const SKILL_SOURCE: Record<string, string> = {
+  learn: '学习',
+  practice: '练习',
+  use: '使用',
+};
+
+/** 到访目的 */
+export const GEO_PURPOSE: Record<string, string> = {
+  live: '居住',
+  work: '工作',
+  study: '求学',
+  travel: '旅行',
+  other: '其他',
+};
+
+/** 地点类型 */
+export const GEO_PLACE_TYPE: Record<string, string> = {
+  country: '国家',
+  city: '城市',
+  district: '区县',
+  region: '地区',
+  venue: '场馆',
+};
+
+/** 人际活动类型 */
+export const SOCIAL_ACTIVITY: Record<string, string> = {
+  meet: '见面',
+  call: '通话',
+  event: '活动',
+  conflict: '冲突',
+  milestone: '里程碑',
+  review: '复盘',
+};
+
+/** 财务类型 */
+export const FINANCE_TYPE: Record<string, string> = {
+  income: '收入',
+  expense: '支出',
+  invest: '投资',
+};
+
+/** 币种 */
+export const CURRENCY_LABEL: Record<string, string> = {
+  CNY: '人民币',
+  USD: '美元',
+  EUR: '欧元',
+  JPY: '日元',
+};
+
+/** 成长轨道 */
+export const TRACK_LABEL: Record<string, string> = {
+  student: '学生',
+  career: '职场',
+};
+
+/**
+ * 枚举字段 → 中文。键是 `域.字段路径`。
+ * 发给模型时数值和分类标签要可读 —— 一串 `run` / `travel` 模型也能猜，
+ * 但没必要让它猜。
+ */
+export const ENUM_LABEL: Record<string, Record<string, string>> = {
+  'sport.sport': SPORT_LABEL,
+  'reading.status': READING_STATUS,
+  'skill.category': SKILL_CATEGORY,
+  'skill.source': SKILL_SOURCE,
+  'geo.purpose': GEO_PURPOSE,
+  'geo.placeType': GEO_PLACE_TYPE,
+  'social.activity': SOCIAL_ACTIVITY,
+  'finance.type': FINANCE_TYPE,
+  'finance.currency': CURRENCY_LABEL,
+  'stage.track': TRACK_LABEL,
+};
+
+/**
+ * 字段 → 中文名。键是 `域.字段路径`，没有域内覆盖时回落到裸路径。
+ */
+export const FIELD_LABEL: Record<string, string> = {
+  'sport.durationMin': '时长',
+  'sport.distanceKm': '距离',
+  'sport.rpe': '强度',
+  'sport.isPb': '是否破纪录',
+  'sport.sets': '组次',
+  'state.mood': '情绪',
+  'state.stress': '压力',
+  'state.energy': '精力',
+  'state.sleepHours': '睡眠',
+  'state.sleepQuality': '睡眠质量',
+  'body.weightKg': '体重',
+  'body.bodyFatPct': '体脂',
+  'body.restingHr': '静息心率',
+  'geo.days': '停留天数',
+  'geo.rating': '评分',
+  'geo.cost': '花费',
+  'geo.tags': '标签',
+  'geo.country': '国家',
+  'reading.pages': '页数',
+  'reading.rating': '评分',
+  'reading.topics': '主题',
+  'reading.title': '书名',
+  'reading.author': '作者',
+  'finance.amount': '金额',
+  'finance.category': '分类',
+  'social.durationMin': '时长',
+  'skill.level': '熟练度',
+  'skill.progress': '进度',
+  'skill.durationMin': '时长',
+  'skill.topicPath': '路径',
+  'skill.evidence': '证据',
+  'skill.source': '来源',
+  'skill.category': '类别',
+  'skill.name': '技能',
+  'stage.level': '层级',
+  'stage.isCurrent': '是否当前',
+  'stage.startDate': '开始',
+  'stage.endDate': '结束',
+  'work.count': '数量',
+  'goal.progress': '进度',
+};
+
+/** 取字段中文名 */
+export function labelOf(domain: string, path: string): string {
+  return FIELD_LABEL[`${domain}.${path}`] ?? FIELD_LABEL[path] ?? path;
+}
+
 /** 协议 */
 export const PROTOCOL_LABEL: Record<string, string> = {
   anthropic: 'Anthropic 兼容',

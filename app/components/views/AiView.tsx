@@ -6,7 +6,11 @@ import { useEffect, useRef, useState } from 'react';
 import { Icon } from '@/components/ui/Icon';
 import { useToast } from '@/components/ui/toast';
 import { useAi } from '@/components/compare/CompareContext';
-import { ask, buildDataContext } from '@/lib/local/ai';
+import { ask } from '@/lib/local/ai';
+import { buildScopedContext, type ScopedContext } from '@/lib/local/scoped-context';
+import { usePrefs } from '@/lib/local/prefs';
+import { appendAudit } from '@/lib/db/audit';
+import { TERMS } from '@/lib/terms';
 import { useStore } from '@/lib/local/store';
 import { useAsyncData } from '@/lib/local/use-async';
 import { relativeTime } from '@/lib/local/derive';
@@ -76,6 +80,8 @@ export default function AiView() {
   const [withData, setWithData] = useState(true);
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState<string | null>(null);
+  const [scope, setScope] = useState<ScopedContext | null>(null);
+  const [prefs] = usePrefs();
 
   const { data: sessions, reload: reloadSessions } = useAsyncData(
     `ai-sessions:${userId ?? ''}`,
@@ -143,8 +149,20 @@ export default function AiView() {
       setMessages(withUser);
       await persist(withUser, sessionId);
 
-      const context = withData
-        ? `\n\n以下是用户的数据（只读，用于回答问题）：\n${buildDataContext(records)}`
+      // 按信任等级裁剪：等级不够就只发数值，私密与含他人姓名的整条不发
+      const scope = withData
+        ? buildScopedContext({
+            records,
+            tier: ai.tier,
+            providerId: ai.provider?.config.id ?? 'local',
+            thirdPartyNamePolicy: prefs.thirdPartyNamePolicy,
+            aggregatePsychState: prefs.aggregatePsychState,
+          })
+        : null;
+      setScope(scope);
+
+      const context = scope
+        ? `\n\n以下是用户的数据（只读，用于回答问题）：\n${scope.text}`
         : '';
 
       const res = await ask(ai, {
@@ -159,6 +177,23 @@ export default function AiView() {
         messages: [{ role: 'user', content: q + context }],
         maxTokens: 4096,
       });
+
+      // 审计：这次调用发出去多少、按什么档位（§27.2）
+      await appendAudit(db, {
+        userId,
+        purpose: 'analyze',
+        providerId: ai.provider?.config.id ?? null,
+        providerName: ai.providerName || '未命名接入点',
+        providerTier: ai.tier,
+        mode: scope ? scope.mode : 'none',
+        recordCount: scope?.included ?? 0,
+        payloadBytes: scope ? new TextEncoder().encode(scope.text).length : undefined,
+        inputTokens: res.ok ? res.usage?.inputTokens ?? null : null,
+        outputTokens: res.ok ? res.usage?.outputTokens ?? null : null,
+        latencyMs: res.latencyMs,
+        degradeLevel: 'tool',
+        maskedCounts: scope?.maskedCounts ?? undefined,
+      }).catch(() => undefined);
 
       // eslint-disable-next-line react-hooks/purity -- 事件处理里取时间，不在渲染路径上
       const at = Date.now();
@@ -464,6 +499,19 @@ export default function AiView() {
               ? '只发送你勾选的数据 · 请确认该服务商的留存与训练政策'
               : '配置接入点后，对话内容会发往该服务商'}
           </div>
+
+          {/* 这一次实际发了多少 —— 用户得看得见等级到底做了什么 */}
+          {scope && ai.ready ? (
+            <div className="ai-scope">
+              <span className="k">按「{TERMS.trust[ai.tier]}」发送</span>
+              <span>
+                发出 {scope.included} 条
+                {scope.counts.numbers > 0 ? `（其中 ${scope.counts.numbers} 条只发了数值）` : ''}
+              </span>
+              {scope.withheld > 0 ? <span>私密/他人姓名 {scope.withheld} 条未发</span> : null}
+              {scope.aggregated > 0 ? <span>{scope.aggregated} 条改用聚合统计</span> : null}
+            </div>
+          ) : null}
         </div>
       </div>
       </div>

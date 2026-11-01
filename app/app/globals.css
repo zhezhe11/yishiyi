@@ -120,3 +120,26 @@ a {
     opacity: 0.55;
   }
 }
+
+/*
+ * AI 对话底部那行「这一次实际发了多少」。
+ * 信任等级不是空标签 —— 用户得看得见它到底做了什么。
+ */
+.ai-scope {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  max-width: 740px;
+  margin: 0 auto 8px;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  color: var(--txt-3);
+  letter-spacing: 0.03em;
+}
+.ai-scope .k {
+  color: var(--blue);
+  border: 1px solid rgba(31, 111, 92, 0.28);
+  border-radius: 4px;
+  padding: 1px 5px;
+}

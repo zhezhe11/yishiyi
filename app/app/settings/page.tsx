@@ -178,6 +178,8 @@ function ProvidersTab({
   toast: (s: string) => void;
 }) {
   const [probing, setProbing] = useState<string | null>(null);
+  // 不用 window.confirm —— 嵌入式浏览器里它会被直接拦掉，点了没反应
+  const [confirming, setConfirming] = useState<string | null>(null);
 
   async function test(row: ProviderRow) {
     setProbing(row.id);
@@ -276,18 +278,28 @@ function ProvidersTab({
                     设为默认
                   </button>
                 ) : null}
-                <button
-                  className="btn btn-sm"
-                  style={{ marginLeft: 'auto', color: 'var(--red)' }}
-                  onClick={async () => {
-                    if (!window.confirm(`删除接入点「${p.name}」？`)) return;
-                    await deleteProvider(db, userId, p.id);
-                    await onChanged();
-                    toast('已删除');
-                  }}
-                >
-                  删除
-                </button>
+                {confirming === p.id ? (
+                  <button
+                    className="btn btn-sm"
+                    style={{ marginLeft: 'auto', color: 'var(--red)' }}
+                    onClick={async () => {
+                      await deleteProvider(db, userId, p.id);
+                      setConfirming(null);
+                      await onChanged();
+                      toast('已删除');
+                    }}
+                  >
+                    确认删除
+                  </button>
+                ) : (
+                  <button
+                    className="btn btn-sm"
+                    style={{ marginLeft: 'auto', color: 'var(--red)' }}
+                    onClick={() => setConfirming(p.id)}
+                  >
+                    删除
+                  </button>
+                )}
               </div>
             </div>
           ))}
@@ -879,6 +891,8 @@ function DataTab({
   toast: (s: string) => void;
 }) {
   const [busy, setBusy] = useState(false);
+  // 同上：window.confirm 在嵌入式浏览器里不弹，会变成"点了没反应"
+  const [confirmClear, setConfirmClear] = useState(false);
 
   async function exportJson() {
     setBusy(true);
@@ -951,12 +965,16 @@ function DataTab({
             className="btn"
             style={{ color: 'var(--red)', borderColor: 'rgba(180,72,60,.35)' }}
             onClick={async () => {
-              if (!window.confirm('清空所有记录？导出备份了吗？')) return;
+              if (!confirmClear) {
+                setConfirmClear(true);
+                return;
+              }
+              setConfirmClear(false);
               await onClear();
               toast('已清空');
             }}
           >
-            清空记录
+            {confirmClear ? '确认清空？导出过备份了吗' : '清空记录'}
           </button>
         </div>
       </div>
