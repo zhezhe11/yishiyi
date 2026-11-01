@@ -9,6 +9,7 @@ import { migrate } from '@/lib/db/migrate';
 import {
   addPhoto,
   countPhotos,
+  coverPhotos,
   deletePhoto,
   listPhotos,
 } from '@/lib/db/photos';
@@ -131,6 +132,67 @@ describe('旅程照片', () => {
     });
     await db.query('delete from record where id = $1', [recordId]);
     expect((await countPhotos(db, { userId })).size).toBe(0);
+  });
+});
+
+describe('封面缩略图', () => {
+  const THUMB = 'data:image/jpeg;base64,/9j/THUMB';
+
+  it('有缩略图就返回缩略图，不是原图', async () => {
+    const recordId = await newRecord();
+    await addPhoto(db, {
+      userId,
+      recordId,
+      name: 'a.jpg',
+      mime: 'image/jpeg',
+      data: PNG,
+      thumb: THUMB,
+    });
+
+    const covers = await coverPhotos(db, { userId });
+    expect(covers.get(recordId)?.[0].data).toBe(THUMB);
+  });
+
+  it('老数据没缩略图时退回原图', async () => {
+    const recordId = await newRecord();
+    await addPhoto(db, {
+      userId,
+      recordId,
+      name: 'old.jpg',
+      mime: 'image/jpeg',
+      data: PNG,
+    });
+
+    const covers = await coverPhotos(db, { userId });
+    expect(covers.get(recordId)?.[0].data).toBe(PNG);
+  });
+
+  it('每条记录最多取 N 张', async () => {
+    const recordId = await newRecord();
+    for (let i = 0; i < 5; i += 1) {
+      await addPhoto(db, {
+        userId,
+        recordId,
+        name: `${i}.jpg`,
+        mime: 'image/jpeg',
+        data: PNG,
+        thumb: THUMB,
+      });
+    }
+
+    const covers = await coverPhotos(db, { userId, perRecord: 3 });
+    expect(covers.get(recordId)).toHaveLength(3);
+  });
+
+  it('按记录分组，不串味', async () => {
+    const a = await newRecord(userId, '泉州');
+    const b = await newRecord(userId, '厦门');
+    await addPhoto(db, { userId, recordId: a, name: 'a', mime: 'image/jpeg', data: PNG, thumb: THUMB });
+    await addPhoto(db, { userId, recordId: b, name: 'b', mime: 'image/jpeg', data: PNG, thumb: THUMB });
+
+    const covers = await coverPhotos(db, { userId });
+    expect(covers.get(a)).toHaveLength(1);
+    expect(covers.get(b)).toHaveLength(1);
   });
 });
 

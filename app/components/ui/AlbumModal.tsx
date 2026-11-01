@@ -72,6 +72,7 @@ export function AlbumModal({
           name: file.name,
           mime: img.mime,
           data: img.data,
+          thumb: img.thumb,
           width: img.width,
           height: img.height,
           bytes: img.bytes,

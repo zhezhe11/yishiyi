@@ -12,11 +12,20 @@ export interface TripPhoto {
   name: string;
   mime: string;
   data: string;
+  thumb: string | null;
   width: number | null;
   height: number | null;
   bytes: number | null;
   caption: string | null;
   created_at: string;
+}
+
+/** 相册外面（城市封面、行程行）只读缩略图 */
+export interface PhotoThumb {
+  id: string;
+  record_id: string;
+  name: string;
+  data: string;
 }
 
 export interface AddPhotoInput {
@@ -25,6 +34,7 @@ export interface AddPhotoInput {
   name: string;
   mime: string;
   data: string;
+  thumb?: string | null;
   width?: number | null;
   height?: number | null;
   bytes?: number | null;
@@ -36,12 +46,45 @@ export async function listPhotos(
   args: { userId: string; recordId: string },
 ): Promise<TripPhoto[]> {
   return db.query<TripPhoto>(
-    `select id, record_id, name, mime, data, width, height, bytes, caption, created_at
+    `select id, record_id, name, mime, data, thumb, width, height, bytes, caption, created_at
        from trip_photo
       where user_id = $1 and record_id = $2
       order by created_at, id`,
     [args.userId, args.recordId],
   );
+}
+
+/**
+ * 每条记录取前几张缩略图 —— 城市封面和行程行用。
+ *
+ * 用窗口函数在库里挑好再返回，不是把全部照片捞到前端再 slice。
+ */
+export async function coverPhotos(
+  db: DbClient,
+  args: { userId: string; perRecord?: number },
+): Promise<Map<string, PhotoThumb[]>> {
+  const per = Math.max(1, Math.min(args.perRecord ?? 3, 9));
+
+  const rows = await db.query<PhotoThumb & { rn: number }>(
+    `select record_id, id, name, coalesce(thumb, data) as data, rn
+       from (
+         select record_id, id, name, data, thumb,
+                row_number() over (partition by record_id order by created_at, id) as rn
+           from trip_photo
+          where user_id = $1
+       ) t
+      where rn <= $2
+      order by record_id, rn`,
+    [args.userId, per],
+  );
+
+  const map = new Map<string, PhotoThumb[]>();
+  for (const r of rows) {
+    const list = map.get(r.record_id) ?? [];
+    list.push({ id: r.id, record_id: r.record_id, name: r.name, data: r.data });
+    map.set(r.record_id, list);
+  }
+  return map;
 }
 
 /** 每条记录有几张照片 —— 一次查完，避免按记录逐条查 */
@@ -67,8 +110,8 @@ export async function addPhoto(
 ): Promise<{ id: string }> {
   const rows = await db.query<{ id: string }>(
     `insert into trip_photo
-       (user_id, record_id, name, mime, data, width, height, bytes, caption)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+       (user_id, record_id, name, mime, data, thumb, width, height, bytes, caption)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
      returning id`,
     [
       args.userId,
@@ -76,6 +119,7 @@ export async function addPhoto(
       args.name,
       args.mime,
       args.data,
+      args.thumb ?? null,
       args.width ?? null,
       args.height ?? null,
       args.bytes ?? null,

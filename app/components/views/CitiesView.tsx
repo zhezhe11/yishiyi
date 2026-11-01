@@ -10,7 +10,7 @@ import { QuickAdd } from '@/components/ui/QuickAdd';
 import { useStore } from '@/lib/local/store';
 import { useAsyncData } from '@/lib/local/use-async';
 import { useRecordDetail } from '@/components/record/RecordDetail';
-import { countPhotos } from '@/lib/db/photos';
+import { countPhotos, coverPhotos, type PhotoThumb } from '@/lib/db/photos';
 import { byDomain, fmtDay, num, occurredAt, payloadOf, str, sumBy } from '@/lib/local/derive';
 import { CITY_INDEX, CITY_POINTS, normalizeCity } from '@/lib/local/city-coords';
 import type { RecordRow } from '@/lib/db/records';
@@ -69,6 +69,15 @@ export default function CitiesView() {
     },
   );
 
+  // 城市封面与行程行只读缩略图，不把原图搬进内存
+  const { data: covers } = useAsyncData(
+    `photo-covers:${userId ?? ''}:${photoRev}`,
+    async () => {
+      if (!db || !userId) return new Map<string, PhotoThumb[]>();
+      return coverPhotos(db, { userId, perRecord: 3 });
+    },
+  );
+
   const view = useMemo(
     () => (status === 'ready' ? buildView(records) : null),
     [records, status],
@@ -79,6 +88,22 @@ export default function CitiesView() {
   const detail = detailName
     ? view.cities.find((c) => c.name === detailName) ?? null
     : null;
+
+  // 一个城市的照片：按行程从近到远取，最多三张做封面
+  function photosOf(city: CityAgg): PhotoThumb[] {
+    const out: PhotoThumb[] = [];
+    for (const trip of city.trips) {
+      for (const p of covers?.get(trip.id) ?? []) {
+        if (out.length < 3) out.push(p);
+      }
+      if (out.length >= 3) break;
+    }
+    return out;
+  }
+
+  function countOf(city: CityAgg): number {
+    return city.trips.reduce((n, t) => n + (photoCounts?.get(t.id) ?? 0), 0);
+  }
 
   return (
     <>
@@ -202,7 +227,12 @@ export default function CitiesView() {
             还没有城市记录。
           </div>
         ) : (
-          view.albums.map((c, i) => (
+          view.albums.map((c, i) => {
+            const photos = photosOf(c);
+            const photoTotal = countOf(c);
+            const albumTrip = photos[0]?.record_id ?? null;
+
+            return (
             <div
               className="city"
               key={c.name}
@@ -210,25 +240,52 @@ export default function CitiesView() {
               style={{ cursor: 'pointer' }}
             >
               <div className="city-cover">
-                <div className={`ph qz${(i % 5) + 1}`}>
-                  <span>{c.tags[0] ?? c.name}</span>
+                {[0, 1, 2].map((slot) => {
+                  const photo = photos[slot];
+                  const label =
+                    slot === 0
+                      ? c.tags[0] ?? c.name
+                      : slot === 1
+                        ? c.highlight?.split('、')[0] ?? c.country
+                        : c.tags[1] ?? '旅途';
+                  return (
+                    <div
+                      key={slot}
+                      className={`ph${photo ? '' : ` qz${((i + slot) % 5) + 1}`}`}
+                    >
+                      {photo ? (
+                        // eslint-disable-next-line @next/next/no-img-element -- data URL 走不了 next/image
+                        <img
+                          src={photo.data}
+                          alt={photo.name || c.name}
+                          style={{
+                            width: '100%',
+                            height: '100%',
+                            objectFit: 'cover',
+                            display: 'block',
+                          }}
+                        />
+                      ) : null}
+                      <span>{label}</span>
+                    </div>
+                  );
+                })}
+                <div className="cover-count">
+                  {photoTotal > 0 ? `${photoTotal} 张照片` : `${c.visits} 次`}
                 </div>
-                <div className={`ph qz${((i + 1) % 5) + 1}`}>
-                  <span>{c.highlight?.split('、')[0] ?? c.country}</span>
-                </div>
-                <div className={`ph qz${((i + 2) % 5) + 1}`}>
-                  <span>{c.tags[1] ?? '旅途'}</span>
-                </div>
-                <div className="cover-count">{c.visits} 次</div>
                 <button
                   className="cover-mask"
                   onClick={(e) => {
                     e.stopPropagation();
-                    setDetailName(c.name);
+                    if (albumTrip) {
+                      setAlbum({ id: albumTrip, title: `${c.name} · ${fmtDay(c.lastAt)}` });
+                    } else {
+                      setDetailName(c.name);
+                    }
                   }}
                 >
                   <Icon name="eye" strokeWidth={1.8} />
-                  查看行程
+                  {photoTotal > 0 ? '查看相册' : '查看行程'}
                 </button>
               </div>
 
@@ -309,8 +366,8 @@ export default function CitiesView() {
                 </div>
               </div>
             </div>
-          ))
-        )}
+            );
+          }))}
       </div>
 
       <QuickAdd open={adding} onClose={() => setAdding(false)} initialDomain="geo" />
@@ -410,6 +467,45 @@ export default function CitiesView() {
                         .join(' · ') || '这次没有记细节'}
                     </div>
                     {t.note ? <div className="rec-note">{t.note}</div> : null}
+                    {(covers?.get(t.id)?.length ?? 0) > 0 ? (
+                      <div style={{ display: 'flex', gap: 4, marginTop: 7 }}>
+                        {(covers?.get(t.id) ?? []).map((p) => (
+                          <button
+                            key={p.id}
+                            aria-label="查看照片"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setAlbum({
+                                id: t.id,
+                                title: `${detail?.name ?? ''} · ${t.at.getFullYear()}.${String(
+                                  t.at.getMonth() + 1,
+                                ).padStart(2, '0')}.${String(t.at.getDate()).padStart(2, '0')}`,
+                              });
+                            }}
+                            style={{
+                              width: 46,
+                              height: 34,
+                              padding: 0,
+                              borderRadius: 6,
+                              overflow: 'hidden',
+                              border: '1px solid var(--line)',
+                            }}
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element -- data URL 走不了 next/image */}
+                            <img
+                              src={p.data}
+                              alt={p.name || '行程照片'}
+                              style={{
+                                width: '100%',
+                                height: '100%',
+                                objectFit: 'cover',
+                                display: 'block',
+                              }}
+                            />
+                          </button>
+                        ))}
+                      </div>
+                    ) : null}
                     <div className="rec-meta">
                       {t.highlight ? <span>推荐 · {t.highlight}</span> : null}
                       {t.avoid ? <span>避雷 · {t.avoid}</span> : null}
