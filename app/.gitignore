@@ -43,3 +43,6 @@ next-env.d.ts
 # electron-builder 产物
 /dist/
 /release/
+
+# 本地打包工具链（JDK / Android SDK），不进仓库
+/.toolchain/
