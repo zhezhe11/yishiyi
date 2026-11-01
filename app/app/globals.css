@@ -143,3 +143,15 @@ a {
   border-radius: 4px;
   padding: 1px 5px;
 }
+
+/* 品牌标记换成大象 logo —— 原来那层渐变底色与白色文字都不用了 */
+.brand-mark {
+  background: #FFFDF8;
+  overflow: hidden;
+}
+.brand-mark img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}

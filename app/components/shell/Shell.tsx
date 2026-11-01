@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
@@ -48,7 +49,9 @@ export function Shell({ children }: { children: ReactNode }) {
     <div className="app">
       <aside className="sidebar">
         <div className="brand">
-          <div className="brand-mark">壹</div>
+          <div className="brand-mark">
+            <Image src="/logo.png" alt="壹时一" width={32} height={32} priority />
+          </div>
           <div className="brand-txt">
             <strong>壹时一</strong>
             <span>GROWTH.OS</span>
