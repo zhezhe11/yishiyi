@@ -11,6 +11,8 @@ import {
   type PairResult,
 } from '@/lib/analysis/correlation';
 import { ask } from '@/lib/local/ai';
+import { useStore } from '@/lib/local/store';
+import { appendAudit } from '@/lib/db/audit';
 
 /**
  * 对比台（§30.4）。
@@ -21,6 +23,7 @@ import { ask } from '@/lib/local/ai';
 export function CompareTray() {
   const { items, remove, clear } = useCompare();
   const ai = useAi();
+  const { db, userId } = useStore();
   const [result, setResult] = useState<{
     pairs: PairResult[];
     narrative: string;
@@ -79,6 +82,25 @@ export function CompareTray() {
         messages: [{ role: 'user', content: prompt }],
         maxTokens: 400,
       });
+
+      // 对比台发出去的是算好的统计量（r 值、滞后、样本数），没有记录内容，
+      // 所以档位记 aggregate；但调用本身仍要留痕（§27.2）
+      if (db && userId) {
+        await appendAudit(db, {
+          userId,
+          purpose: 'analyze',
+          providerId: ai.provider?.config.id ?? null,
+          providerName: ai.providerName || '未命名接入点',
+          providerTier: ai.tier,
+          mode: 'aggregate',
+          recordCount: 0,
+          payloadBytes: new TextEncoder().encode(prompt).length,
+          inputTokens: res.ok ? res.usage?.inputTokens ?? null : null,
+          outputTokens: res.ok ? res.usage?.outputTokens ?? null : null,
+          latencyMs: res.latencyMs,
+          degradeLevel: 'tool',
+        }).catch(() => undefined);
+      }
 
       setResult({
         pairs,
