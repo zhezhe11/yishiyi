@@ -193,7 +193,7 @@ export function CompareTray() {
             ) : null}
             {!result.narrated && ai.ready === false ? (
               <div style={{ fontSize: 11, color: 'var(--txt-3)', marginTop: 4 }}>
-                （以上是本地模板生成的解读。配置接入点后，解读会由模型撰写。）
+                （以上是规则模板生成的解读。配置接入点后，解读会由模型撰写。）
               </div>
             ) : null}
           </div>

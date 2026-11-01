@@ -367,7 +367,7 @@ function Loading() {
   return (
     <div className="page-head">
       <div>
-        <h1>正在打开本地数据库…</h1>
+        <h1>正在打开数据库…</h1>
         <p>首次启动会在浏览器里建库</p>
       </div>
     </div>
@@ -378,7 +378,7 @@ function ErrorState() {
   return (
     <div className="page-head">
       <div>
-        <h1>本地数据库打不开</h1>
+        <h1>数据库打不开</h1>
         <p>可能是浏览器禁用了 IndexedDB。无痕模式下也会这样。</p>
       </div>
     </div>

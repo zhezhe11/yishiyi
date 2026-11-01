@@ -109,7 +109,6 @@ export function AlbumModal({
       onClose={onClose}
       footer={
         <>
-          <span className="hint">只存在本机，不会上传</span>
           <div className="right">
             {current ? (
               <button className="btn btn-sm" onClick={() => void remove()}>

@@ -239,7 +239,7 @@ function Loading() {
     <div className="page-head">
       <div>
         <h1>未来趋势</h1>
-        <p>正在打开本地数据库…</p>
+        <p>正在打开数据库…</p>
       </div>
     </div>
   );

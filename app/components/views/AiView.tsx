@@ -144,7 +144,7 @@ export default function AiView() {
       await persist(withUser, sessionId);
 
       const context = withData
-        ? `\n\n以下是用户本地的数据（只读，用于回答问题）：\n${buildDataContext(records)}`
+        ? `\n\n以下是用户的数据（只读，用于回答问题）：\n${buildDataContext(records)}`
         : '';
 
       const res = await ask(ai, {
@@ -316,7 +316,7 @@ export default function AiView() {
             color: 'var(--txt-3)',
           }}
         >
-          共 {list.length} 个会话 · 存在本机
+          共 {list.length} 个会话
         </div>
       </aside>
 
@@ -394,7 +394,7 @@ export default function AiView() {
                       </Link>
                     </div>
                     <p style={{ color: 'var(--txt-3)', fontSize: 12, marginTop: 16 }}>
-                      不想配 Key 的话，切到左边的「需求分析」—— 那个是纯本地规则，不需要任何模型。
+                      不想配 Key 的话，切到左边的「需求分析」—— 那个不需要任何模型，纯规则推导。
                     </p>
                   </>
                 )}

@@ -80,7 +80,7 @@ export default function SettingsPage() {
       <div className="page-head">
         <div>
           <h1>设置</h1>
-          <p>正在打开本地数据库…</p>
+          <p>正在打开数据库…</p>
         </div>
       </div>
     );
@@ -91,7 +91,7 @@ export default function SettingsPage() {
       <div className="page-head">
         <div>
           <h1>设置</h1>
-          <p>接入点、隐私、词典与数据 —— 全部存在这台设备上</p>
+          <p>接入点、隐私、词典与数据</p>
         </div>
       </div>
 
@@ -184,7 +184,7 @@ function ProvidersTab({
     try {
       const key = row.api_key_enc ? await decryptSecret(row.api_key_enc) : null;
       if (!key) {
-        toast('这台设备解不开这个 Key —— 可能是在别的设备上填的');
+        toast('解不开这个 Key —— 可能是在别的设备上填的');
         return;
       }
       const result = await discoverProvider({
@@ -418,7 +418,6 @@ function ProviderEditor({
       width={560}
       footer={
         <>
-          <span className="hint">Key 加密后存在本机</span>
           <div className="right">
             <button className="btn" onClick={onClose}>
               取消
@@ -923,8 +922,7 @@ function DataTab({
           <span className="sub">BACKUP</span>
         </div>
         <p style={{ fontSize: 12.5, color: 'var(--txt-3)', lineHeight: 1.7 }}>
-          在云端同步做出来之前，导出是你唯一的手工备份。
-          浏览器清一次缓存、或者 iOS 清理长期不用的 PWA，数据就没了。
+          导出是你唯一的手工备份。浏览器清一次缓存、或者 iOS 清理长期不用的 PWA，数据就没了。
         </p>
         <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
           <button className="btn btn-primary" onClick={exportJson} disabled={busy}>

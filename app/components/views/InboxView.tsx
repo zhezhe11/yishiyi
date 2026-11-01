@@ -35,7 +35,7 @@ export default function InboxView() {
   if (status !== 'ready') {
     return (
       <div className="card pad" style={{ color: 'var(--txt-3)', fontSize: 13 }}>
-        正在打开本地数据库…
+        正在打开数据库…
       </div>
     );
   }

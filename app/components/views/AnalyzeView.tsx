@@ -101,7 +101,7 @@ export default function AnalyzeView() {
         payload: toPayload(result),
         note: null,
       });
-      toast.show('已写入本地记录');
+      toast.show('已写入记录');
       setText('');
       setResult(null);
     } catch (err) {
@@ -113,7 +113,7 @@ export default function AnalyzeView() {
 
   return (
     <>
-      <div className="view-tools"><span className="badge b-gray">本地规则 · 不需要 API Key</span></div>
+      <div className="view-tools"><span className="badge b-gray">规则分析 · 不需要 API Key</span></div>
 
       <div className="cols-2">
         <div className="card pad">

@@ -8,7 +8,6 @@ import { Icon, type IconName } from '@/components/ui/Icon';
 import { AiProvider, CompareProvider } from '@/components/compare/CompareContext';
 import { CompareTray } from '@/components/compare/CompareTray';
 import { RecordDetailProvider } from '@/components/record/RecordDetail';
-import { useStore } from '@/lib/local/store';
 
 interface NavEntry {
   href: string;
@@ -42,10 +41,8 @@ const GROUP_LABEL: Record<NavGroup, string> = {
 
 export function Shell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const { records, status } = useStore();
 
   const current = NAV.find((n) => n.href === pathname) ?? NAV[0];
-  const count = records.length;
 
   return (
     <div className="app">
@@ -70,21 +67,6 @@ export function Shell({ children }: { children: ReactNode }) {
             </div>
           ))}
         </nav>
-
-        <div className="side-foot">
-          <div className="storage">
-            <div className="storage-top">
-              <span>本地数据</span>
-              <i>{status === 'ready' ? 'LOCAL' : status === 'error' ? 'ERROR' : '…'}</i>
-            </div>
-            <div className="storage-bar">
-              <i style={{ width: status === 'ready' ? '68%' : '12%' }} />
-            </div>
-            <div className="storage-sub">
-              browser · {count} 条记录
-            </div>
-          </div>
-        </div>
       </aside>
 
       <div className="main">

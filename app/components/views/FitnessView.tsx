@@ -376,7 +376,6 @@ export default function FitnessView() {
         width={360}
         footer={
           <>
-            <span className="hint">只存在本机浏览器</span>
             <div className="right">
               <button className="btn" onClick={() => setWeightOpen(false)}>
                 取消
@@ -548,7 +547,7 @@ function Loading() {
     <div className="page-head">
       <div>
         <h1>健身</h1>
-        <p>正在打开本地数据库…</p>
+        <p>正在打开数据库…</p>
       </div>
     </div>
   );

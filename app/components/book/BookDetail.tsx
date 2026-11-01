@@ -220,7 +220,7 @@ export function BookDetail({
         </div>
 
         <p style={{ marginTop: 8, fontSize: 10.5, color: 'var(--txt-3)', lineHeight: 1.7 }}>
-          每行一个节点，缩进表示层级；行首的「- 」和「1. 」会被忽略。导图存在本机，不进任何模型。
+          每行一个节点，缩进表示层级；行首的「- 」和「1. 」会被忽略。
         </p>
       </div>
 

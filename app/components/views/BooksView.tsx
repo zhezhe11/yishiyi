@@ -354,7 +354,6 @@ export default function BooksView() {
         onClose={() => setEditing(false)}
         footer={
           <>
-            <span className="hint">只存在这台设备</span>
             <div className="right">
               <button className="btn btn-sm" onClick={() => setEditing(false)}>
                 取消
@@ -565,7 +564,7 @@ function Loading() {
     <div className="page-head">
       <div>
         <h1>书籍</h1>
-        <p>正在打开本地数据库…</p>
+        <p>正在打开数据库…</p>
       </div>
     </div>
   );

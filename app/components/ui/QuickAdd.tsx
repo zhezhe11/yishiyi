@@ -103,7 +103,7 @@ export function QuickAdd({
     setBusy(true);
     try {
       await add(record);
-      toast.show('已记录，数据存在这台设备上');
+      toast.show('已记录');
       setTitle('');
       setNote('');
       setValues({});
@@ -123,7 +123,6 @@ export function QuickAdd({
       sub="QUICK ADD"
       footer={
         <>
-          <span className="hint">只存在本机浏览器</span>
           <div className="right">
             <button className="btn" onClick={onClose}>
               取消
