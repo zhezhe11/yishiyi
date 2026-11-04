@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 
 import { Icon } from '@/components/ui/Icon';
 import { QuickAdd } from '@/components/ui/QuickAdd';
-import { TimeAxis } from '@/components/charts/TimeAxis';
+import { EventAxis, type AxisEvent } from '@/components/charts/EventAxis';
 import { useStore } from '@/lib/local/store';
 import { useRecordDetail } from '@/components/record/RecordDetail';
 import {
@@ -15,6 +15,8 @@ import {
   relativeTime,
   str,
 } from '@/lib/local/derive';
+import { DOMAIN_META } from '@/lib/local/presentation';
+import type { Domain } from '@/lib/domain/types';
 import type { RecordRow } from '@/lib/db/records';
 
 interface EventItem {
@@ -87,19 +89,14 @@ export default function TimelineView() {
         <>
           <div className="card pad" style={{ marginBottom: 18 }}>
             <div className="card-h" style={{ marginBottom: 10 }}>
-              <h3>时间数轴</h3>
-              <span className="sub">TIMELINE</span>
+              <h3>大事件轴</h3>
+              <span className="sub">EVENT AXIS</span>
               <div className="right">
-                <span className="badge b-gray">点一个点可直接打开那件事</span>
+                <span className="badge b-gray">按住拖动可以平移 · 滚轮缩放</span>
               </div>
             </div>
-            <TimeAxis
-              events={view.events.map((e) => ({
-                id: e.id,
-                title: e.title,
-                at: e.at,
-                track: e.track,
-              }))}
+            <EventAxis
+              events={view.axisEvents}
               onSelect={(id) => open(id)}
             />
           </div>
@@ -172,6 +169,7 @@ function buildView(records: RecordRow[]) {
     events,
     byYear,
     years,
+    axisEvents: buildAxisEvents(records),
     currentStage: current ? (current.title ?? null) : (events[0]?.title ?? null),
     currentSince: current
       ? `自 ${occurredAt(current).getFullYear()}.${String(
@@ -179,6 +177,35 @@ function buildView(records: RecordRow[]) {
         ).padStart(2, '0')}`
       : '',
   };
+}
+
+/**
+ * 轴上的事件源 —— 全部记录都上轴，其余记录当底噪。
+ *
+ * 大事件的判定：阶段里程碑、里程碑记录、破纪录。
+ * 底噪用统一的中性色，只有大事件立光柱 —— 一眼看过去，重要的自己会跳出来。
+ */
+function buildAxisEvents(records: RecordRow[]): AxisEvent[] {
+  return records.map((r) => {
+    const p = payloadOf(r);
+    const hasMilestone = p.milestone !== undefined && p.milestone !== null;
+    const major =
+      r.kind === 'milestone' || r.kind === 'stage' || hasMilestone || p.isPb === true;
+
+    return {
+      id: r.id,
+      title:
+        r.title ??
+        str(p, 'stageTitle') ??
+        DOMAIN_META[r.domain as Domain]?.label ??
+        '记录',
+      at: occurredAt(r),
+      track: str(p, 'track') ?? 'mixed',
+      major,
+      detail: str(p, 'detail') ?? r.note ?? null,
+      stage: str(p, 'stageTitle'),
+    };
+  });
 }
 
 function Loading() {

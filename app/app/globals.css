@@ -155,3 +155,143 @@ a {
   object-fit: contain;
   display: block;
 }
+
+/*
+ * 大事件轴 —— 仪表盘面板。
+ * 整条人生是底噪，大事件是从底噪里立起来的光柱。
+ */
+.eaxis {
+  position: relative;
+  border-radius: var(--r-md);
+  border: 1px solid rgba(111, 195, 163, 0.16);
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgba(31, 111, 92, 0.32), transparent 60%),
+    linear-gradient(180deg, #0e1a17 0%, #0a1211 100%);
+  padding: 10px 12px 12px;
+  overflow: hidden;
+}
+.eaxis-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(111, 195, 163, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(111, 195, 163, 0.05) 1px, transparent 1px);
+  background-size: 26px 26px;
+  pointer-events: none;
+}
+.eaxis-bracket {
+  position: absolute;
+  width: 13px;
+  height: 13px;
+  border: 1px solid rgba(111, 195, 163, 0.45);
+  pointer-events: none;
+}
+.eaxis-bracket.tl { left: 6px; top: 6px; border-right: 0; border-bottom: 0; }
+.eaxis-bracket.tr { right: 6px; top: 6px; border-left: 0; border-bottom: 0; }
+.eaxis-bracket.bl { left: 6px; bottom: 6px; border-right: 0; border-top: 0; }
+.eaxis-bracket.br { right: 6px; bottom: 6px; border-left: 0; border-top: 0; }
+
+/* 缓慢扫过的一道光 */
+.eaxis-sweep {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 20%;
+  pointer-events: none;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgba(111, 195, 163, 0.055), transparent);
+  animation: eaxisSweep 9s linear infinite;
+}
+@keyframes eaxisSweep {
+  to { transform: translateX(600%); }
+}
+
+.eaxis-readout {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+  padding-top: 9px;
+  border-top: 1px solid rgba(111, 195, 163, 0.14);
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.06em;
+  color: rgba(207, 227, 218, 0.5);
+}
+.eaxis-readout b {
+  color: #8fd9bc;
+  font-weight: 500;
+  margin-left: 4px;
+}
+.eaxis-readout b.major { color: #f0b45a; }
+.eaxis-readout i { font-style: normal; opacity: 0.55; margin-left: 6px; }
+.eaxis-readout .hintline { margin-left: auto; opacity: 0.55; }
+.eaxis-btn {
+  border: 1px solid rgba(111, 195, 163, 0.28);
+  border-radius: 5px;
+  padding: 2px 9px;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  color: #8fd9bc;
+  background: rgba(111, 195, 163, 0.06);
+  transition: all 0.16s var(--ease);
+  cursor: pointer;
+}
+.eaxis-btn:hover {
+  background: rgba(111, 195, 163, 0.14);
+  border-color: rgba(111, 195, 163, 0.5);
+}
+
+.eaxis-card {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  border: 1px solid rgba(111, 195, 163, 0.2);
+  background: rgba(111, 195, 163, 0.05);
+}
+.eaxis-card .d {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: #8fd9bc;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.eaxis-card .d i { font-style: normal; opacity: 0.6; }
+.eaxis-card .t { font-size: 13px; color: #e4f1ea; margin-top: 4px; font-weight: 500; }
+.eaxis-card .s {
+  font-size: 11.5px;
+  color: rgba(207, 227, 218, 0.66);
+  margin-top: 4px;
+  line-height: 1.7;
+}
+.eaxis-card .g {
+  margin-top: 6px;
+  display: inline-block;
+  font-size: 10px;
+  padding: 1px 7px;
+  border-radius: 4px;
+  border: 1px solid rgba(111, 195, 163, 0.3);
+  color: #8fd9bc;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .eaxis-sweep { display: none; }
+}
+
+.eaxis-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  opacity: 0.75;
+}
+.eaxis-legend i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  display: inline-block;
+  margin-left: 6px;
+}
+.eaxis-legend i:first-child { margin-left: 0; }
