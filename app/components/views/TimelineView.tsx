@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 
 import { Icon } from '@/components/ui/Icon';
 import { QuickAdd } from '@/components/ui/QuickAdd';
+import { TimeAxis } from '@/components/charts/TimeAxis';
 import { useStore } from '@/lib/local/store';
 import { useRecordDetail } from '@/components/record/RecordDetail';
 import {
@@ -83,33 +84,54 @@ export default function TimelineView() {
           还没有事件。记下「搬到某座城市」「换工作」这类转折点，回头看会很有用。
         </div>
       ) : (
-        view.years.map((year) => (
-          <div key={year}>
-            <div className="section-title">{year}</div>
-            <div className="card pad" style={{ padding: '16px 20px 6px' }}>
-              <div className="acts" style={{ margin: '0 -6px' }}>
-                {view.byYear[year].map((e) => (
-                  <div className="rec" key={e.id} onClick={() => open(e.id)} style={{ cursor: 'pointer' }}>
-                    <div className="rec-date">
-                      <b>{e.at.getDate()}</b>
-                      {e.at.getMonth() + 1}月
-                    </div>
-                    <div className="rec-body">
-                      <div className="rec-title">{e.title}</div>
-                      {e.detail ? <div className="rec-note">{e.detail}</div> : null}
-                      <div className="rec-meta">
-                        {e.stage ? (
-                          <span className="badge b-blue">{e.stage}</span>
-                        ) : null}
-                        <span>{relativeTime(e.at)}</span>
-                      </div>
-                    </div>
-                  </div>
-                ))}
+        <>
+          <div className="card pad" style={{ marginBottom: 18 }}>
+            <div className="card-h" style={{ marginBottom: 10 }}>
+              <h3>时间数轴</h3>
+              <span className="sub">TIMELINE</span>
+              <div className="right">
+                <span className="badge b-gray">点一个点可直接打开那件事</span>
               </div>
             </div>
+            <TimeAxis
+              events={view.events.map((e) => ({
+                id: e.id,
+                title: e.title,
+                at: e.at,
+                track: e.track,
+              }))}
+              onSelect={(id) => open(id)}
+            />
           </div>
-        ))
+
+          {view.years.map((year) => (
+            <div key={year}>
+              <div className="section-title">{year}</div>
+              <div className="card pad" style={{ padding: '16px 20px 6px' }}>
+                <div className="acts" style={{ margin: '0 -6px' }}>
+                  {view.byYear[year].map((e) => (
+                    <div className="rec" key={e.id} onClick={() => open(e.id)} style={{ cursor: 'pointer' }}>
+                      <div className="rec-date">
+                        <b>{e.at.getDate()}</b>
+                        {e.at.getMonth() + 1}月
+                      </div>
+                      <div className="rec-body">
+                        <div className="rec-title">{e.title}</div>
+                        {e.detail ? <div className="rec-note">{e.detail}</div> : null}
+                        <div className="rec-meta">
+                          {e.stage ? (
+                            <span className="badge b-blue">{e.stage}</span>
+                          ) : null}
+                          <span>{relativeTime(e.at)}</span>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          ))}
+        </>
       )}
 
       <QuickAdd open={adding} onClose={() => setAdding(false)} initialDomain="stage" />
