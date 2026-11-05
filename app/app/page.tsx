@@ -6,6 +6,7 @@ import { useMemo, useState } from 'react';
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { QuickAdd } from '@/components/ui/QuickAdd';
 import { Swimlane } from '@/components/charts/Swimlane';
+import { DailyReportCard } from '@/components/home/DailyReport';
 import { useStore } from '@/lib/local/store';
 import {
   countSince,
@@ -122,6 +123,11 @@ export default function OverviewPage() {
           </div>
         </div>
       </div>
+
+      <div className="section-title">
+        日报 <span className="link">往前的日子也能翻 →</span>
+      </div>
+      <DailyReportCard records={records} />
 
       <div className="section-title">
         时间轴
