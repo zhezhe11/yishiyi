@@ -295,35 +295,3 @@ a {
   margin-left: 6px;
 }
 .eaxis-legend i:first-child { margin-left: 0; }
-
-/*
- * 日报 —— 首页顶部的一天切片。
- * 一句话总述用左边一道竖线挑出来，其余是数字。
- */
-.daily-headline {
-  font-size: 14.5px;
-  line-height: 1.8;
-  color: var(--txt);
-  padding: 11px 14px;
-  border-radius: 9px;
-  border-left: 2px solid var(--green);
-  background: rgba(74, 124, 99, 0.05);
-}
-
-.daily-foot {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  margin-top: 12px;
-  padding-top: 10px;
-  border-top: 1px solid var(--line);
-  font-family: var(--mono);
-  font-size: 9.5px;
-  color: var(--txt-3);
-  letter-spacing: 0.03em;
-}
-.daily-foot svg {
-  width: 12px;
-  height: 12px;
-  flex: 0 0 12px;
-}
