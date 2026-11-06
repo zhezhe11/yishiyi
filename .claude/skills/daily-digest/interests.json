@@ -1,0 +1,31 @@
+{
+  "_说明": "这是示例配置，按自己的领域改。每个领域：name 名称、keywords 关键词、dot 颜色、feeds 订阅源。订阅源支持 RSS / Atom —— 博客有、YouTube 频道有（feeds/videos.xml?channel_id=）、播客有。",
+  "interests": [
+    {
+      "name": "Rust 与系统",
+      "keywords": ["所有权", "异步", "生命周期", "并发", "性能"],
+      "dot": "#1F6F5C",
+      "feeds": [
+        { "title": "Rust Blog", "url": "https://blog.rust-lang.org/feed.xml" },
+        { "title": "Julia Evans", "url": "https://jvns.ca/atom.xml" },
+        { "title": "Simon Willison", "url": "https://simonwillison.net/atom/everything/" }
+      ]
+    },
+    {
+      "name": "产品与设计",
+      "keywords": ["产品", "交互", "设计系统", "用户研究", "增长"],
+      "dot": "#B07C24",
+      "feeds": [
+        { "title": "Smashing Magazine", "url": "https://www.smashingmagazine.com/feed/" }
+      ]
+    },
+    {
+      "name": "科技与商业",
+      "keywords": ["AI 应用", "创业", "商业模式", "基础设施"],
+      "dot": "#4F5FA8",
+      "feeds": [
+        { "title": "Hacker News 首页", "url": "https://hnrss.org/frontpage" }
+      ]
+    }
+  ]
+}

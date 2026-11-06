@@ -19,6 +19,7 @@ import {
   type InterestRow,
 } from '@/lib/db/feeds';
 import { fetchFeed } from '@/lib/feeds/fetch';
+import { downloadText } from '@/lib/local/export';
 
 const DOTS = [
   '#1F6F5C',
@@ -32,7 +33,7 @@ const DOTS = [
 ];
 
 export function DigestView() {
-  const { db, userId } = useStore();
+  const { db, userId, add } = useStore();
   const { interests, feeds, items, busy, note, error, refresh, reload } = useDigest();
 
   const [addingInterest, setAddingInterest] = useState(false);
@@ -47,6 +48,14 @@ export function DigestView() {
   const [feedError, setFeedError] = useState<string | null>(null);
 
   const [confirmInterest, setConfirmInterest] = useState<string | null>(null);
+
+  /** 收进趋势：先记下要收的那条，等用户写下「跟我有什么关系」 */
+  const [collecting, setCollecting] = useState<{ item: FeedItemRow; source: string } | null>(
+    null,
+  );
+  const [implication, setImplication] = useState('');
+  const [relevance, setRelevance] = useState(3);
+  const [collectBusy, setCollectBusy] = useState(false);
 
   const itemsByInterest = useMemo(() => {
     const feedToInterest = new Map(feeds.map((f) => [f.id, f.interest_id]));
@@ -141,6 +150,63 @@ export function DigestView() {
     await reload();
   }
 
+  /**
+   * 收进「发展趋势」域。
+   *
+   * 那句「跟我有什么关系」必填 —— 标题和摘要机器都有，但这句只有人有，
+   * 而且它才是以后生成叙事时最真的原料。填不了就不收：条目还留在日报里。
+   */
+  async function saveTrend() {
+    if (!collecting || !implication.trim()) return;
+    setCollectBusy(true);
+    try {
+      const { item, source } = collecting;
+      await add({
+        domain: 'trend',
+        kind: 'observation',
+        occurredAt: new Date(),
+        title: item.title,
+        payload: {
+          title: item.title,
+          scope: 'personal',
+          horizon: 'mid',
+          status: 'tracking',
+          confidence: relevance,
+          implication: implication.trim(),
+          detail: [
+            `来源：${source}`,
+            item.author ? `作者：${item.author}` : null,
+            item.link,
+            item.summary ? `摘要：${item.summary}` : null,
+          ]
+            .filter(Boolean)
+            .join('\n'),
+        },
+      });
+      setCollecting(null);
+      setImplication('');
+      setRelevance(3);
+      await reload();
+    } finally {
+      setCollectBusy(false);
+    }
+  }
+
+  /** 导出订阅配置 —— skill 读的就是这份文件 */
+  function exportConfig() {
+    const config = {
+      interests: interests.map((it) => ({
+        name: it.name,
+        keywords: it.keywords,
+        dot: it.dot,
+        feeds: feeds
+          .filter((f) => f.interest_id === it.id)
+          .map((f) => ({ title: f.title, url: f.url, ...(f.via ? { via: f.via } : {}) })),
+      })),
+    };
+    downloadText('interests.json', JSON.stringify(config, null, 2), 'application/json');
+  }
+
   return (
     <>
       <div className="page-head">
@@ -149,6 +215,10 @@ export function DigestView() {
           <p>按你关心的领域，每天一份学习内容 —— 文章、视频、播客</p>
         </div>
         <div className="actions">
+          <button className="btn" onClick={exportConfig} disabled={interests.length === 0}>
+            <Icon name="download" strokeWidth={1.8} />
+            导出订阅配置
+          </button>
           <button className="btn" onClick={() => void refresh()} disabled={busy}>
             <Icon name="expand" strokeWidth={1.8} />
             {busy ? '取内容中…' : '刷新'}
@@ -260,6 +330,18 @@ export function DigestView() {
                         </div>
                       </div>
                       <div className="rec-act">
+                        <button
+                          className="btn btn-sm"
+                          onClick={() => {
+                            setCollecting({
+                              item,
+                              source: feedTitleOf.get(item.feed_id) ?? '',
+                            });
+                            setImplication('');
+                          }}
+                        >
+                          收进趋势
+                        </button>
                         <button className="btn btn-sm" onClick={() => void toggleRead(item)}>
                           {item.read_at ? '标为未读' : '已读'}
                         </button>
@@ -341,6 +423,85 @@ export function DigestView() {
           );
         })
       )}
+
+      <Modal
+        open={collecting !== null}
+        title="收进发展趋势"
+        sub="COLLECT"
+        width={520}
+        onClose={() => setCollecting(null)}
+        footer={
+          <>
+            <span className="hint">写不出来就不收 —— 条目还留在日报里</span>
+            <div className="right">
+              <button className="btn btn-sm" onClick={() => setCollecting(null)}>
+                取消
+              </button>
+              <button
+                className="btn btn-sm btn-primary"
+                onClick={() => void saveTrend()}
+                disabled={collectBusy || !implication.trim()}
+              >
+                {collectBusy ? '收集中…' : '收进趋势'}
+              </button>
+            </div>
+          </>
+        }
+      >
+        <div
+          style={{
+            fontSize: 13,
+            lineHeight: 1.7,
+            padding: '9px 12px',
+            borderRadius: 8,
+            background: 'rgba(74,124,99,.06)',
+            marginBottom: 14,
+          }}
+        >
+          {collecting?.item.title}
+          {collecting?.source ? (
+            <div style={{ fontSize: 11, color: 'var(--txt-3)', marginTop: 3 }}>
+              {collecting.source}
+            </div>
+          ) : null}
+        </div>
+
+        <label style={{ fontSize: 12, color: 'var(--txt-2)' }}>
+          跟你有什么关系？<span style={{ color: 'var(--red)' }}>（必填）</span>
+        </label>
+        <textarea
+          className="input"
+          rows={3}
+          style={{ marginTop: 6 }}
+          placeholder="比如：正在做的那个项目正好卡在这儿，这篇给了个新思路"
+          value={implication}
+          onChange={(e) => setImplication(e.target.value)}
+        />
+
+        <label style={{ fontSize: 12, color: 'var(--txt-2)', marginTop: 14, display: 'block' }}>
+          相关度
+        </label>
+        <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
+          {[1, 2, 3, 4, 5].map((n) => (
+            <button
+              key={n}
+              onClick={() => setRelevance(n)}
+              style={{
+                width: 30,
+                height: 26,
+                borderRadius: 6,
+                border: `1px solid ${relevance === n ? 'rgba(31,111,92,.5)' : 'var(--line)'}`,
+                background: relevance === n ? 'rgba(74,124,99,.1)' : '#FFFDF8',
+                color: 'var(--txt-2)',
+                fontSize: 11.5,
+                cursor: 'pointer',
+              }}
+            >
+              {n}
+            </button>
+          ))}
+        </div>
+      </Modal>
 
       <Modal
         open={addingInterest}
