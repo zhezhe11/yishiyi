@@ -6,6 +6,7 @@ import { useMemo, useState } from 'react';
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { QuickAdd } from '@/components/ui/QuickAdd';
 import { Swimlane } from '@/components/charts/Swimlane';
+import { DigestCard } from '@/components/digest/DigestCard';
 import { useStore } from '@/lib/local/store';
 import {
   countSince,
@@ -122,6 +123,8 @@ export default function OverviewPage() {
           </div>
         </div>
       </div>
+
+      <DigestCard />
 
       <div className="section-title">
         时间轴

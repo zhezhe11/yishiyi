@@ -14,6 +14,7 @@ import * as m006 from './006_key_text';
 import * as m007 from './007_ai_session';
 import * as m008 from './008_book_media';
 import * as m009 from './009_photo_thumb';
+import * as m010 from './010_digest';
 
 export interface Migration {
   version: string;
@@ -31,4 +32,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: '007', name: 'ai_session', up: m007.up },
   { version: '008', name: 'book_media', up: m008.up },
   { version: '009', name: 'photo_thumb', up: m009.up },
+  { version: '010', name: 'digest', up: m010.up },
 ];

@@ -1,0 +1,258 @@
+/**
+ * 日报的数据读写 —— 兴趣领域、订阅源、条目。
+ */
+
+import type { DbClient } from './client';
+import type { RawItem } from '@/lib/feeds/parse';
+
+export interface InterestRow {
+  id: string;
+  user_id: string;
+  name: string;
+  keywords: string[];
+  dot: string | null;
+  position: number;
+  created_at: string;
+}
+
+export interface FeedRow {
+  id: string;
+  user_id: string;
+  interest_id: string;
+  title: string;
+  url: string;
+  kind: string;
+  via: string | null;
+  last_fetched_at: string | null;
+  last_error: string | null;
+  created_at: string;
+}
+
+export interface FeedItemRow {
+  id: string;
+  user_id: string;
+  feed_id: string;
+  guid: string;
+  title: string;
+  link: string;
+  summary: string | null;
+  author: string | null;
+  published_at: string | null;
+  first_seen_at: string;
+  read_at: string | null;
+  starred: boolean;
+}
+
+/* ── 领域 ─────────────────────────────────────────────────────── */
+
+export async function listInterests(
+  db: DbClient,
+  args: { userId: string },
+): Promise<InterestRow[]> {
+  const rows = await db.query<{
+    id: string;
+    user_id: string;
+    name: string;
+    keywords: unknown;
+    dot: string | null;
+    position: number;
+    created_at: string;
+  }>(
+    `select id, user_id, name, keywords, dot, position, created_at
+       from interest
+      where user_id = $1
+      order by position, created_at`,
+    [args.userId],
+  );
+
+  return rows.map((r) => ({
+    ...r,
+    keywords: Array.isArray(r.keywords) ? (r.keywords as string[]) : [],
+  }));
+}
+
+export async function addInterest(
+  db: DbClient,
+  args: {
+    userId: string;
+    name: string;
+    keywords?: string[];
+    dot?: string | null;
+  },
+): Promise<{ id: string }> {
+  const rows = await db.query<{ id: string }>(
+    `insert into interest (user_id, name, keywords, dot, position)
+     values ($1, $2, $3::jsonb, $4,
+             coalesce((select max(position) + 1 from interest where user_id = $1), 0))
+     returning id`,
+    [
+      args.userId,
+      args.name.trim(),
+      JSON.stringify(args.keywords ?? []),
+      args.dot ?? null,
+    ],
+  );
+  const id = rows[0]?.id;
+  if (!id) throw new Error('领域创建失败');
+  return { id };
+}
+
+export async function updateInterest(
+  db: DbClient,
+  args: {
+    userId: string;
+    id: string;
+    name?: string;
+    keywords?: string[];
+    dot?: string | null;
+  },
+): Promise<void> {
+  await db.query(
+    `update interest
+        set name = coalesce($3, name),
+            keywords = coalesce($4::jsonb, keywords),
+            dot = coalesce($5, dot)
+      where user_id = $1 and id = $2`,
+    [
+      args.userId,
+      args.id,
+      args.name?.trim() ?? null,
+      args.keywords ? JSON.stringify(args.keywords) : null,
+      args.dot ?? null,
+    ],
+  );
+}
+
+export async function deleteInterest(
+  db: DbClient,
+  args: { userId: string; id: string },
+): Promise<void> {
+  await db.query('delete from interest where user_id = $1 and id = $2', [
+    args.userId,
+    args.id,
+  ]);
+}
+
+/* ── 订阅源 ───────────────────────────────────────────────────── */
+
+export async function listFeeds(
+  db: DbClient,
+  args: { userId: string },
+): Promise<FeedRow[]> {
+  return db.query<FeedRow>(
+    `select id, user_id, interest_id, title, url, kind, via,
+            last_fetched_at, last_error, created_at
+       from feed
+      where user_id = $1
+      order by created_at`,
+    [args.userId],
+  );
+}
+
+export async function addFeed(
+  db: DbClient,
+  args: { userId: string; interestId: string; title: string; url: string },
+): Promise<{ id: string }> {
+  const rows = await db.query<{ id: string }>(
+    `insert into feed (user_id, interest_id, title, url)
+     values ($1, $2, $3, $4)
+     returning id`,
+    [args.userId, args.interestId, args.title.trim(), args.url.trim()],
+  );
+  const id = rows[0]?.id;
+  if (!id) throw new Error('订阅源添加失败');
+  return { id };
+}
+
+export async function deleteFeed(
+  db: DbClient,
+  args: { userId: string; id: string },
+): Promise<void> {
+  await db.query('delete from feed where user_id = $1 and id = $2', [
+    args.userId,
+    args.id,
+  ]);
+}
+
+export async function markFeedFetched(
+  db: DbClient,
+  args: { userId: string; id: string; via?: string | null; error?: string | null },
+): Promise<void> {
+  await db.query(
+    `update feed
+        set last_fetched_at = now(),
+            via = coalesce($3, via),
+            last_error = $4
+      where user_id = $1 and id = $2`,
+    [args.userId, args.id, args.via ?? null, args.error ?? null],
+  );
+}
+
+/* ── 条目 ─────────────────────────────────────────────────────── */
+
+export async function saveItems(
+  db: DbClient,
+  args: { userId: string; feedId: string; items: RawItem[] },
+): Promise<number> {
+  let added = 0;
+  for (const it of args.items) {
+    const guid = it.guid || it.link || it.title;
+    if (!guid) continue;
+    const rows = await db.query<{ id: string }>(
+      `insert into feed_item
+         (user_id, feed_id, guid, title, link, summary, author, published_at)
+       values ($1, $2, $3, $4, $5, $6, $7, $8)
+       on conflict (feed_id, guid) do nothing
+       returning id`,
+      [
+        args.userId,
+        args.feedId,
+        guid,
+        it.title,
+        it.link,
+        it.summary || null,
+        it.author,
+        it.publishedAt ? new Date(it.publishedAt).toISOString() : null,
+      ],
+    );
+    if (rows.length > 0) added += 1;
+  }
+  return added;
+}
+
+export async function listItems(
+  db: DbClient,
+  args: { userId: string; limit?: number },
+): Promise<FeedItemRow[]> {
+  return db.query<FeedItemRow>(
+    `select id, user_id, feed_id, guid, title, link, summary, author,
+            published_at, first_seen_at, read_at, starred
+       from feed_item
+      where user_id = $1
+      order by coalesce(published_at, first_seen_at) desc
+      limit $2`,
+    [args.userId, args.limit ?? 200],
+  );
+}
+
+export async function markRead(
+  db: DbClient,
+  args: { userId: string; id: string; read: boolean },
+): Promise<void> {
+  await db.query(
+    `update feed_item
+        set read_at = case when $3 then now() else null end
+      where user_id = $1 and id = $2`,
+    [args.userId, args.id, args.read],
+  );
+}
+
+export async function setStarred(
+  db: DbClient,
+  args: { userId: string; id: string; starred: boolean },
+): Promise<void> {
+  await db.query(
+    'update feed_item set starred = $3 where user_id = $1 and id = $2',
+    [args.userId, args.id, args.starred],
+  );
+}

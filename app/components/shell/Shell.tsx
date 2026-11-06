@@ -23,15 +23,16 @@ type NavGroup = 'workspace' | 'intelligence' | 'system';
 const NAV: NavEntry[] = [
   { href: '/', label: '总览', icon: 'grid', no: '01', group: 'workspace' },
   { href: '/ai', label: '智能', icon: 'sparkle', no: '02', group: 'workspace' },
-  { href: '/records', label: '全部记录', icon: 'list', no: '03', group: 'workspace' },
-  { href: '/body', label: '身体', icon: 'dumbbell', no: '04', group: 'workspace' },
-  { href: '/growth', label: '成长', icon: 'bookOpen', no: '05', group: 'workspace' },
-  { href: '/journey', label: '足迹', icon: 'pin', no: '06', group: 'workspace' },
-  { href: '/life', label: '生活', icon: 'wallet', no: '07', group: 'workspace' },
+  { href: '/digest', label: '日报', icon: 'inbox', no: '03', group: 'workspace' },
+  { href: '/records', label: '全部记录', icon: 'list', no: '04', group: 'workspace' },
+  { href: '/body', label: '身体', icon: 'dumbbell', no: '05', group: 'workspace' },
+  { href: '/growth', label: '成长', icon: 'bookOpen', no: '06', group: 'workspace' },
+  { href: '/journey', label: '足迹', icon: 'pin', no: '07', group: 'workspace' },
+  { href: '/life', label: '生活', icon: 'wallet', no: '08', group: 'workspace' },
 
-  { href: '/timeline', label: '时间线', icon: 'timeline', no: '08', group: 'intelligence' },
+  { href: '/timeline', label: '时间线', icon: 'timeline', no: '09', group: 'intelligence' },
 
-  { href: '/settings', label: '设置', icon: 'settings', no: '09', group: 'system' },
+  { href: '/settings', label: '设置', icon: 'settings', no: '10', group: 'system' },
 ];
 
 const GROUP_LABEL: Record<NavGroup, string> = {

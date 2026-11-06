@@ -1,0 +1,439 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+
+import { Icon } from '@/components/ui/Icon';
+import { Modal } from '@/components/ui/Modal';
+import { useStore } from '@/lib/local/store';
+import { useDigest } from './useDigest';
+import {
+  addFeed,
+  addInterest,
+  deleteFeed,
+  deleteInterest,
+  markFeedFetched,
+  markRead,
+  saveItems,
+  setStarred,
+  type FeedItemRow,
+  type InterestRow,
+} from '@/lib/db/feeds';
+import { fetchFeed } from '@/lib/feeds/fetch';
+
+const DOTS = [
+  '#1F6F5C',
+  '#4A7C63',
+  '#B07C24',
+  '#B4483C',
+  '#4F5FA8',
+  '#C2703A',
+  '#7C63D8',
+  '#C06CA8',
+];
+
+export function DigestView() {
+  const { db, userId } = useStore();
+  const { interests, feeds, items, busy, note, error, refresh, reload } = useDigest();
+
+  const [addingInterest, setAddingInterest] = useState(false);
+  const [name, setName] = useState('');
+  const [keywords, setKeywords] = useState('');
+  const [dot, setDot] = useState(DOTS[0]);
+
+  const [feedTo, setFeedTo] = useState<string | null>(null);
+  const [feedTitle, setFeedTitle] = useState('');
+  const [feedUrl, setFeedUrl] = useState('');
+  const [feedBusy, setFeedBusy] = useState(false);
+  const [feedError, setFeedError] = useState<string | null>(null);
+
+  const [confirmInterest, setConfirmInterest] = useState<string | null>(null);
+
+  const itemsByInterest = useMemo(() => {
+    const feedToInterest = new Map(feeds.map((f) => [f.id, f.interest_id]));
+    const map = new Map<string, FeedItemRow[]>();
+    for (const it of items) {
+      const iid = feedToInterest.get(it.feed_id);
+      if (!iid) continue;
+      const list = map.get(iid) ?? [];
+      list.push(it);
+      map.set(iid, list);
+    }
+    return map;
+  }, [items, feeds]);
+
+  const feedTitleOf = useMemo(
+    () => new Map(feeds.map((f) => [f.id, f.title])),
+    [feeds],
+  );
+
+  async function createInterest() {
+    if (!db || !userId || !name.trim()) return;
+    await addInterest(db, {
+      userId,
+      name,
+      keywords: keywords
+        .split(/[,，、\s]+/)
+        .map((k) => k.trim())
+        .filter(Boolean),
+      dot,
+    });
+    setName('');
+    setKeywords('');
+    setAddingInterest(false);
+    await reload();
+  }
+
+  async function createFeed() {
+    if (!db || !userId || !feedTo || !feedUrl.trim()) return;
+    setFeedBusy(true);
+    setFeedError(null);
+    try {
+      const { id } = await addFeed(db, {
+        userId,
+        interestId: feedTo,
+        title: feedTitle.trim() || hostOf(feedUrl),
+        url: feedUrl.trim(),
+      });
+
+      // 立刻试一次 —— 地址写错的话当场就知道，不用等到下次刷新
+      try {
+        const res = await fetchFeed(feedUrl.trim(), null);
+        await saveItems(db, { userId, feedId: id, items: res.items });
+        // 记住走通的通道，下次刷新直接用它，省得再撞一遍跨域
+        await markFeedFetched(db, { userId, id, via: res.via, error: null });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        setFeedError(`源已存下，但第一次取内容失败：${msg}`);
+        await markFeedFetched(db, { userId, id, error: msg });
+      }
+
+      setFeedTitle('');
+      setFeedUrl('');
+      setFeedTo(null);
+      await reload();
+    } finally {
+      setFeedBusy(false);
+    }
+  }
+
+  async function removeInterest(id: string) {
+    if (!db || !userId) return;
+    await deleteInterest(db, { userId, id });
+    setConfirmInterest(null);
+    await reload();
+  }
+
+  async function removeFeed(id: string) {
+    if (!db || !userId) return;
+    await deleteFeed(db, { userId, id });
+    await reload();
+  }
+
+  async function toggleRead(item: FeedItemRow) {
+    if (!db || !userId) return;
+    await markRead(db, { userId, id: item.id, read: !item.read_at });
+    await reload();
+  }
+
+  async function toggleStar(item: FeedItemRow) {
+    if (!db || !userId) return;
+    await setStarred(db, { userId, id: item.id, starred: !item.starred });
+    await reload();
+  }
+
+  return (
+    <>
+      <div className="page-head">
+        <div>
+          <h1>日报</h1>
+          <p>按你关心的领域，每天一份学习内容 —— 文章、视频、播客</p>
+        </div>
+        <div className="actions">
+          <button className="btn" onClick={() => void refresh()} disabled={busy}>
+            <Icon name="expand" strokeWidth={1.8} />
+            {busy ? '取内容中…' : '刷新'}
+          </button>
+          <button className="btn btn-primary" onClick={() => setAddingInterest(true)}>
+            <Icon name="plus" strokeWidth={2} />
+            领域
+          </button>
+        </div>
+      </div>
+
+      {note ? (
+        <div className="digest-note">
+          <Icon name="check" strokeWidth={1.9} />
+          {note}
+        </div>
+      ) : null}
+      {error ? (
+        <div className="digest-note err">
+          <Icon name="clock" strokeWidth={1.9} />
+          {error}
+        </div>
+      ) : null}
+
+      {interests.length === 0 ? (
+        <div className="card pad">
+          <p style={{ fontSize: 13, color: 'var(--txt-3)', lineHeight: 1.8, marginBottom: 14 }}>
+            还没有领域。先定几个你真正在追的方向 —— 比如「Rust」「产品设计」「商业」，
+            每个领域下面挂几个 RSS 源，之后每天就有内容了。
+          </p>
+          <button className="btn btn-primary" onClick={() => setAddingInterest(true)}>
+            <Icon name="plus" strokeWidth={2} />
+            新建第一个领域
+          </button>
+        </div>
+      ) : (
+        interests.map((it) => {
+          const list = itemsByInterest.get(it.id) ?? [];
+          const feedsOf = feeds.filter((f) => f.interest_id === it.id);
+          const unread = list.filter((i) => !i.read_at).length;
+
+          return (
+            <div className="card pad" key={it.id} style={{ marginBottom: 16 }}>
+              <div className="card-h" style={{ marginBottom: 10 }}>
+                <h3>
+                  <i
+                    style={{
+                      display: 'inline-block',
+                      width: 8,
+                      height: 8,
+                      borderRadius: '50%',
+                      background: it.dot ?? DOTS[0],
+                      marginRight: 7,
+                    }}
+                  />
+                  {it.name}
+                </h3>
+                <span className="sub">
+                  {it.keywords.length > 0 ? it.keywords.join(' · ') : '未设关键词'}
+                </span>
+                <div className="right" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                  <span className="badge b-gray">
+                    {feedsOf.length} 个源 · {unread} 条未读
+                  </span>
+                  {confirmInterest === it.id ? (
+                    <button
+                      className="btn btn-sm"
+                      style={{ color: 'var(--red)' }}
+                      onClick={() => void removeInterest(it.id)}
+                    >
+                      确认删除
+                    </button>
+                  ) : (
+                    <button className="btn btn-sm" onClick={() => setConfirmInterest(it.id)}>
+                      删除
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {list.length === 0 ? (
+                <p style={{ fontSize: 12, color: 'var(--txt-3)', marginBottom: 10 }}>
+                  还没有内容。挂个 RSS 源，然后点右上角「刷新」。
+                </p>
+              ) : (
+                <div className="acts" style={{ margin: '0 -6px 12px' }}>
+                  {list.slice(0, 12).map((item) => (
+                    <div className="rec" key={item.id}>
+                      <div className="rec-body">
+                        <div className="rec-title">
+                          <a
+                            href={item.link}
+                            target="_blank"
+                            rel="noreferrer"
+                            style={{ color: item.read_at ? 'var(--txt-3)' : 'var(--txt)' }}
+                          >
+                            {item.title}
+                          </a>
+                          {item.starred ? (
+                            <span className="badge b-amber">★</span>
+                          ) : null}
+                        </div>
+                        {item.summary ? (
+                          <div className="rec-note">{truncate(item.summary, 96)}</div>
+                        ) : null}
+                        <div className="rec-meta">
+                          <span>{feedTitleOf.get(item.feed_id) ?? ''}</span>
+                          <span>{when(item)}</span>
+                        </div>
+                      </div>
+                      <div className="rec-act">
+                        <button className="btn btn-sm" onClick={() => void toggleRead(item)}>
+                          {item.read_at ? '标为未读' : '已读'}
+                        </button>
+                        <button
+                          className="btn btn-sm"
+                          onClick={() => void toggleStar(item)}
+                          aria-label="收藏"
+                        >
+                          <Icon name="check" size={12} strokeWidth={1.9} />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* 订阅源 */}
+              <div className="digest-feeds">
+                {feedsOf.map((f) => (
+                  <div className="digest-feed" key={f.id}>
+                    <i className="dot" />
+                    <span className="t">{f.title}</span>
+                    <span className="u">{hostOf(f.url)}</span>
+                    {f.last_error ? (
+                      <span className="badge b-amber" title={f.last_error}>
+                        取不到
+                      </span>
+                    ) : null}
+                    <button
+                      className="btn btn-sm"
+                      style={{ marginLeft: 'auto' }}
+                      onClick={() => void removeFeed(f.id)}
+                    >
+                      删除
+                    </button>
+                  </div>
+                ))}
+
+                {feedTo === it.id ? (
+                  <div className="digest-add">
+                    <input
+                      className="input"
+                      placeholder="源名称（留空就用域名）"
+                      value={feedTitle}
+                      onChange={(e) => setFeedTitle(e.target.value)}
+                    />
+                    <input
+                      className="input"
+                      placeholder="RSS 地址"
+                      value={feedUrl}
+                      onChange={(e) => setFeedUrl(e.target.value)}
+                    />
+                    <button
+                      className="btn btn-sm btn-primary"
+                      onClick={() => void createFeed()}
+                      disabled={feedBusy || !feedUrl.trim()}
+                    >
+                      {feedBusy ? '测试中…' : '添加'}
+                    </button>
+                    <button className="btn btn-sm" onClick={() => setFeedTo(null)}>
+                      取消
+                    </button>
+                    {feedError ? <span className="digest-err">{feedError}</span> : null}
+                  </div>
+                ) : (
+                  <button
+                    className="btn btn-sm"
+                    onClick={() => {
+                      setFeedTo(it.id);
+                      setFeedError(null);
+                    }}
+                  >
+                    <Icon name="plus" size={12} strokeWidth={2} />
+                    添加源
+                  </button>
+                )}
+              </div>
+            </div>
+          );
+        })
+      )}
+
+      <Modal
+        open={addingInterest}
+        title="新建兴趣领域"
+        sub="INTEREST"
+        onClose={() => setAddingInterest(false)}
+        footer={
+          <>
+            <span className="hint">领域是你自己在追的方向</span>
+            <div className="right">
+              <button className="btn btn-sm" onClick={() => setAddingInterest(false)}>
+                取消
+              </button>
+              <button
+                className="btn btn-sm btn-primary"
+                onClick={() => void createInterest()}
+                disabled={!name.trim()}
+              >
+                创建
+              </button>
+            </div>
+          </>
+        }
+      >
+        <label style={{ fontSize: 12, color: 'var(--txt-2)' }}>领域名称</label>
+        <input
+          className="input"
+          style={{ marginTop: 6 }}
+          placeholder="比如：Rust、产品设计、商业"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
+
+        <label style={{ fontSize: 12, color: 'var(--txt-2)', marginTop: 14, display: 'block' }}>
+          关键词（逗号分隔，可留空）
+        </label>
+        <input
+          className="input"
+          style={{ marginTop: 6 }}
+          placeholder="所有权、异步、生命周期"
+          value={keywords}
+          onChange={(e) => setKeywords(e.target.value)}
+        />
+
+        <label style={{ fontSize: 12, color: 'var(--txt-2)', marginTop: 14, display: 'block' }}>
+          颜色
+        </label>
+        <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+          {DOTS.map((c) => (
+            <button
+              key={c}
+              aria-label={`颜色 ${c}`}
+              onClick={() => setDot(c)}
+              style={{
+                width: 20,
+                height: 20,
+                borderRadius: '50%',
+                background: c,
+                border: dot === c ? '2px solid var(--txt)' : '2px solid transparent',
+                cursor: 'pointer',
+              }}
+            />
+          ))}
+        </div>
+      </Modal>
+    </>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+
+function hostOf(url: string): string {
+  try {
+    return new URL(url).host;
+  } catch {
+    return url.slice(0, 40);
+  }
+}
+
+function truncate(s: string, n: number): string {
+  return s.length > n ? `${s.slice(0, n)}…` : s;
+}
+
+function when(item: FeedItemRow): string {
+  const t = item.published_at
+    ? new Date(item.published_at).getTime()
+    : new Date(item.first_seen_at).getTime();
+  const diff = Date.now() - t;
+  if (diff < 3_600_000) return `${Math.max(1, Math.round(diff / 60_000))} 分钟前`;
+  if (diff < 86_400_000) return `${Math.round(diff / 3_600_000)} 小时前`;
+  if (diff < 7 * 86_400_000) return `${Math.round(diff / 86_400_000)} 天前`;
+  const d = new Date(t);
+  return `${d.getMonth() + 1}/${d.getDate()}`;
+}
+
+export type { InterestRow };
