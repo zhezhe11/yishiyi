@@ -13,14 +13,16 @@ import {
   importFromGitHub,
   parseCsvTable,
   parseGenericCsv,
+  parseYishiyiJson,
   suggestMapping,
+  yishiyiJsonImporter,
   type ColumnMapping,
   type ImportResult,
 } from '@/lib/import';
 import { policyOf } from '@/lib/sensitivity/policy';
 import type { Domain } from '@/lib/domain/types';
 
-type Tab = 'csv' | 'github';
+type Tab = 'csv' | 'github' | 'backup';
 
 const CSV_DOMAINS: Domain[] = [
   'sport', 'body', 'state', 'skill', 'reading', 'geo',
@@ -57,6 +59,22 @@ export default function ImportView() {
       return null;
     }
   }, [csvText, activeMapping]);
+
+  /* ── 壹时一导出包（换设备 / 换域名后搬数据） ── */
+  const [backupText, setBackupText] = useState('');
+
+  const backup = useMemo(() => {
+    if (!backupText.trim()) return null;
+    try {
+      return parseYishiyiJson(backupText);
+    } catch {
+      return null;
+    }
+  }, [backupText]);
+
+  async function pickBackup(file: File) {
+    setBackupText(await file.text());
+  }
 
   /* ── GitHub ── */
   const [token, setToken] = useState('');
@@ -139,6 +157,9 @@ export default function ImportView() {
         </button>
         <button className={tab === 'github' ? 'on' : ''} onClick={() => setTab('github')}>
           GitHub
+        </button>
+        <button className={tab === 'backup' ? 'on' : ''} onClick={() => setTab('backup')}>
+          导出包
         </button>
       </div>
 
@@ -303,6 +324,101 @@ export default function ImportView() {
                       genericCsvImporter.baseLevel as 'S1',
                       'paste.csv',
                       fileFingerprint(csvText),
+                    )
+                  }
+                >
+                  {busy ? '导入中…' : '确认导入'}
+                </button>
+              </div>
+            </div>
+          ) : null}
+        </>
+      ) : tab === 'backup' ? (
+        <>
+          <div className="card pad">
+            <div className="card-h">
+              <h3>导出包</h3>
+              <span className="sub">BACKUP</span>
+              <div className="right">
+                <label className="btn btn-sm" style={{ cursor: 'pointer' }}>
+                  选择文件
+                  <input
+                    type="file"
+                    accept=".json,application/json"
+                    style={{ display: 'none' }}
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) void pickBackup(f);
+                    }}
+                  />
+                </label>
+              </div>
+            </div>
+
+            <p style={{ fontSize: 12, color: 'var(--txt-3)', lineHeight: 1.7, marginBottom: 10 }}>
+              「设置 › 数据 › 导出」导出的那个 JSON。浏览器里的数据按来源域名隔离 ——
+              换设备、或者换域名（比如把应用部署到自己的服务器）之后，就是一个空库了，
+              靠它把数据搬过去。
+            </p>
+
+            <textarea
+              className="input"
+              rows={6}
+              style={{
+                width: '100%',
+                resize: 'vertical',
+                fontFamily: 'var(--mono)',
+                fontSize: 11,
+              }}
+              placeholder="把导出的 JSON 粘在这里"
+              value={backupText}
+              onChange={(e) => setBackupText(e.target.value)}
+            />
+          </div>
+
+          {backup ? (
+            <div className="card pad" style={{ marginTop: 16 }}>
+              <div className="card-h">
+                <h3>预览</h3>
+                <span className="sub">PREVIEW</span>
+                <div className="right">
+                  <span className="badge b-green">将导入 {backup.stats.imported}</span>
+                  <span className="badge b-gray">跳过 {backup.stats.skipped}</span>
+                </div>
+              </div>
+
+              <div style={{ fontSize: 11.5, color: 'var(--txt-3)', marginBottom: 12 }}>
+                记录 {backup.records.length} 条 · 实体 {backup.entities.length} 个 · 关系{' '}
+                {backup.links.length} 条
+              </div>
+
+              {backup.warnings.length > 0 ? (
+                <div style={{ maxHeight: 140, overflowY: 'auto', marginBottom: 12 }}>
+                  {backup.warnings.slice(0, 12).map((w, i) => (
+                    <div key={i} style={{ fontSize: 11.5, color: 'var(--txt-3)' }}>
+                      {w.sourceRef ? `${w.sourceRef.slice(0, 8)}：` : ''}
+                      {w.reason}
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <span style={{ fontSize: 11.5, color: 'var(--txt-3)' }}>
+                  {yishiyiJsonImporter.note}
+                </span>
+                <button
+                  className="btn btn-primary"
+                  style={{ marginLeft: 'auto' }}
+                  disabled={busy || backup.stats.imported === 0}
+                  onClick={() =>
+                    void submit(
+                      backup,
+                      yishiyiJsonImporter.id,
+                      yishiyiJsonImporter.name,
+                      yishiyiJsonImporter.baseLevel as 'S1',
+                      'backup.json',
+                      fileFingerprint(backupText),
                     )
                   }
                 >

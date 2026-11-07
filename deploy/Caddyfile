@@ -1,0 +1,27 @@
+# 大事件轴 / 壹时一 —— 静态站点
+#
+# 用 Caddy 是因为它能自己搞定 HTTPS：应用里的 API Key 用 WebCrypto 加密，
+# 而 crypto.subtle 只在「安全上下文」里可用 —— 也就是 HTTPS 或 localhost。
+# 用明文 HTTP 部署到域名上，存 Key 那一步会直接失败。
+#
+# 域名换成你自己的：改 SITE_ADDRESS，或者在 docker-compose 里传环境变量。
+
+{$SITE_ADDRESS::80} {
+	encode zstd gzip
+
+	# 带 hash 的静态资源可以长缓存
+	@immutable path /_next/static/*
+	header @immutable Cache-Control "public, max-age=31536000, immutable"
+
+	# 页面不缓存，改了就能立刻看到
+	@pages path *.html
+	header @pages Cache-Control "no-cache"
+
+	root * /srv/www
+
+	# 静态导出的路由是 xxx.html：/journey 要能落到 /journey.html
+	# 顺序要紧 —— .html 在前，普通文件（favicon.ico）在后
+	try_files {path}.html {path} {path}/index.html
+
+	file_server
+}

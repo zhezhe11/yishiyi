@@ -1,0 +1,22 @@
+services:
+  web:
+    image: caddy:2-alpine
+    container_name: yishiyi-web
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      # 静态产物
+      - ./dist:/srv/www:ro
+      # Caddy 的证书与状态，要挂出来，不然重建容器证书就丢了
+      - caddy_data:/data
+      - caddy_config:/config
+    environment:
+      # 换成你的域名，例如 mail.example.com；留空则只用 80 端口
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+
+volumes:
+  caddy_data:
+  caddy_config:
