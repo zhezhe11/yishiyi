@@ -19,8 +19,17 @@
 
 	root * /srv/www
 
-	# 静态导出的路由是 xxx.html：/journey 要能落到 /journey.html
-	# 顺序要紧 —— .html 在前，普通文件（favicon.ico）在后
+	# 静态导出的路由是 xxx.html：/journey 要能落到 /journey.html。
+	# 顺序要紧 —— .html 在前，普通文件（favicon.ico）在后。
+
+	# 根目录：/ 要落到 /index.html
+	@root path /
+	rewrite @root /index.html
+
+	# 带尾斜杠的目录形式：/journey/ 同样落到 /journey.html
+	@dir path ~^(?<slug>[^/]+)/$
+	rewrite @dir /{slug}.html
+
 	try_files {path}.html {path} {path}/index.html
 
 	file_server
