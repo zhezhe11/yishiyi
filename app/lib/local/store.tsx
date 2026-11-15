@@ -67,6 +67,10 @@ export function LocalDbProvider({ children }: { children: ReactNode }) {
     const { listRecords } = await import('@/lib/db/records');
     const rows = await listRecords(db, { userId, limit: 3000 });
     setRecords(rows);
+
+    // 回填实体链接 —— 没有待办时只是一次计数查询
+    const { backfillLinks } = await import('@/lib/db/record-entities');
+    await backfillLinks(db, { userId });
   }, []);
 
   useEffect(() => {
@@ -188,6 +192,18 @@ export function LocalDbProvider({ children }: { children: ReactNode }) {
       });
 
       setSeeded(false);
+      // 立刻抽实体，写进「记录 ↔ 实体」的边表 —— 详情页和实体页都靠它
+      try {
+        const { indexRecord } = await import('@/lib/db/record-entities');
+        await indexRecord(db, {
+          userId,
+          recordId: created.id,
+          domain: input.domain,
+          payload: input.payload,
+        });
+      } catch {
+        // 抽实体失败不该阻断记录落库；下次回填会补上
+      }
       await load(db, userId);
       // 返回 id —— 待办完成时会拿它把「待办」和「记录」连起来
       return created.id;

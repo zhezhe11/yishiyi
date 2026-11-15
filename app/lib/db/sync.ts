@@ -29,7 +29,8 @@ export type SyncTable =
   | 'book_map'
   | 'interest'
   | 'feed'
-  | 'todo';
+  | 'todo'
+  | 'record_entity';
 
 export interface ChangeRow {
   seq: string;

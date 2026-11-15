@@ -555,3 +555,64 @@ a {
   color: var(--txt-3);
   letter-spacing: 0.03em;
 }
+
+/*
+ * 关联 —— 记录与实体之间那条边的界面。
+ * 不做图谱，只做「点开看它还出现在哪」。
+ */
+.link-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 7px;
+  border: 1px solid rgba(31, 111, 92, 0.2);
+  background: rgba(31, 111, 92, 0.05);
+  color: var(--txt);
+  font-size: 12px;
+  transition: all 0.16s var(--ease);
+}
+.link-chip:hover {
+  border-color: rgba(31, 111, 92, 0.45);
+  background: rgba(31, 111, 92, 0.1);
+}
+.link-chip .k {
+  font-family: var(--mono);
+  font-size: 9px;
+  color: var(--txt-3);
+  letter-spacing: 0.04em;
+}
+
+.entity-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  gap: 10px;
+}
+.entity-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--line);
+  background: #FFFDF8;
+  text-align: left;
+  transition: all 0.18s var(--ease);
+  cursor: pointer;
+}
+.entity-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(31, 111, 92, 0.28);
+  box-shadow: 0 10px 24px -18px rgba(52, 44, 30, 0.4);
+}
+.entity-card b {
+  font-size: 13px;
+  font-weight: 600;
+}
+.entity-card span {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  color: var(--txt-3);
+}

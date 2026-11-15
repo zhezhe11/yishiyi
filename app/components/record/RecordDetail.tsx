@@ -10,11 +10,14 @@ import {
 } from 'react';
 
 import { Modal } from '@/components/ui/Modal';
+import Link from 'next/link';
 import { Icon } from '@/components/ui/Icon';
 import { useToast } from '@/components/ui/toast';
 import { useStore } from '@/lib/local/store';
 import { useAsyncData } from '@/lib/local/use-async';
 import { getRecord, updateRecord, softDeleteRecord } from '@/lib/db/records';
+import { entitiesForRecord, type RecordEntityRow } from '@/lib/db/record-entities';
+import { ENTITY_LABEL } from '@/lib/links/extract';
 import { policyOf } from '@/lib/sensitivity/policy';
 import { POLICY_VERSION } from '@/lib/sensitivity/policy';
 import { evaluate } from '@/lib/sensitivity/evaluate';
@@ -66,6 +69,16 @@ export function useRecordDetail(): DetailApi {
 function RecordDetail({ id, onClose }: { id: string; onClose: () => void }) {
   const { db, userId, refresh } = useStore();
   const toast = useToast();
+
+  // 这条记录牵涉的实体（地点、人、书、技能…）
+  const { data: linkedRows } = useAsyncData<RecordEntityRow[]>(
+    `record-entities:${id}`,
+    async () => {
+      if (!db || !userId) return [];
+      return entitiesForRecord(db, { userId, recordId: id });
+    },
+  );
+  const linked = linkedRows ?? [];
 
   const { data: record } = useAsyncData(`record:${id}`, async () => {
     if (!db || !userId) return null;
@@ -273,6 +286,28 @@ function RecordDetail({ id, onClose }: { id: string; onClose: () => void }) {
           placeholder="记点什么…"
         />
       </div>
+
+      {linked.length > 0 ? (
+        <div>
+          <div className="field-l">关联</div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+            {linked.map((e) => (
+              <Link
+                key={`${e.id}-${e.role}`}
+                href={`/entities?id=${e.id}`}
+                onClick={onClose}
+                className="link-chip"
+              >
+                <span className="k">{ENTITY_LABEL[e.type as keyof typeof ENTITY_LABEL] ?? e.type}</span>
+                {e.name}
+              </Link>
+            ))}
+          </div>
+          <p style={{ fontSize: 10.5, color: 'var(--txt-3)', marginTop: 6 }}>
+            点开看这个东西还出现在哪些记录里
+          </p>
+        </div>
+      ) : null}
 
       <label
         className="card pad"

@@ -12,6 +12,7 @@ import { parseNarration, type RejectedRecord } from '@/lib/llm/parse';
 import { appendAudit } from '@/lib/db/audit';
 import { enqueueCapture, type QueueReason } from '@/lib/db/capture-queue';
 import { insertRecord } from '@/lib/db/records';
+import { indexRecord } from '@/lib/db/record-entities';
 import { appendChange } from '@/lib/db/sync';
 import { hlcNow, type HLC } from '@/lib/sync/hlc';
 import type { DbClient } from '@/lib/db/client';
@@ -295,6 +296,18 @@ export async function capture(input: CaptureInput): Promise<CaptureResult> {
       level: verdict.level,
       sendMode: verdict.sendMode,
     });
+
+    // 抽实体、建「记录 ↔ 实体」的边 —— 失败不阻断落库，下次回填会补
+    try {
+      await indexRecord(db, {
+        userId,
+        recordId: inserted.id,
+        domain,
+        payload,
+      });
+    } catch {
+      /* 忽略 */
+    }
   }
 
   return {

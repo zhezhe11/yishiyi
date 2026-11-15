@@ -20,3 +20,4 @@ export * from './photos';
 export * from './book-notes';
 export * from './feeds';
 export * from './todos';
+export * from './record-entities';

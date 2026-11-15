@@ -1,0 +1,224 @@
+'use client';
+
+import Link from 'next/link';
+import { useEffect, useMemo, useState } from 'react';
+
+import { useStore } from '@/lib/local/store';
+import { useAsyncData } from '@/lib/local/use-async';
+import { useRecordDetail } from '@/components/record/RecordDetail';
+import {
+  getEntityById,
+  listEntitiesWithCounts,
+  recordsForEntity,
+  type EntityWithCount,
+} from '@/lib/db/record-entities';
+import { relatedEntities } from '@/lib/db/entities';
+import { ENTITY_LABEL } from '@/lib/links/extract';
+import { DOMAIN_META } from '@/lib/local/presentation';
+import { fmtDay, occurredAt } from '@/lib/local/derive';
+import type { EntityType } from '@/lib/domain/types';
+import type { RecordRow } from '@/lib/db/records';
+import type { EntityRow } from '@/lib/db/entities';
+
+const REL_LABEL: Record<string, string> = {
+  evidence: '作为证据',
+  works_at: '就职于',
+  studied_at: '就读于',
+  mentor: '师从',
+  located_in: '位于',
+  related: '相关',
+};
+
+const TYPE_ORDER: EntityType[] = ['place', 'person', 'book', 'skill', 'project', 'company', 'school'];
+
+export default function EntitiesPage() {
+  const { db, userId, status } = useStore();
+  const { open } = useRecordDetail();
+
+  const [id, setId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get('id');
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 挂载时读一次 URL
+    if (q) setId(q);
+  }, []);
+
+  const { data: all } = useAsyncData<EntityWithCount[]>(
+    `entities:${userId ?? ''}`,
+    async () => {
+      if (!db || !userId) return [];
+      return listEntitiesWithCounts(db, { userId });
+    },
+  );
+
+  // 分组要在提前 return 之前算 —— 否则 id 变化时 hook 顺序会错位
+  const groups = useMemo(() => {
+    const list = all ?? [];
+    return TYPE_ORDER.map((type) => ({
+      type,
+      items: list.filter((e) => e.type === type),
+    })).filter((g) => g.items.length > 0);
+  }, [all]);
+
+  if (status !== 'ready') {
+    return (
+      <div className="card pad" style={{ color: 'var(--txt-3)', fontSize: 13 }}>
+        正在打开数据库…
+      </div>
+    );
+  }
+
+  if (id) return <EntityDetail id={id} onBack={() => setId(null)} onOpenRecord={open} />;
+
+  return (
+    <>
+      <div className="page-head">
+        <div>
+          <h1>关联</h1>
+          <p>记录里反复提到的东西 —— 地点、人、书、技能、项目。点开看它还出现在哪些地方。</p>
+        </div>
+      </div>
+
+      {(all ?? []).length === 0 ? (
+        <div className="card pad">
+          <p style={{ fontSize: 13, color: 'var(--txt-3)', lineHeight: 1.8 }}>
+            还没有。记录里写了城市、人名、书名、技能名之后，这里会自动长出来 ——
+            不用手动维护，同名会自动合并。
+          </p>
+        </div>
+      ) : (
+        groups.map((g) => (
+          <div key={g.type} style={{ marginBottom: 18 }}>
+            <div className="section-title">
+              {ENTITY_LABEL[g.type]}
+              <span className="link">{g.items.length}</span>
+            </div>
+            <div className="entity-grid">
+              {g.items.map((e) => (
+                <button key={e.id} className="entity-card" onClick={() => setId(e.id)}>
+                  <b>{e.name}</b>
+                  <span>{e.records} 条记录</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        ))
+      )}
+    </>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+
+function EntityDetail({
+  id,
+  onBack,
+  onOpenRecord,
+}: {
+  id: string;
+  onBack: () => void;
+  onOpenRecord: (recordId: string) => void;
+}) {
+  const { db, userId } = useStore();
+
+  const { data: entity } = useAsyncData<EntityRow | null>(
+    `entity:${id}`,
+    async () => {
+      if (!db || !userId) return null;
+      return getEntityById(db, { userId, id });
+    },
+  );
+
+  const { data: records } = useAsyncData<Array<RecordRow & { role: string }>>(
+    `entity-records:${id}`,
+    async () => {
+      if (!db || !userId) return [];
+      return recordsForEntity(db, { userId, entityId: id });
+    },
+  );
+
+  const { data: related } = useAsyncData<Array<EntityRow & { rel: string; weight: number }>>(
+    `entity-related:${id}`,
+    async () => {
+      if (!db || !userId) return [];
+      return relatedEntities(db, { entityId: id });
+    },
+  );
+
+  const list = records ?? [];
+  const type = (entity?.type ?? '') as EntityType;
+
+  return (
+    <>
+      <div className="page-head">
+        <div>
+          <button className="btn btn-sm" onClick={onBack}>
+            ← 全部关联
+          </button>
+          <h1 style={{ marginTop: 10 }}>
+            {entity?.name ?? '…'}
+            <span className="badge b-gray" style={{ marginLeft: 10, verticalAlign: 'middle' }}>
+              {ENTITY_LABEL[type] ?? entity?.type}
+            </span>
+          </h1>
+          <p>出现在 {list.length} 条记录里</p>
+        </div>
+      </div>
+
+      <div className="card pad">
+        <div className="card-h" style={{ marginBottom: 10 }}>
+          <h3>提到它的记录</h3>
+          <span className="sub">BACKLINKS</span>
+        </div>
+
+        {list.length === 0 ? (
+          <p style={{ fontSize: 12.5, color: 'var(--txt-3)' }}>还没有记录提到它。</p>
+        ) : (
+          <div className="acts" style={{ margin: '0 -6px' }}>
+            {list.map((r) => {
+              const meta = DOMAIN_META[r.domain as keyof typeof DOMAIN_META];
+              return (
+                <div
+                  className="rec"
+                  key={r.id}
+                  onClick={() => onOpenRecord(r.id)}
+                  style={{ cursor: 'pointer' }}
+                >
+                  <div className="rec-date">
+                    <b>{occurredAt(r).getDate()}</b>
+                    {occurredAt(r).getMonth() + 1}月
+                  </div>
+                  <div className="rec-body">
+                    <div className="rec-title">{r.title ?? '未命名'}</div>
+                    {r.note ? <div className="rec-note">{r.note}</div> : null}
+                    <div className="rec-meta">
+                      <span className="badge b-gray">{meta?.short ?? r.domain}</span>
+                      <span>{fmtDay(occurredAt(r))}</span>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {(related ?? []).length > 0 ? (
+        <div className="card pad" style={{ marginTop: 16 }}>
+          <div className="card-h" style={{ marginBottom: 10 }}>
+            <h3>它的邻居</h3>
+            <span className="sub">RELATED</span>
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            {(related ?? []).map((e) => (
+              <Link key={`${e.id}-${e.rel}`} href={`/entities?id=${e.id}`} className="link-chip">
+                <span className="k">{REL_LABEL[e.rel] ?? e.rel}</span>
+                {e.name}
+              </Link>
+            ))}
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
+}

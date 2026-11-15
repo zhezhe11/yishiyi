@@ -31,8 +31,9 @@ const NAV: NavEntry[] = [
   { href: '/life', label: '生活', icon: 'wallet', no: '08', group: 'workspace' },
 
   { href: '/timeline', label: '时间线', icon: 'timeline', no: '09', group: 'intelligence' },
+  { href: '/entities', label: '关联', icon: 'users', no: '10', group: 'intelligence' },
 
-  { href: '/settings', label: '设置', icon: 'settings', no: '10', group: 'system' },
+  { href: '/settings', label: '设置', icon: 'settings', no: '11', group: 'system' },
 ];
 
 const GROUP_LABEL: Record<NavGroup, string> = {
