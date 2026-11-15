@@ -43,7 +43,8 @@ export interface Store {
   db: DbClient | null;
   userId: string | null;
   refresh: () => Promise<void>;
-  add: (input: AddRecordInput) => Promise<void>;
+  /** 写入一条记录，返回它的 id（调用方需要把别的数据和它关联时用） */
+  add: (input: AddRecordInput) => Promise<string>;
   clearAll: () => Promise<void>;
 }
 
@@ -172,7 +173,7 @@ export function LocalDbProvider({ children }: { children: ReactNode }) {
         aggregatePsychState: prefs.aggregatePsychState,
       });
 
-      await insertRecord(db, {
+      const created = await insertRecord(db, {
         userId,
         domain: input.domain,
         kind: input.kind,
@@ -188,6 +189,8 @@ export function LocalDbProvider({ children }: { children: ReactNode }) {
 
       setSeeded(false);
       await load(db, userId);
+      // 返回 id —— 待办完成时会拿它把「待办」和「记录」连起来
+      return created.id;
     },
     [load],
   );

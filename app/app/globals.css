@@ -430,3 +430,126 @@ a {
   color: var(--red);
   line-height: 1.6;
 }
+
+/*
+ * 待办 —— 右滑完成、左滑撤销。
+ * 行本身是可拖动的面，底下压着两块颜色：右滑露出绿「完成」，左滑露出琥珀「撤销」。
+ */
+.todo-add {
+  display: flex;
+  gap: 8px;
+}
+.todo-add .input {
+  flex: 1;
+  min-width: 0;
+}
+
+.todo-list {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.todo-row {
+  position: relative;
+  border-radius: 9px;
+  overflow: hidden;
+}
+
+.todo-bg {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 16px;
+  font-size: 11.5px;
+  border-radius: 9px;
+  transition: opacity 0.15s var(--ease);
+  pointer-events: none;
+}
+.todo-bg.done {
+  justify-content: flex-start;
+  background: rgba(74, 124, 99, 0.16);
+  color: var(--green);
+}
+.todo-bg.undo {
+  justify-content: flex-end;
+  background: rgba(176, 124, 36, 0.14);
+  color: var(--amber);
+}
+
+.todo-body {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: #FFFDF8;
+  font-size: 12.5px;
+  /* 竖着滑交还给页面，横着滑由我们接管 */
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.todo-check {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  border-radius: 50%;
+  border: 1px solid var(--line-2);
+  display: grid;
+  place-items: center;
+  background: #FFFDF8;
+  color: #fff;
+  cursor: pointer;
+  transition: all 0.16s var(--ease);
+}
+.todo-check.on {
+  background: linear-gradient(135deg, var(--green), var(--blue));
+  border-color: var(--blue);
+}
+
+.todo-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.todo-row.done .todo-title {
+  color: var(--txt-3);
+  text-decoration: line-through;
+}
+
+.todo-time {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  color: var(--txt-3);
+  flex: 0 0 auto;
+}
+
+.todo-del {
+  color: var(--txt-3);
+  opacity: 0;
+  transition: opacity 0.16s var(--ease);
+  cursor: pointer;
+}
+.todo-row:hover .todo-del {
+  opacity: 0.7;
+}
+
+.todo-hint {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 10px;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  color: var(--txt-3);
+  letter-spacing: 0.03em;
+}

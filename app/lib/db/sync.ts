@@ -28,7 +28,8 @@ export type SyncTable =
   | 'book_note'
   | 'book_map'
   | 'interest'
-  | 'feed';
+  | 'feed'
+  | 'todo';
 
 export interface ChangeRow {
   seq: string;
