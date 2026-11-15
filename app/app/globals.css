@@ -535,12 +535,14 @@ a {
 
 .todo-del {
   color: var(--txt-3);
-  opacity: 0;
+  /* 常驻显示：触屏没有 hover，靠悬停才出现的按钮等于不存在 */
+  opacity: 0.4;
   transition: opacity 0.16s var(--ease);
   cursor: pointer;
 }
-.todo-row:hover .todo-del {
-  opacity: 0.7;
+.todo-row:hover .todo-del,
+.todo-del:focus-visible {
+  opacity: 0.85;
 }
 
 .todo-hint {

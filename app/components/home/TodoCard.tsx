@@ -200,13 +200,10 @@ function TodoRow({
           transition: offset === 0 ? 'transform 0.16s var(--ease)' : 'none',
         }}
         onPointerDown={(e) => {
+          // 这里**不能**立刻 setPointerCapture —— 一旦捕获，浏览器会把后续 click
+          // 改派给捕获元素，行里的「完成」「删除」按钮就再也收不到了。
+          // 等确认是横向拖动再捕获。
           drag.current = { x: e.clientX, y: e.clientY, axis: null };
-          // 某些环境（合成事件、已经抬起的指针）会抛 NotFoundError，不能因此丢掉拖动
-          try {
-            e.currentTarget.setPointerCapture(e.pointerId);
-          } catch {
-            /* 没捕获也能靠 move/up 事件走完 */
-          }
         }}
         onPointerMove={(e) => {
           const d = drag.current;
@@ -216,6 +213,14 @@ function TodoRow({
           // 先判方向：竖着滑就交还给页面滚动
           if (!d.axis && (Math.abs(mx) > 6 || Math.abs(my) > 6)) {
             d.axis = Math.abs(mx) > Math.abs(my) ? 'x' : 'y';
+            if (d.axis === 'x') {
+              // 确认是横向拖动才捕获指针 —— 这样单纯的点击不会被抢走
+              try {
+                e.currentTarget.setPointerCapture(e.pointerId);
+              } catch {
+                /* 合成事件或已抬起的指针会抛，没捕获也能靠 move/up 走完 */
+              }
+            }
           }
           if (d.axis === 'x') {
             e.preventDefault();
