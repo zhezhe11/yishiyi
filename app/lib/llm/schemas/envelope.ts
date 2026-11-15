@@ -48,6 +48,14 @@ export interface EnvelopeEntity {
 }
 
 export interface EnvelopeRecord {
+  /**
+   * 这一条属于哪个域。
+   *
+   * 一句话里可能有好几件事 ——「今天练了肩，读了《原则》，学了 agent 技能」
+   * 是运动 + 阅读 + 学习三条。信封级的 `domain` 只是「主要那个」，
+   * 每条记录可以各自不同；不填就沿用信封级的。
+   */
+  domain?: Domain;
   kind: string;
   /** ISO 8601，带时区偏移 */
   occurredAt: string;
@@ -95,6 +103,7 @@ export const ENVELOPE_SCHEMA: JSONSchema = {
       type: 'string',
       enum: [
         'state',
+        'body',
         'sport',
         'stage',
         'skill',
@@ -104,6 +113,7 @@ export const ENVELOPE_SCHEMA: JSONSchema = {
         'social',
         'goal',
         'work',
+        'trend',
         'unknown',
       ],
     },
@@ -115,6 +125,25 @@ export const ENVELOPE_SCHEMA: JSONSchema = {
         required: ['kind', 'occurredAt', 'fields', 'confidence'],
         additionalProperties: false,
         properties: {
+          domain: {
+            type: 'string',
+            enum: [
+              'state',
+              'body',
+              'sport',
+              'stage',
+              'skill',
+              'geo',
+              'reading',
+              'finance',
+              'social',
+              'goal',
+              'work',
+              'trend',
+            ],
+            description:
+              '这一条属于哪个域。一句话里有好几件事时要逐条填对；只有一件事时可以省略。',
+          },
           kind: { type: 'string', description: '域内的具体类型' },
           occurredAt: DATE_TIME,
           title: { type: 'string', maxLength: 120 },
@@ -426,6 +455,7 @@ export function buildExtractionSchema(domain: Domain): JSONSchema {
           required: ['kind', 'occurredAt', 'fields', 'confidence'],
           additionalProperties: false,
           properties: {
+            domain: { type: 'string', enum: [domain] },
             kind: { type: 'string' },
             occurredAt: DATE_TIME,
             title: { type: 'string', maxLength: 120 },

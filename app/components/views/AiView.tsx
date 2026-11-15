@@ -234,13 +234,6 @@ export default function AiView() {
 
   return (
     <>
-      <div className="view-tools">
-        <Link href="/ai?tab=analyze" className="btn btn-primary">
-          <Icon name="sparkle" strokeWidth={1.8} />
-          去需求分析
-        </Link>
-      </div>
-
       <div
         style={{
           display: 'flex',
@@ -429,7 +422,7 @@ export default function AiView() {
                       </Link>
                     </div>
                     <p style={{ color: 'var(--txt-3)', fontSize: 12, marginTop: 16 }}>
-                      不想配 Key 的话，切到上面的「需求分析」—— 那个不需要任何模型，纯规则推导。
+                      只想记一笔的话，切到上面的「智能记录」—— 那个也要模型，但配一次就行。
                     </p>
                   </>
                 )}

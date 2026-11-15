@@ -1,23 +1,23 @@
 'use client';
 
-import AnalyzeView from '@/components/views/AnalyzeView';
+import RecordView from '@/components/views/RecordView';
 import AiView from '@/components/views/AiView';
 import { useTabParam } from '@/lib/local/use-tab';
 
 const TABS = [
-  { key: 'chat', label: 'AI 助手' },
-  { key: 'analyze', label: '需求分析' },
+  { key: 'record', label: '智能记录' },
+  { key: 'chat', label: '对话' },
 ];
 
 export default function AiPage() {
-  const [tab, select] = useTabParam('chat');
+  const [tab, select] = useTabParam('record');
 
   return (
     <>
       <div className="page-head">
         <div>
           <h1>智能</h1>
-          <p>把一段话变成记录，或者问它关于你数据的问题</p>
+          <p>说一段话，它自己拆成几条记录；或者问它关于你数据的问题</p>
         </div>
       </div>
 
@@ -33,7 +33,7 @@ export default function AiPage() {
         ))}
       </div>
 
-      {tab === 'analyze' ? <AnalyzeView />
+      {tab === 'record' ? <RecordView />
       : tab === 'chat' ? <AiView />
       : null}
     </>

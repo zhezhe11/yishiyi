@@ -119,14 +119,20 @@ export function normalizeEnvelope(
   for (const item of raw.records ?? []) {
     const rec = item as EnvelopeRecord;
 
+    // 每条记录可以有自己的域 —— 一句话里可能有好几件事
+    const own = typeof rec.domain === 'string' && KNOWN_DOMAINS.has(rec.domain)
+      ? (rec.domain as Domain)
+      : null;
+    const recDomain = lockedDomain ?? own ?? resolvedDomain;
+
     // kind 必须是该域的已知取值 —— 不认识的当作模型臆造
-    if (resolvedDomain !== 'unknown' && !DOMAIN_KINDS[resolvedDomain].includes(rec.kind)) {
+    if (recDomain !== 'unknown' && !DOMAIN_KINDS[recDomain].includes(rec.kind)) {
       rejected.push({ record: rec, reason: `未知的 kind：${rec.kind}` });
       continue;
     }
 
-    if (resolvedDomain !== 'unknown') {
-      const checked = validate(rec.fields ?? {}, DOMAIN_FIELD_SCHEMAS[resolvedDomain]);
+    if (recDomain !== 'unknown') {
+      const checked = validate(rec.fields ?? {}, DOMAIN_FIELD_SCHEMAS[recDomain]);
       if (!checked.ok) {
         rejected.push({
           record: rec,
@@ -138,6 +144,7 @@ export function normalizeEnvelope(
 
     records.push({
       ...rec,
+      domain: recDomain === 'unknown' ? undefined : recDomain,
       fields: rec.fields ?? {},
       confidence: clamp01(rec.confidence),
       entities: rec.entities ?? [],
@@ -148,7 +155,11 @@ export function normalizeEnvelope(
     intent: raw.intent === 'query' || raw.intent === 'plan' || raw.intent === 'meta'
       ? raw.intent
       : 'record',
-    domain: resolvedDomain,
+    // 信封级的域只是「主要那个」；一条都没有时退回 unknown
+    domain:
+      resolvedDomain !== 'unknown'
+        ? resolvedDomain
+        : records.find((r) => r.domain)?.domain ?? 'unknown',
     confidence: clamp01(raw.confidence),
     records,
     clarifications: Array.isArray(raw.clarifications) ? raw.clarifications : [],

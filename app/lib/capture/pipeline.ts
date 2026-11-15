@@ -207,8 +207,11 @@ export async function capture(input: CaptureInput): Promise<CaptureResult> {
     };
   }
 
-  const domain = envelope.domain;
-  if (domain === 'unknown') {
+  // 每条记录可以有自己的域；一条都判不出来才进队列
+  const hasDomain = envelope.records.some(
+    (r) => (r.domain ?? envelope.domain) !== 'unknown',
+  );
+  if (!hasDomain) {
     const queued = await enqueueCapture(db, {
       userId,
       text: input.text,
@@ -225,6 +228,9 @@ export async function capture(input: CaptureInput): Promise<CaptureResult> {
   let currentHlc = hlc;
 
   for (const rec of envelope.records) {
+    const domain = rec.domain ?? envelope.domain;
+    if (domain === 'unknown') continue; // 这一条判不出域，跳过（不影响别的）
+
     currentHlc = hlcNow(currentHlc);
 
     const restored = restoreRecord(rec, map);

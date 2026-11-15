@@ -83,10 +83,10 @@ export default function InboxView() {
               <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
                 <a
                   className="btn btn-sm btn-primary"
-                  href={`/analyze?text=${encodeURIComponent(item.text)}`}
+                  href={`/ai?tab=record&text=${encodeURIComponent(item.text)}`}
                 >
                   <Icon name="sparkle" strokeWidth={1.8} />
-                  去分析
+                  重新记一次
                 </a>
                 <button className="btn btn-sm" onClick={() => void resolve(item)} disabled={busy === item.id}>
                   {busy === item.id ? '处理中…' : '我已处理'}

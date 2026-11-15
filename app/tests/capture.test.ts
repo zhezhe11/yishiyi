@@ -478,3 +478,153 @@ describe('低置信度', () => {
  */
 const _typecheck: DbClient | null = null;
 void _typecheck;
+
+/* ------------------------------------------------------------------ */
+
+describe('一句话拆成多条、跨多个域', () => {
+  const multi = () =>
+    envelope({
+      domain: 'sport',
+      records: [
+        {
+          domain: 'sport',
+          kind: 'lift',
+          occurredAt: '2026-11-06T20:00:00+08:00',
+          title: '练肩',
+          fields: { sport: 'lift', durationMin: 40 },
+          confidence: 0.92,
+        },
+        {
+          domain: 'reading',
+          kind: 'book_read',
+          occurredAt: '2026-11-06T21:00:00+08:00',
+          title: '读《原则》',
+          fields: { title: '原则', status: 'reading' },
+          confidence: 0.9,
+        },
+        {
+          domain: 'skill',
+          kind: 'skill_practice',
+          occurredAt: '2026-11-06T22:00:00+08:00',
+          title: '学 agent',
+          fields: { name: 'Agent', category: 'hard', durationMin: 30 },
+          confidence: 0.88,
+        },
+      ],
+    });
+
+  it('三条记录各进各的域', async () => {
+    const provider = makeProvider(okWith(multi()));
+
+    const result = await capture({
+      db,
+      userId,
+      text: '今天练了肩，读了《原则》，学了 agent 技能',
+      provider,
+      providerTier: 'trusted',
+      model: 'm',
+    });
+
+    expect(result.status).toBe('stored');
+    if (result.status !== 'stored') return;
+    expect(result.records).toHaveLength(3);
+
+    const rows = await db.query<{ domain: string; kind: string }>(
+      'select domain, kind from record where user_id = $1 order by occurred_at',
+      [userId],
+    );
+    expect(rows.map((r) => r.domain)).toEqual(['sport', 'reading', 'skill']);
+    expect(rows.map((r) => r.kind)).toEqual(['lift', 'book_read', 'skill_practice']);
+  });
+
+  it('每条按自己的域做字段校验 —— 用错域的那条被拒，其余照常落库', async () => {
+    const provider = makeProvider(
+      okWith(
+        envelope({
+          domain: 'sport',
+          records: [
+            {
+              domain: 'sport',
+              kind: 'lift',
+              occurredAt: '2026-11-06T20:00:00+08:00',
+              title: '练肩',
+              fields: { sport: 'lift', durationMin: 40 },
+              confidence: 0.9,
+            },
+            {
+              // 标成 reading，但 kind 是运动域的 —— 应该被拒
+              domain: 'reading',
+              kind: 'lift',
+              occurredAt: '2026-11-06T21:00:00+08:00',
+              title: '错的',
+              fields: { sport: 'lift' },
+              confidence: 0.9,
+            },
+          ],
+        }),
+      ),
+    );
+
+    const result = await capture({
+      db,
+      userId,
+      text: '练了肩',
+      provider,
+      providerTier: 'trusted',
+      model: 'm',
+    });
+
+    expect(result.status).toBe('stored');
+    if (result.status !== 'stored') return;
+    expect(result.records).toHaveLength(1);
+    expect(result.rejected).toHaveLength(1);
+    expect(result.rejected[0].reason).toContain('未知的 kind');
+  });
+
+  it('不填每条域的旧格式仍然按信封级域处理', async () => {
+    // 现有测试用的都是这种 —— 这里显式再锁一次
+    const provider = makeProvider(okWith(envelope()));
+    const result = await capture({
+      db,
+      userId,
+      text: '跑了5公里',
+      provider,
+      providerTier: 'trusted',
+      model: 'm',
+    });
+
+    expect(result.status).toBe('stored');
+    if (result.status !== 'stored') return;
+
+    const rows = await db.query<{ domain: string }>(
+      'select domain from record where user_id = $1',
+      [userId],
+    );
+    expect(rows.every((r) => r.domain === 'sport')).toBe(true);
+  });
+
+  it('落库时顺手建好了实体边 —— 书和技能都认得出来', async () => {
+    const provider = makeProvider(okWith(multi()));
+    await capture({
+      db,
+      userId,
+      text: '今天练了肩，读了《原则》，学了 agent 技能',
+      provider,
+      providerTier: 'trusted',
+      model: 'm',
+    });
+
+    const links = await db.query<{ name: string; type: string }>(
+      `select e.name, e.type
+         from record_entity re
+         join entity e on e.id = re.entity_id
+        where e.user_id = $1
+        order by e.name`,
+      [userId],
+    );
+    expect(links.map((l) => `${l.type}:${l.name}`).sort()).toEqual([
+      'book:原则',
+      'skill:Agent',
+    ]);
+  });
+});
