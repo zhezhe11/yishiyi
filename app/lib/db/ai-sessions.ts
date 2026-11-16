@@ -4,10 +4,19 @@
 
 import type { DbClient } from './client';
 
+export interface ChatRecordRef {
+  id: string;
+  title: string | null;
+  domain: string;
+  kind: string;
+}
+
 export interface ChatMessage {
-  role: 'user' | 'ai';
+  role: 'user' | 'ai' | 'record';
   text: string;
   error?: boolean;
+  /** role = 'record' 时带上这次拆出来的记录 */
+  records?: ChatRecordRef[];
   /** 毫秒时间戳 */
   at: number;
 }

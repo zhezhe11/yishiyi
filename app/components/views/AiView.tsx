@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Icon } from '@/components/ui/Icon';
 import { useToast } from '@/components/ui/toast';
 import { useAi } from '@/components/compare/CompareContext';
-import { ask } from '@/lib/local/ai';
+import { ask, modelFor } from '@/lib/local/ai';
 import { buildScopedContext, type ScopedContext } from '@/lib/local/scoped-context';
 import { usePrefs } from '@/lib/local/prefs';
 import { appendAudit } from '@/lib/db/audit';
@@ -14,6 +14,12 @@ import { TERMS } from '@/lib/terms';
 import { useStore } from '@/lib/local/store';
 import { useAsyncData } from '@/lib/local/use-async';
 import { relativeTime } from '@/lib/local/derive';
+import { capture } from '@/lib/capture/pipeline';
+import { resolveIntent } from '@/lib/local/intent';
+import { softDeleteRecord } from '@/lib/db/records';
+import { kindLabel } from '@/lib/domain/kind-labels';
+import { DOMAIN_META } from '@/lib/local/presentation';
+import type { Domain } from '@/lib/domain/types';
 import {
   createSession,
   deleteSession,
@@ -22,13 +28,17 @@ import {
   saveMessages,
   titleFrom,
   type ChatMessage,
+  type ChatRecordRef,
 } from '@/lib/db/ai-sessions';
 
-const SUGGESTIONS = [
-  '我去过哪些城市？',
-  '这个月我练了几次？',
-  '我的睡眠和训练量有关系吗？',
-  '根据我的记录，推测一下接下来几个月的趋势',
+/** 输入框的处理方式：自动判断 / 强制记成记录 / 强制当提问 */
+type InputMode = 'auto' | 'record' | 'chat';
+
+const SUGGESTIONS: Array<{ text: string; mode: 'record' | 'chat' }> = [
+  { text: '今天练了肩，读了《原则》，学了 agent 技能', mode: 'record' },
+  { text: '早上体重 70.4kg，跑了 5 公里用了 32 分钟', mode: 'record' },
+  { text: '我去过哪些城市？', mode: 'chat' },
+  { text: '我的睡眠和训练量有关系吗？', mode: 'chat' },
 ];
 
 /** 等待越久越可能是推理模型在慢慢算，把这件事说出来，比一直转圈让人安心 */
@@ -70,7 +80,7 @@ function ThinkingBubble() {
 }
 
 export default function AiView() {
-  const { records, status, db, userId } = useStore();
+  const { records, status, db, userId, refresh } = useStore();
   const ai = useAi();
   const toast = useToast();
 
@@ -81,7 +91,15 @@ export default function AiView() {
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState<string | null>(null);
   const [scope, setScope] = useState<ScopedContext | null>(null);
+  const [mode, setMode] = useState<InputMode>('auto');
   const [prefs] = usePrefs();
+
+  // 从「待确认」队列跳过来时带着原文
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get('text');
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 挂载时读一次 URL
+    if (q) setDraft(q);
+  }, []);
 
   const { data: sessions, reload: reloadSessions } = useAsyncData(
     `ai-sessions:${userId ?? ''}`,
@@ -125,7 +143,95 @@ export default function AiView() {
     await reloadSessions();
   }
 
-  async function send(text?: string) {
+  /** 把一段话拆成记录。返回 true 表示已经处理完（成功，或已给出原因） */
+  async function runRecord(
+    q: string,
+    withUser: ChatMessage[],
+    sessionId: string,
+  ): Promise<boolean> {
+    if (!db || !userId) return true;
+
+    const fail = async (text: string) => {
+      const next: ChatMessage[] = [...withUser, { role: 'ai', text, error: true, at: Date.now() }];
+      setMessages(next);
+      await persist(next, sessionId);
+    };
+
+    if (!ai.ready || !ai.provider) {
+      await fail(ai.error ?? '还没有配置接入点 —— 在「设置 › AI 连接」里加一个');
+      return true;
+    }
+    const model = modelFor(ai, 'parse');
+    if (!model) {
+      await fail('这个接入点没填解析模型 —— 在「设置 › AI 连接」里点「从上游获取」');
+      return true;
+    }
+
+    const res = await capture({
+      db,
+      userId,
+      text: q,
+      provider: ai.provider,
+      providerTier: ai.tier,
+      model,
+      deviceId: 'local',
+      thirdPartyNamePolicy: prefs.thirdPartyNamePolicy,
+      aggregatePsychState: prefs.aggregatePsychState,
+    });
+
+    // 模型判定这不是一件事 —— 交给下面的对话流程，不用用户自己再切一次
+    if (res.status === 'not_a_record') return false;
+
+    if (res.status === 'stored') {
+      const refs: ChatRecordRef[] = res.records.map((r) => ({
+        id: r.id,
+        title: r.title,
+        domain: r.domain,
+        kind: r.kind,
+      }));
+      const next: ChatMessage[] = [
+        ...withUser,
+        // eslint-disable-next-line react-hooks/purity -- 事件处理里取时间，不在渲染路径上
+        { role: 'record', text: `记下 ${refs.length} 条`, records: refs, at: Date.now() },
+      ];
+      setMessages(next);
+      await persist(next, sessionId);
+      await refresh();
+      return true;
+    }
+
+    if (res.status === 'queued') {
+      await fail('这句没能拆成结构化记录，已经放进「待确认」。');
+      return true;
+    }
+    if (res.status === 'needs_trusted_provider') {
+      await fail(
+        '这个接入点的信任等级是「' +
+          (ai.tier === 'semi' ? '不确定' : '完全不信') +
+          '」，只允许发数值，不能用自然语言记录。想用的话去设置里改成「我信这个服务商」。',
+      );
+      return true;
+    }
+
+    await fail(res.error.message);
+    return true;
+  }
+
+  async function undoRecord(id: string) {
+    if (!db || !userId) return;
+    await softDeleteRecord(db, { userId, id });
+    setMessages((prev) =>
+      prev.map((m) =>
+        m.role === 'record'
+          ? { ...m, records: (m.records ?? []).filter((r) => r.id !== id) }
+          : m,
+      ),
+    );
+    await refresh();
+    toast.show('已撤销');
+  }
+
+  async function send(text?: string, force?: InputMode) {
     const q = (text ?? draft).trim();
     if (!q || busy || !db || !userId) return;
 
@@ -148,6 +254,14 @@ export default function AiView() {
       ];
       setMessages(withUser);
       await persist(withUser, sessionId);
+
+      // 一句话进来，先判断它更像记录还是提问
+      const intent = resolveIntent(q, force ?? mode);
+
+      if (intent === 'record') {
+        const handled = await runRecord(q, withUser, sessionId);
+        if (handled) return;
+      }
 
       // 按信任等级裁剪：等级不够就只发数值，私密与含他人姓名的整条不发
       const scope = withData
@@ -395,17 +509,24 @@ export default function AiView() {
                   <Icon name="sparkle" size={22} />
                 </div>
                 <h4 style={{ marginTop: 12 }}>
-                  {ai.ready ? '问点什么' : '还没有连上模型'}
+                  {ai.ready ? '说一件，或者问一句' : '还没有连上模型'}
                 </h4>
                 {ai.ready ? (
                   <>
-                    <p style={{ color: 'var(--txt-3)', fontSize: 13, marginTop: 6, maxWidth: 460, marginInline: 'auto' }}>
-                      模型会连同你勾选的数据一起回答。它看不到你的数据库，只能看到发过去的那部分。
+                    <p style={{ color: 'var(--txt-3)', fontSize: 13, marginTop: 6, maxWidth: 480, marginInline: 'auto' }}>
+                      说得像一件事，就拆成几条记录写进对应板块；问一个问题，就用你的数据回答。
+                      分不清的时候它会自己判断，你也可以在下面手动切。
                     </p>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 16, alignItems: 'center' }}>
                       {SUGGESTIONS.map((s) => (
-                        <button key={s} className="chip" onClick={() => void send(s)} style={{ height: 26, fontSize: 12 }}>
-                          {s}
+                        <button
+                          key={s.text}
+                          className="chip"
+                          onClick={() => void send(s.text, s.mode)}
+                          style={{ height: 26, fontSize: 12 }}
+                        >
+                          {s.mode === 'record' ? '记 · ' : '问 · '}
+                          {s.text}
                         </button>
                       ))}
                     </div>
@@ -422,13 +543,43 @@ export default function AiView() {
                       </Link>
                     </div>
                     <p style={{ color: 'var(--txt-3)', fontSize: 12, marginTop: 16 }}>
-                      只想记一笔的话，切到上面的「智能记录」—— 那个也要模型，但配一次就行。
+                      配好之后，记录和提问都在这个框里。
                     </p>
                   </>
                 )}
               </div>
             ) : (
-              messages.map((m, i) => (
+              messages.map((m, i) =>
+                m.role === 'record' ? (
+                  <div className="ai-msg" key={i}>
+                    <div className="ai-av done">记</div>
+                    <div className="ai-text" style={{ flex: 1, minWidth: 0 }}>
+                      <div className="ai-records">
+                        <div className="ai-records-h">
+                          <Icon name="check" size={12} strokeWidth={2} />
+                          {m.text} · 已写进对应板块
+                        </div>
+                        {(m.records ?? []).map((r) => {
+                          const meta = DOMAIN_META[r.domain as Domain];
+                          return (
+                            <div className="ai-record" key={r.id}>
+                              <span className="t">{r.title ?? '未命名'}</span>
+                              <span className="badge b-gray">
+                                {meta?.label ?? r.domain} · {kindLabel(r.kind)}
+                              </span>
+                              <button
+                                className="btn btn-sm"
+                                onClick={() => void undoRecord(r.id)}
+                              >
+                                撤销
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                ) : (
                 <div
                   key={i}
                   className={`ai-msg ${m.role === 'user' ? 'me' : ''}`}
@@ -441,7 +592,8 @@ export default function AiView() {
                     {m.text}
                   </div>
                 </div>
-              ))
+                )
+              )
             )}
             {busy ? <ThinkingBubble /> : null}
           </div>
@@ -453,7 +605,15 @@ export default function AiView() {
               className="ai-input"
               rows={2}
               maxLength={500}
-              placeholder={ai.ready ? '问点什么，比如「这个月我练了几次」…' : '配置接入点后才能对话'}
+              placeholder={
+                ai.ready
+                  ? mode === 'record'
+                    ? '说一件事，比如「今天练了肩，读了《原则》」…'
+                    : mode === 'chat'
+                      ? '问一个问题，比如「这个月我练了几次」…'
+                      : '说一件事记下来，或者问一个问题…'
+                  : '配置接入点后才能用'
+              }
               value={draft}
               disabled={!ai.ready}
               onChange={(e) => setDraft(e.target.value)}
@@ -465,6 +625,25 @@ export default function AiView() {
               }}
             />
             <div className="ai-tools">
+              <span className="ai-mode" role="group" aria-label="处理方式">
+                {(['auto', 'record', 'chat'] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    className={mode === m ? 'on' : ''}
+                    onClick={() => setMode(m)}
+                    title={
+                      m === 'auto'
+                        ? '按内容自己判断'
+                        : m === 'record'
+                          ? '总是拆成记录'
+                          : '总是当提问回答'
+                    }
+                  >
+                    {m === 'auto' ? '自动' : m === 'record' ? '记录' : '提问'}
+                  </button>
+                ))}
+              </span>
               <button
                 className="ai-tool"
                 type="button"

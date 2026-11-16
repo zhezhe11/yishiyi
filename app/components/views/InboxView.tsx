@@ -54,7 +54,7 @@ export default function InboxView() {
             <div className="card pad" key={item.id}>
               <div className="card-h">
                 <h3>{reasonLabel(item.reason)}</h3>
-                <span className="sub">{item.created_at.slice(0, 16).replace('T', ' ')}</span>
+                <span className="sub">{stamp(item.created_at)}</span>
                 <div className="right">
                   <span className="badge b-amber">待处理</span>
                 </div>
@@ -83,7 +83,7 @@ export default function InboxView() {
               <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
                 <a
                   className="btn btn-sm btn-primary"
-                  href={`/ai?tab=record&text=${encodeURIComponent(item.text)}`}
+                  href={`/ai?text=${encodeURIComponent(item.text)}`}
                 >
                   <Icon name="sparkle" strokeWidth={1.8} />
                   重新记一次
@@ -110,4 +110,12 @@ function reasonLabel(reason: string): string {
       rejected_records: '字段不合规',
     }[reason] ?? reason
   );
+}
+
+/** 库里的 timestamptz 回来是 Date 而不是字符串 —— 两种都认 */
+function stamp(v: string | Date): string {
+  const d = v instanceof Date ? v : new Date(v);
+  if (Number.isNaN(d.getTime())) return '';
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
