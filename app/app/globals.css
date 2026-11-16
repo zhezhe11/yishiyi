@@ -841,3 +841,68 @@ a {
 .mm-stage::before {
   pointer-events: none;
 }
+
+/*
+ * 导图画布：可缩放平移。
+ * 和 .mm-stage 的区别是内容不再「按宽度缩放到刚好装下」——
+ * 节点多了也不会缩成看不清的一团。网点是装饰，pointer-events 必须关掉。
+ */
+.mm-canvas {
+  position: relative;
+  overflow: hidden;
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  background:
+    radial-gradient(circle at 30% 20%, rgba(31, 111, 92, 0.07), transparent 55%),
+    linear-gradient(180deg, #fffdf8, #f3f7fe);
+  cursor: grab;
+  touch-action: none;
+}
+.mm-canvas[data-panning] {
+  cursor: grabbing;
+}
+.mm-canvas::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(rgba(52, 44, 30, 0.13) 1px, transparent 1px);
+  background-size: 16px 16px;
+  opacity: 0.5;
+  mask-image: radial-gradient(circle at 50% 45%, #000, transparent 82%);
+}
+
+.mm-zoom {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 4px;
+  padding: 1px;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  background: rgba(52, 44, 30, 0.02);
+}
+.mm-zoom-btn {
+  height: 22px;
+  min-width: 22px;
+  padding: 0 5px;
+  border-radius: 5px;
+  font-size: 12px;
+  color: var(--txt-2);
+  cursor: pointer;
+  transition: background 0.16s var(--ease);
+}
+.mm-zoom-btn:hover {
+  background: rgba(52, 44, 30, 0.07);
+}
+.mm-zoom-btn.wide {
+  font-size: 10.5px;
+  padding: 0 7px;
+}
+.mm-zoom-val {
+  min-width: 38px;
+  text-align: center;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  color: var(--txt-3);
+}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import { Icon } from '@/components/ui/Icon';
 import { Modal } from '@/components/ui/Modal';
@@ -58,6 +58,11 @@ export function BookDetail({
   const [mdText, setMdText] = useState('');
   const [selectedPath, setSelectedPath] = useState<Path | null>(null);
   const [onlyNode, setOnlyNode] = useState(false);
+  // 导图的撤销栈
+  const [past, setPast] = useState<TreeNode[]>([]);
+  const [future, setFuture] = useState<TreeNode[]>([]);
+  // 换过整棵树（导入 / 主题生成）时重挂编辑器，好让它重新适配视图
+  const [mapRev, setMapRev] = useState(0);
 
   useEffect(() => {
     if (!open || !db || !userId || !bookKey) return;
@@ -78,6 +83,9 @@ export function BookDetail({
       setMdText('');
       setSelectedPath(null);
       setOnlyNode(false);
+      setPast([]);
+      setFuture([]);
+      setMapRev(0);
     })();
 
     return () => {
@@ -95,9 +103,50 @@ export function BookDetail({
     : notes;
 
   function changeTree(next: TreeNode) {
+    setPast((p) => (tree ? [...p.slice(-49), tree] : p));
+    setFuture([]);
     setTree(next);
     setSaved(false);
   }
+
+  const undo = useCallback(() => {
+    if (past.length === 0) return;
+    setFuture((f) => (tree ? [tree, ...f].slice(0, 50) : f));
+    setTree(past[past.length - 1]);
+    setPast((p) => p.slice(0, -1));
+    setSaved(false);
+  }, [past, tree]);
+
+  const redo = useCallback(() => {
+    if (future.length === 0) return;
+    setPast((p) => (tree ? [...p.slice(-49), tree] : p));
+    setTree(future[0]);
+    setFuture((f) => f.slice(1));
+    setSaved(false);
+  }, [future, tree]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) {
+        return;
+      }
+      if (!(e.metaKey || e.ctrlKey)) return;
+      const k = e.key.toLowerCase();
+      if (k === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) redo();
+        else undo();
+      } else if (k === 'y') {
+        e.preventDefault();
+        redo();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, undo, redo]);
+
 
   async function saveMap() {
     if (!db || !userId || !bookKey) return;
@@ -134,6 +183,7 @@ export function BookDetail({
       name: title || '这本书',
       children: topics.map((t) => ({ name: t })),
     });
+    setMapRev((n) => n + 1);
   }
 
   function importMarkdown() {
@@ -143,6 +193,7 @@ export function BookDetail({
       return;
     }
     changeTree(parsed);
+    setMapRev((n) => n + 1);
     setMdOpen(false);
     setMdText('');
     toast.show(`导入 ${countNodes(parsed)} 个节点`);
@@ -230,6 +281,22 @@ export function BookDetail({
         <div className="mm-toolbar" style={{ marginBottom: 8 }}>
           <span className="mm-tip">{tree ? `${countNodes(tree)} 个节点` : '还没有导图'}</span>
           <div className="mm-actions">
+            <button
+              className="btn btn-sm"
+              onClick={undo}
+              disabled={past.length === 0}
+              title="撤销（Ctrl/Cmd + Z）"
+            >
+              ↶
+            </button>
+            <button
+              className="btn btn-sm"
+              onClick={redo}
+              disabled={future.length === 0}
+              title="重做（Ctrl/Cmd + Shift + Z）"
+            >
+              ↷
+            </button>
             <button className="btn btn-sm" onClick={() => setMdOpen(true)}>
               导入 Markdown
             </button>
@@ -255,6 +322,7 @@ export function BookDetail({
         </div>
 
         <MindMapEditor
+          key={mapRev}
           root={tree}
           onChange={changeTree}
           selectedPath={selectedPath}
