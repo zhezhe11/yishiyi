@@ -6,7 +6,7 @@
  */
 
 import type { DbClient } from './client';
-import type { OutlineNode } from '@/lib/local/outline';
+import type { TreeNode } from '@/lib/mindmap/layout';
 
 export interface BookNote {
   id: string;
@@ -62,8 +62,8 @@ export async function deleteNote(
 export async function getBookMap(
   db: DbClient,
   args: { userId: string; bookKey: string },
-): Promise<OutlineNode | null> {
-  const rows = await db.query<{ root: OutlineNode }>(
+): Promise<TreeNode | null> {
+  const rows = await db.query<{ root: TreeNode }>(
     'select root from book_map where user_id = $1 and book_key = $2',
     [args.userId, args.bookKey],
   );
@@ -72,7 +72,7 @@ export async function getBookMap(
 
 export async function saveBookMap(
   db: DbClient,
-  args: { userId: string; bookKey: string; root: OutlineNode },
+  args: { userId: string; bookKey: string; root: TreeNode },
 ): Promise<void> {
   await db.query(
     `insert into book_map (user_id, book_key, root)

@@ -4,15 +4,11 @@ import { useEffect, useState } from 'react';
 
 import { Icon } from '@/components/ui/Icon';
 import { Modal } from '@/components/ui/Modal';
-import { MindMap } from '@/components/ui/MindMap';
+import { MindMapEditor } from '@/components/ui/MindMapEditor';
 import { useToast } from '@/components/ui/toast';
 import { useStore } from '@/lib/local/store';
-import {
-  countNodes,
-  outlineFromTree,
-  parseOutline,
-  type OutlineNode,
-} from '@/lib/local/outline';
+import type { TreeNode } from '@/lib/mindmap/layout';
+import { countNodes, parseMarkdownTree, treeToMarkdown } from '@/lib/mindmap/markdown';
 import {
   addNote,
   clearBookMap,
@@ -26,8 +22,8 @@ import {
 /**
  * 一本书的思维导图与笔记。
  *
- * 导图不用拖拽编辑器，用缩进大纲 —— 左边写，右边实时画。
- * 大纲本身就是导图的文本形态，写完结账还能整段复制走。
+ * 导图在图上直接编辑：拖到另一个节点上就是它的子节点，双击改名。
+ * 也支持贴一段 Markdown 生成 —— 从别处整理好的笔记能直接倒进来。
  */
 export function BookDetail({
   open,
@@ -52,11 +48,13 @@ export function BookDetail({
   const toast = useToast();
 
   const [notes, setNotes] = useState<BookNote[]>([]);
-  const [outline, setOutline] = useState('');
+  const [tree, setTree] = useState<TreeNode | null>(null);
   const [saved, setSaved] = useState(false);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState<string | null>(null);
+  const [mdOpen, setMdOpen] = useState(false);
+  const [mdText, setMdText] = useState('');
 
   useEffect(() => {
     if (!open || !db || !userId || !bookKey) return;
@@ -69,10 +67,12 @@ export function BookDetail({
       ]);
       if (!alive) return;
       setNotes(rows);
-      setOutline(map ? outlineFromTree(map as OutlineNode) : '');
+      setTree((map as TreeNode | null) ?? null);
       setDraft('');
       setConfirming(null);
       setSaved(false);
+      setMdOpen(false);
+      setMdText('');
     })();
 
     return () => {
@@ -80,13 +80,17 @@ export function BookDetail({
     };
   }, [open, db, userId, bookKey]);
 
-  const tree = parseOutline(outline);
-  const dirty = outline.trim().length > 0;
+  const dirty = tree !== null;
+
+  function changeTree(next: TreeNode) {
+    setTree(next);
+    setSaved(false);
+  }
 
   async function saveMap() {
     if (!db || !userId || !bookKey) return;
     if (!tree) {
-      toast.show('先在左边写一行大纲');
+      toast.show('先建一个根节点');
       return;
     }
     setBusy(true);
@@ -104,7 +108,7 @@ export function BookDetail({
   async function removeMap() {
     if (!db || !userId || !bookKey) return;
     await clearBookMap(db, { userId, bookKey });
-    setOutline('');
+    setTree(null);
     setSaved(false);
     toast.show('导图已清空');
   }
@@ -114,8 +118,35 @@ export function BookDetail({
       toast.show('这本书还没有主题标签');
       return;
     }
-    setOutline([title || '这本书', ...topics.map((t) => `  ${t}`)].join('\n'));
-    setSaved(false);
+    changeTree({
+      name: title || '这本书',
+      children: topics.map((t) => ({ name: t })),
+    });
+  }
+
+  function importMarkdown() {
+    const parsed = parseMarkdownTree(mdText);
+    if (!parsed) {
+      toast.show('没解析出内容 —— 需要标题或列表');
+      return;
+    }
+    changeTree(parsed);
+    setMdOpen(false);
+    setMdText('');
+    toast.show(`导入 ${countNodes(parsed)} 个节点`);
+  }
+
+  async function exportMarkdown() {
+    const text = treeToMarkdown(tree);
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      toast.show('Markdown 已复制到剪贴板');
+    } catch {
+      setMdText(text);
+      setMdOpen(true);
+      toast.show('复制不了，已把内容放到编辑框里');
+    }
   }
 
   async function addNewNote() {
@@ -144,6 +175,7 @@ export function BookDetail({
   }
 
   return (
+    <>
     <Modal
       open={open}
       title={title || '这本书'}
@@ -179,8 +211,18 @@ export function BookDetail({
       <div>
         <div className="card-h" style={{ marginBottom: 10 }}>
           <h3>思维导图</h3>
-          <span className="sub">{tree ? `${countNodes(tree)} NODES` : 'OUTLINE'}</span>
-          <div className="right" style={{ display: 'flex', gap: 6 }}>
+          <span className="sub">{tree ? `${countNodes(tree)} NODES` : 'EMPTY'}</span>
+        </div>
+
+        <div className="mm-toolbar" style={{ marginBottom: 8 }}>
+          <span className="mm-tip">{tree ? `${countNodes(tree)} 个节点` : '还没有导图'}</span>
+          <div className="mm-actions">
+            <button className="btn btn-sm" onClick={() => setMdOpen(true)}>
+              导入 Markdown
+            </button>
+            <button className="btn btn-sm" onClick={() => void exportMarkdown()} disabled={!tree}>
+              导出 Markdown
+            </button>
             <button className="btn btn-sm" onClick={useTopics}>
               用主题生成
             </button>
@@ -199,28 +241,15 @@ export function BookDetail({
           </div>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '236px 1fr', gap: 12 }}>
-          <textarea
-            className="input"
-            rows={9}
-            value={outline}
-            onChange={(e) => {
-              setOutline(e.target.value);
-              setSaved(false);
-            }}
-            placeholder={'书名\n  主题一\n    细节\n  主题二'}
-            style={{
-              fontFamily: 'var(--mono)',
-              fontSize: 11.5,
-              lineHeight: 1.75,
-              resize: 'vertical',
-            }}
-          />
-          <MindMap root={tree} emptyText="在左边写大纲，右边会实时画出来" />
-        </div>
+        <MindMapEditor
+          root={tree}
+          onChange={changeTree}
+          emptyText="点「新建导图」或从 Markdown 导入"
+        />
 
         <p style={{ marginTop: 8, fontSize: 10.5, color: 'var(--txt-3)', lineHeight: 1.7 }}>
-          每行一个节点，缩进表示层级；行首的「- 」和「1. 」会被忽略。
+          拖一个节点到另一个节点上，它就是那个节点的子节点；双击改名。
+          Markdown 认标题与列表两种写法。
         </p>
       </div>
 
@@ -310,6 +339,45 @@ export function BookDetail({
         )}
       </div>
     </Modal>
+
+    <Modal
+      open={mdOpen}
+      title="导入 Markdown"
+      sub="MARKDOWN"
+      width={620}
+      onClose={() => setMdOpen(false)}
+      footer={
+        <>
+          <span className="hint">认标题与列表两种写法</span>
+          <div className="right">
+            <button className="btn btn-sm" onClick={() => setMdOpen(false)}>
+              取消
+            </button>
+            <button
+              className="btn btn-sm btn-primary"
+              onClick={importMarkdown}
+              disabled={!mdText.trim()}
+            >
+              导入
+            </button>
+          </div>
+        </>
+      }
+    >
+      <p style={{ fontSize: 12, color: 'var(--txt-3)', lineHeight: 1.8, marginBottom: 10 }}>
+        贴一段 Markdown 进来：用标题（<code>#</code>）或列表（<code>-</code>）表示层级都行。
+        链接只留文字，强调符号会被去掉。导入会替换当前导图。
+      </p>
+      <textarea
+        className="input"
+        rows={12}
+        style={{ width: '100%', resize: 'vertical', fontFamily: 'var(--mono)', fontSize: 11.5 }}
+        placeholder={'# 原则\n## 第一部分\n- 拥抱现实\n  - 痛苦 + 反思 = 进步\n## 第二部分\n- 五步流程'}
+        value={mdText}
+        onChange={(e) => setMdText(e.target.value)}
+      />
+    </Modal>
+    </>
   );
 }
 

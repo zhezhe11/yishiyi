@@ -22,7 +22,6 @@ import {
   listNotes,
   saveBookMap,
 } from '@/lib/db/book-notes';
-import { countNodes, outlineFromTree, parseOutline } from '@/lib/local/outline';
 
 let db: PgliteDbClient;
 let userId: string;
@@ -275,50 +274,5 @@ describe('思维导图', () => {
     await saveBookMap(db, { userId, bookKey: key, root: { name: '要清掉' } });
     await clearBookMap(db, { userId, bookKey: key });
     expect(await getBookMap(db, { userId, bookKey: key })).toBeNull();
-  });
-});
-
-describe('大纲解析', () => {
-  it('缩进决定层级', () => {
-    const tree = parseOutline('书\n  一\n    细节\n  二');
-    expect(tree).toEqual({
-      name: '书',
-      children: [
-        { name: '一', children: [{ name: '细节' }] },
-        { name: '二' },
-      ],
-    });
-  });
-
-  it('忽略列表前缀和空行', () => {
-    const tree = parseOutline('- 书\n\n  - 一\n  - 2. 二');
-    expect(tree?.children?.map((c) => c.name)).toEqual(['一', '二']);
-  });
-
-  it('空 children 会被剪掉', () => {
-    const tree = parseOutline('书\n  一');
-    expect(tree).toEqual({ name: '书', children: [{ name: '一' }] });
-  });
-
-  it('空文本返回 null', () => {
-    expect(parseOutline('   \n\n ')).toBeNull();
-  });
-
-  it('缩进回退不会挂错父节点', () => {
-    const tree = parseOutline('根\n  A\n    A1\n  B\n    B1\n      B1a');
-    expect(tree?.children?.map((c) => c.name)).toEqual(['A', 'B']);
-    expect(tree?.children?.[1].children?.[0].children?.[0].name).toBe('B1a');
-  });
-
-  it('写出来再读回去，结构不变', () => {
-    const original = {
-      name: '书',
-      children: [
-        { name: '一', children: [{ name: '细节一' }, { name: '细节二' }] },
-        { name: '二' },
-      ],
-    };
-    expect(parseOutline(outlineFromTree(original))).toEqual(original);
-    expect(countNodes(original)).toBe(5);
   });
 });
