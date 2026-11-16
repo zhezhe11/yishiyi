@@ -8,6 +8,7 @@ import { countNodes, parseMarkdownTree, treeToMarkdown } from '@/lib/mindmap/mar
 import {
   addChild,
   adjustAfterRemoval,
+  findPathByName,
   moveNode,
   nodeAt,
   removeNode,
@@ -142,5 +143,25 @@ describe('树操作', () => {
     expect(adjustAfterRemoval([3], [0, 5])).toEqual([3]);
     // 同一个父节点、排在被删节点后面的兄弟要挪
     expect(adjustAfterRemoval([0, 3], [0, 1])).toEqual([0, 2]);
+  });
+});
+
+describe('按名字找路径', () => {
+  it('找得到', () => {
+    expect(findPathByName(tree, '书')).toEqual([]);
+    expect(findPathByName(tree, 'A2')).toEqual([0, 1]);
+    expect(findPathByName(tree, 'C')).toEqual([2]);
+  });
+
+  it('找不到返回 null', () => {
+    expect(findPathByName(tree, '不存在')).toBeNull();
+  });
+
+  it('同名节点取先遇到的那个', () => {
+    const dup: TreeNode = {
+      name: '根',
+      children: [{ name: 'X' }, { name: 'X' }],
+    };
+    expect(findPathByName(dup, 'X')).toEqual([0]);
   });
 });

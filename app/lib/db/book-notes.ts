@@ -13,6 +13,8 @@ export interface BookNote {
   book_key: string;
   body: string;
   page: number | null;
+  /** 挂在导图的哪个节点上（按名字）。空 = 不挂 */
+  node_name: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -22,7 +24,7 @@ export async function listNotes(
   args: { userId: string; bookKey: string },
 ): Promise<BookNote[]> {
   return db.query<BookNote>(
-    `select id, book_key, body, page, created_at, updated_at
+    `select id, book_key, body, page, node_name, created_at, updated_at
        from book_note
       where user_id = $1 and book_key = $2
       order by created_at desc`,
@@ -32,16 +34,23 @@ export async function listNotes(
 
 export async function addNote(
   db: DbClient,
-  args: { userId: string; bookKey: string; body: string; page?: number | null },
+  args: {
+    userId: string;
+    bookKey: string;
+    body: string;
+    page?: number | null;
+    /** 挂到导图的某个节点 */
+    nodeName?: string | null;
+  },
 ): Promise<{ id: string }> {
   const body = args.body.trim();
   if (!body) throw new Error('笔记不能为空');
 
   const rows = await db.query<{ id: string }>(
-    `insert into book_note (user_id, book_key, body, page)
-     values ($1, $2, $3, $4)
+    `insert into book_note (user_id, book_key, body, page, node_name)
+     values ($1, $2, $3, $4, $5)
      returning id`,
-    [args.userId, args.bookKey, body, args.page ?? null],
+    [args.userId, args.bookKey, body, args.page ?? null, args.nodeName ?? null],
   );
 
   const id = rows[0]?.id;

@@ -783,3 +783,51 @@ a {
 .mm-editor .mm-stage {
   cursor: default;
 }
+
+/* 笔记 ↔ 导图节点 */
+.note-target {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(31, 111, 92, 0.22);
+  background: rgba(31, 111, 92, 0.05);
+  font-size: 11.5px;
+  color: var(--txt-2);
+}
+.note-target-x {
+  margin-left: auto;
+  color: var(--txt-3);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+.note-target-x:hover {
+  color: var(--red);
+}
+
+.note-node-chip {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  color: var(--blue);
+  border: 1px solid rgba(31, 111, 92, 0.22);
+  border-radius: 5px;
+  padding: 1px 6px;
+  cursor: pointer;
+  transition: all 0.16s var(--ease);
+}
+.note-node-chip:hover {
+  background: rgba(31, 111, 92, 0.08);
+  border-color: rgba(31, 111, 92, 0.45);
+}
+
+.check-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--txt-3);
+  cursor: pointer;
+}

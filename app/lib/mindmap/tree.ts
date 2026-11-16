@@ -32,6 +32,19 @@ export function pathKey(path: Path): string {
   return path.join('.');
 }
 
+/** 按名字找路径 —— 笔记上记的是名字，点它要能定位回导图 */
+export function findPathByName(root: TreeNode, name: string): Path | null {
+  const walk = (node: TreeNode, path: Path): Path | null => {
+    if (node.name === name) return path;
+    for (let i = 0; i < (node.children?.length ?? 0); i++) {
+      const hit = walk(node.children![i], [...path, i]);
+      if (hit) return hit;
+    }
+    return null;
+  };
+  return walk(root, []);
+}
+
 export function isPrefix(prefix: Path, path: Path): boolean {
   if (prefix.length > path.length) return false;
   return prefix.every((v, i) => path[i] === v);

@@ -195,6 +195,29 @@ describe('封面缩略图', () => {
   });
 });
 
+describe('笔记挂到导图节点', () => {
+  const key = '原则::瑞·达利欧';
+
+  it('带节点名写入，读回来还在', async () => {
+    await addNote(db, { userId, bookKey: key, body: '痛苦 + 反思 = 进步', nodeName: '五步流程' });
+    const [n] = await listNotes(db, { userId, bookKey: key });
+    expect(n.node_name).toBe('五步流程');
+  });
+
+  it('不挂节点就是 null', async () => {
+    await addNote(db, { userId, bookKey: key, body: '随便记一条' });
+    const [n] = await listNotes(db, { userId, bookKey: key });
+    expect(n.node_name).toBeNull();
+  });
+
+  it('同一节点下可以有多条笔记', async () => {
+    await addNote(db, { userId, bookKey: key, body: 'A', nodeName: '第一部分' });
+    await addNote(db, { userId, bookKey: key, body: 'B', nodeName: '第一部分' });
+    const rows = await listNotes(db, { userId, bookKey: key });
+    expect(rows.filter((n) => n.node_name === '第一部分')).toHaveLength(2);
+  });
+});
+
 describe('书本笔记', () => {
   const key = '深度工作::卡尔·纽波特';
 

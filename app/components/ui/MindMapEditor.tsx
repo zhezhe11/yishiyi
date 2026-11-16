@@ -26,13 +26,23 @@ const FONT = 10.5;
 export function MindMapEditor({
   root,
   onChange,
+  selectedPath,
+  onSelect,
   emptyText = '还没有内容',
 }: {
   root: TreeNode | null;
   onChange: (next: TreeNode) => void;
+  /** 选中的节点 —— 传了就是受控，笔记那边要靠它联动 */
+  selectedPath?: Path | null;
+  onSelect?: (path: Path | null) => void;
   emptyText?: string;
 }) {
-  const [selected, setSelected] = useState<Path | null>(null);
+  const [innerSelected, setInnerSelected] = useState<Path | null>(null);
+  const selected = selectedPath !== undefined ? selectedPath : innerSelected;
+  const select = (p: Path | null) => {
+    setInnerSelected(p);
+    onSelect?.(p);
+  };
   const [dragFrom, setDragFrom] = useState<Path | null>(null);
   const [dragOver, setDragOver] = useState<Path | null>(null);
   const [editing, setEditing] = useState<{ path: Path; value: string } | null>(null);
@@ -79,7 +89,7 @@ export function MindMapEditor({
     const next = moveNode(root!, from, target);
     if (next) {
       onChange(next);
-      setSelected(target);
+      select(target);
     }
   }
 
@@ -97,7 +107,7 @@ export function MindMapEditor({
               if (!selected) return;
               const { tree, path } = addChild(root, selected);
               onChange(tree);
-              setSelected(path);
+              select(path);
               setEditing({ path, value: '新节点' });
             }}
           >
@@ -121,7 +131,7 @@ export function MindMapEditor({
               const next = removeNode(root, selected);
               if (next) {
                 onChange(next);
-                setSelected(null);
+                select(null);
               }
             }}
           >
@@ -202,7 +212,7 @@ export function MindMapEditor({
                       e.preventDefault();
                       startRef.current = { x: e.clientX, y: e.clientY, path: n.path };
                       movedRef.current = false;
-                      setSelected(n.path);
+                      select(n.path);
                     }}
                     onDoubleClick={(e) => {
                       e.stopPropagation();

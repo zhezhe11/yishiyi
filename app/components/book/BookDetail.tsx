@@ -8,6 +8,7 @@ import { MindMapEditor } from '@/components/ui/MindMapEditor';
 import { useToast } from '@/components/ui/toast';
 import { useStore } from '@/lib/local/store';
 import type { TreeNode } from '@/lib/mindmap/layout';
+import { findPathByName, nodeAt, type Path } from '@/lib/mindmap/tree';
 import { countNodes, parseMarkdownTree, treeToMarkdown } from '@/lib/mindmap/markdown';
 import {
   addNote,
@@ -55,6 +56,8 @@ export function BookDetail({
   const [confirming, setConfirming] = useState<string | null>(null);
   const [mdOpen, setMdOpen] = useState(false);
   const [mdText, setMdText] = useState('');
+  const [selectedPath, setSelectedPath] = useState<Path | null>(null);
+  const [onlyNode, setOnlyNode] = useState(false);
 
   useEffect(() => {
     if (!open || !db || !userId || !bookKey) return;
@@ -73,6 +76,8 @@ export function BookDetail({
       setSaved(false);
       setMdOpen(false);
       setMdText('');
+      setSelectedPath(null);
+      setOnlyNode(false);
     })();
 
     return () => {
@@ -81,6 +86,13 @@ export function BookDetail({
   }, [open, db, userId, bookKey]);
 
   const dirty = tree !== null;
+
+  const selectedName = selectedPath && tree ? nodeAt(tree, selectedPath)?.name ?? null : null;
+
+  // 只看选中节点的笔记
+  const visibleNotes = onlyNode && selectedName
+    ? notes.filter((n) => n.node_name === selectedName)
+    : notes;
 
   function changeTree(next: TreeNode) {
     setTree(next);
@@ -155,10 +167,11 @@ export function BookDetail({
     if (!body) return;
     setBusy(true);
     try {
-      await addNote(db, { userId, bookKey, body });
+      // 选中了导图节点，这条笔记就挂在它下面
+      await addNote(db, { userId, bookKey, body, nodeName: selectedName });
       setNotes(await listNotes(db, { userId, bookKey }));
       setDraft('');
-      toast.show('笔记已记下');
+      toast.show(selectedName ? `已记到「${selectedName}」` : '笔记已记下');
     } catch (err) {
       toast.show(err instanceof Error ? err.message : '笔记保存失败');
     } finally {
@@ -244,6 +257,8 @@ export function BookDetail({
         <MindMapEditor
           root={tree}
           onChange={changeTree}
+          selectedPath={selectedPath}
+          onSelect={setSelectedPath}
           emptyText="点「新建导图」或从 Markdown 导入"
         />
 
@@ -257,8 +272,37 @@ export function BookDetail({
       <div>
         <div className="card-h" style={{ marginBottom: 10 }}>
           <h3>笔记</h3>
-          <span className="sub">{notes.length} 条</span>
+          <span className="sub">
+            {onlyNode && selectedName
+              ? `${visibleNotes.length} / ${notes.length} 条`
+              : `${notes.length} 条`}
+          </span>
+          {selectedName ? (
+            <div className="right">
+              <label className="check-inline">
+                <input
+                  type="checkbox"
+                  checked={onlyNode}
+                  onChange={(e) => setOnlyNode(e.target.checked)}
+                />
+                只看「{selectedName}」
+              </label>
+            </div>
+          ) : null}
         </div>
+
+        {selectedName ? (
+          <div className="note-target">
+            这条要记到导图的「{selectedName}」下面
+            <button
+              aria-label="不挂节点"
+              onClick={() => setSelectedPath(null)}
+              className="note-target-x"
+            >
+              ×
+            </button>
+          </div>
+        ) : null}
 
         <textarea
           className="input"
@@ -284,13 +328,15 @@ export function BookDetail({
           </button>
         </div>
 
-        {notes.length === 0 ? (
+        {visibleNotes.length === 0 ? (
           <p style={{ marginTop: 4, fontSize: 11.5, color: 'var(--txt-3)' }}>
-            还没有笔记。笔记跟着这本书走，不会因为改了一条记录就丢。
+            {onlyNode && selectedName
+              ? `「${selectedName}」下面还没有笔记。`
+              : '还没有笔记。选一个导图节点再写，这条笔记就会挂到它下面。'}
           </p>
         ) : (
           <div style={{ marginTop: 4, display: 'flex', flexDirection: 'column' }}>
-            {notes.map((n) => (
+            {visibleNotes.map((n) => (
               <div
                 key={n.id}
                 style={{
@@ -306,13 +352,33 @@ export function BookDetail({
                   </div>
                   <div
                     style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 8,
                       fontFamily: 'var(--mono)',
                       fontSize: 9.5,
                       color: 'var(--txt-3)',
                       marginTop: 4,
                     }}
                   >
-                    {stamp(n.created_at, n.updated_at)}
+                    {n.node_name ? (
+                      <button
+                        className="note-node-chip"
+                        onClick={() => {
+                          if (!tree) return;
+                          const p = findPathByName(tree, n.node_name!);
+                          if (p) {
+                            setSelectedPath(p);
+                            setOnlyNode(false);
+                          } else {
+                            toast.show('导图里已经找不到这个节点了');
+                          }
+                        }}
+                      >
+                        ↳ {n.node_name}
+                      </button>
+                    ) : null}
+                    <span>{stamp(n.created_at, n.updated_at)}</span>
                   </div>
                 </div>
                 {confirming === n.id ? (
