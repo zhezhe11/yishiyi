@@ -16,6 +16,7 @@ import { useAsyncData } from '@/lib/local/use-async';
 import { relativeTime } from '@/lib/local/derive';
 import { capture } from '@/lib/capture/pipeline';
 import { resolveIntent } from '@/lib/local/intent';
+import { isSpeechSupported, startRecognition, type Recognizer } from '@/lib/local/speech';
 import { softDeleteRecord } from '@/lib/db/records';
 import { kindLabel } from '@/lib/domain/kind-labels';
 import { DOMAIN_META } from '@/lib/local/presentation';
@@ -92,6 +93,8 @@ export default function AiView() {
   const [confirming, setConfirming] = useState<string | null>(null);
   const [scope, setScope] = useState<ScopedContext | null>(null);
   const [mode, setMode] = useState<InputMode>('auto');
+  const [listening, setListening] = useState(false);
+  const recRef = useRef<Recognizer | null>(null);
   const [prefs] = usePrefs();
 
   // 从「待确认」队列跳过来时带着原文
@@ -235,6 +238,9 @@ export default function AiView() {
     const q = (text ?? draft).trim();
     if (!q || busy || !db || !userId) return;
 
+    // 发出去就停麦，免得边发边改
+    if (listening) recRef.current?.stop();
+
     setBusy(true);
     setDraft('');
 
@@ -331,6 +337,39 @@ export default function AiView() {
     setMessages([]);
     setConfirming(null);
   }
+
+  /** 语音输入：识别结果直接追加进输入框，说错了删掉就是 */
+  function toggleVoice() {
+    if (listening) {
+      recRef.current?.stop();
+      return;
+    }
+    if (!isSpeechSupported()) {
+      toast.show('这个浏览器不支持语音输入 —— Chrome 或 Edge 可以用');
+      return;
+    }
+
+    const rec = startRecognition({
+      base: draft.trim() ? `${draft.replace(/\s+$/, '')} ` : '',
+      onText: setDraft,
+      onError: (m) => {
+        toast.show(m);
+        setListening(false);
+      },
+      onEnd: () => setListening(false),
+    });
+    if (!rec) return;
+    recRef.current = rec;
+    setListening(true);
+  }
+
+  // 离开页面时别让麦克风继续开着
+  useEffect(
+    () => () => {
+      recRef.current?.stop();
+    },
+    [],
+  );
 
   async function remove(id: string) {
     if (!db || !userId) return;
@@ -644,6 +683,17 @@ export default function AiView() {
                   </button>
                 ))}
               </span>
+              <button
+                type="button"
+                className={`ai-mic${listening ? ' on' : ''}`}
+                onClick={toggleVoice}
+                disabled={!ai.ready}
+                aria-label={listening ? '停止语音输入' : '语音输入'}
+                title={listening ? '点击停止' : '点一下开始说，再点一下停 —— 普通话'}
+              >
+                <Icon name="mic" size={13} strokeWidth={1.9} />
+                {listening ? '听…' : '说'}
+              </button>
               <button
                 className="ai-tool"
                 type="button"
