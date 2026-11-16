@@ -831,3 +831,13 @@ a {
   color: var(--txt-3);
   cursor: pointer;
 }
+
+/*
+ * 导图底板上的网点是纯装饰的伪元素，而且绝对定位 ——
+ * 它会盖在**没有定位**的子元素上面，把「新建导图」按钮的点击全吃掉。
+ * SVG 没事是因为 .mm-stage svg 自带 position:relative。
+ * 这里让装饰层不参与命中测试。
+ */
+.mm-stage::before {
+  pointer-events: none;
+}
