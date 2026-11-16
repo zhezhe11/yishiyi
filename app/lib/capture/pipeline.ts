@@ -310,6 +310,8 @@ export async function capture(input: CaptureInput): Promise<CaptureResult> {
         recordId: inserted.id,
         domain,
         payload,
+        title: restored.title ?? null,
+        note,
       });
     } catch {
       /* 忽略 */

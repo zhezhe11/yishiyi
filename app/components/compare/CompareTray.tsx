@@ -13,6 +13,7 @@ import {
 import { ask } from '@/lib/local/ai';
 import { useStore } from '@/lib/local/store';
 import { appendAudit } from '@/lib/db/audit';
+import { saveCorrelations } from '@/lib/db/correlations';
 
 /**
  * 对比台（§30.4）。
@@ -56,6 +57,21 @@ export function CompareTray() {
         .slice(0, 2)
         .map((p) => describeCorrelation(p))
         .join('\n');
+
+      // 把这次算出的关系存档 —— 否则关掉就没了，图上那条「状态 ↔ 健身」永远只是概念
+      if (db && userId) {
+        const idByLabel = new Map(items.map((i) => [i.label, i.id]));
+        await saveCorrelations(db, {
+          userId,
+          pairs: pairs.map((p) => ({
+            a: idByLabel.get(p.aLabel) ?? p.aLabel,
+            b: idByLabel.get(p.bLabel) ?? p.bLabel,
+            lagDays: p.lagDays,
+            r: p.bestPearson,
+            n: p.n,
+          })),
+        }).catch(() => undefined);
+      }
 
       if (!ai.ready) {
         setResult({ pairs, narrative: fallback, narrated: false });

@@ -13,6 +13,7 @@ import {
   type EntityWithCount,
 } from '@/lib/db/record-entities';
 import { relatedEntities } from '@/lib/db/entities';
+import { listCorrelations, type CorrelationRow } from '@/lib/db/correlations';
 import { ENTITY_LABEL } from '@/lib/links/extract';
 import { DOMAIN_META } from '@/lib/local/presentation';
 import { fmtDay, occurredAt } from '@/lib/local/derive';
@@ -30,6 +31,28 @@ const REL_LABEL: Record<string, string> = {
 };
 
 const TYPE_ORDER: EntityType[] = ['place', 'person', 'book', 'skill', 'project', 'company', 'school'];
+
+/** 指标键 → 中文。对比台存的键形如 state.sleep / sport.duration_min */
+const METRIC_TEXT: Record<string, string> = {
+  'state.sleep': '睡眠',
+  'state.mood': '情绪',
+  'state.energy': '精力',
+  'state.stress': '压力',
+  'sport.duration_min': '训练时长',
+  'sport.distance_km': '训练距离',
+  'body.weight': '体重',
+  'reading.pages': '阅读页数',
+  'reading.count': '读完本数',
+  'finance.amount': '金额',
+  'work.count': '作品数',
+};
+
+function metricText(key: string): string {
+  if (METRIC_TEXT[key]) return METRIC_TEXT[key];
+  const [domain, ...rest] = key.split('.');
+  const label = DOMAIN_META[domain as keyof typeof DOMAIN_META]?.label ?? domain;
+  return rest.length ? `${label} ${rest.join('.')}` : key;
+}
 
 export default function EntitiesPage() {
   const { db, userId, status } = useStore();
@@ -59,6 +82,14 @@ export default function EntitiesPage() {
       items: list.filter((e) => e.type === type),
     })).filter((g) => g.items.length > 0);
   }, [all]);
+
+  const { data: corr } = useAsyncData<CorrelationRow[]>(
+    `correlations:${userId ?? ''}`,
+    async () => {
+      if (!db || !userId) return [];
+      return listCorrelations(db, { userId, limit: 10 });
+    },
+  );
 
   if (status !== 'ready') {
     return (
@@ -104,6 +135,36 @@ export default function EntitiesPage() {
           </div>
         ))
       )}
+
+      {(corr ?? []).length > 0 ? (
+        <div style={{ marginTop: 10 }}>
+          <div className="section-title">
+            指标之间的关系
+            <span className="link">{(corr ?? []).length}</span>
+          </div>
+          <div className="card pad">
+            <p style={{ fontSize: 11.5, color: 'var(--txt-3)', marginBottom: 10, lineHeight: 1.7 }}>
+              在对比台算过的关系存在这里 —— 关掉页面也还在。样本少于 7 天的不存。
+            </p>
+            {(corr ?? []).map((c) => {
+              const strong = Math.abs(c.r) >= 0.5;
+              return (
+                <div className="corr-row" key={`${c.metric_a}-${c.metric_b}-${c.lag_days}`}>
+                  <span className="m">{metricText(c.metric_a)}</span>
+                  <span className={`r${strong ? ' strong' : ''}`}>
+                    {c.r >= 0 ? '+' : ''}
+                    {c.r.toFixed(2)}
+                  </span>
+                  <span className="m">{metricText(c.metric_b)}</span>
+                  <span className="meta">
+                    滞后 {c.lag_days} 天 · 样本 {c.n} 天
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
     </>
   );
 }

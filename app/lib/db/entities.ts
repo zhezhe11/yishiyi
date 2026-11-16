@@ -17,7 +17,9 @@ export type EntityRel =
   | 'studied_at'
   | 'mentor'
   | 'located_in'
-  | 'related';
+  | 'related'
+  /** 书 → 作者 */
+  | 'authored_by';
 
 /**
  * 实体 ID —— 内容寻址。

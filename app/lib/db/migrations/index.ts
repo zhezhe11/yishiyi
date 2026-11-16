@@ -17,6 +17,7 @@ import * as m009 from './009_photo_thumb';
 import * as m010 from './010_digest';
 import * as m011 from './011_todo';
 import * as m012 from './012_record_entity';
+import * as m013 from './013_relations';
 
 export interface Migration {
   version: string;
@@ -37,4 +38,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: '010', name: 'digest', up: m010.up },
   { version: '011', name: 'todo', up: m011.up },
   { version: '012', name: 'record_entity', up: m012.up },
+  { version: '013', name: 'relations', up: m013.up },
 ];

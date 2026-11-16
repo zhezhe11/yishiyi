@@ -17,7 +17,7 @@ import {
   recordsForEntity,
 } from '@/lib/db/record-entities';
 import { extractEntities } from '@/lib/links/extract';
-import { entityId } from '@/lib/db/entities';
+import { entityId, relatedEntities } from '@/lib/db/entities';
 
 let db: PgliteDbClient;
 let userId: string;
@@ -54,7 +54,7 @@ async function addAndIndex(
     title,
     payload,
   });
-  await indexRecord(db, { userId, recordId: id, domain, payload });
+  await indexRecord(db, { userId, recordId: id, domain, payload, title });
   return id;
 }
 
@@ -207,5 +207,52 @@ describe('回填', () => {
       [userId],
     );
     expect(pending[0].n).toBe('0');
+  });
+});
+
+describe('从同一条记录里推出来的关系', () => {
+  it('书与作者 → authored_by', async () => {
+    await addAndIndex('reading', { title: '人类简史', author: '尤瓦尔' });
+
+    const bookId = entityId(userId, 'book', '人类简史');
+    const rels = await relatedEntities(db, { entityId: bookId, rel: 'authored_by' });
+    expect(rels).toHaveLength(1);
+    expect(rels[0].name).toBe('尤瓦尔');
+    expect(rels[0].type).toBe('person');
+  });
+
+  it('只有书、没有作者时不造关系', async () => {
+    await addAndIndex('reading', { title: '没有作者的书' });
+    const bookId = entityId(userId, 'book', '没有作者的书');
+    expect(await relatedEntities(db, { entityId: bookId })).toHaveLength(0);
+  });
+
+  it('作品标题里提到已知技能 → evidence', async () => {
+    // 先建一个技能实体
+    await addAndIndex('skill', { name: 'TypeScript' });
+
+    // 再写一条作品，标题里出现了这个技能名
+    await addAndIndex('work', { title: 'growth-app' }, '用 TypeScript 重写数据层');
+
+    const skillId = entityId(userId, 'skill', 'TypeScript');
+    const rels = await relatedEntities(db, { entityId: skillId, rel: 'evidence' });
+    expect(rels).toHaveLength(1);
+    expect(rels[0].name).toBe('growth-app');
+  });
+
+  it('标题里没提到技能就不连', async () => {
+    await addAndIndex('skill', { name: 'Rust' });
+    await addAndIndex('work', { title: '一个和语言无关的项目' });
+
+    const skillId = entityId(userId, 'skill', 'Rust');
+    expect(await relatedEntities(db, { entityId: skillId, rel: 'evidence' })).toHaveLength(0);
+  });
+
+  it('太短的技能名不参与匹配 —— 免得「设计」误伤一片', async () => {
+    await addAndIndex('skill', { name: '设计' });
+    await addAndIndex('work', { title: '产品设计手册' });
+
+    const skillId = entityId(userId, 'skill', '设计');
+    expect(await relatedEntities(db, { entityId: skillId, rel: 'evidence' })).toHaveLength(0);
   });
 });

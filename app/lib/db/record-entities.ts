@@ -6,8 +6,8 @@
  */
 
 import type { DbClient } from './client';
-import { entityId, upsertEntity, type EntityRow } from './entities';
-import { extractEntities } from '@/lib/links/extract';
+import { entityId, upsertEntity, linkEntities, type EntityRow } from './entities';
+import { extractEntities, type EntityRef } from '@/lib/links/extract';
 import type { RecordRow } from './records';
 
 export interface RecordEntityRow extends EntityRow {
@@ -28,9 +28,13 @@ export async function indexRecord(
     recordId: string;
     domain: string;
     payload: Record<string, unknown>;
+    /** 作品记录要靠标题/备注去匹配已知技能 */
+    title?: string | null;
+    note?: string | null;
   },
 ): Promise<number> {
   const refs = extractEntities(args.domain, args.payload);
+  const found: Array<{ ref: EntityRef; id: string }> = [];
 
   for (const ref of refs) {
     const { id } = await upsertEntity(db, {
@@ -38,6 +42,7 @@ export async function indexRecord(
       type: ref.type,
       name: ref.name,
     });
+    found.push({ ref, id });
     await db.query(
       `insert into record_entity (record_id, entity_id, role)
        values ($1, $2, $3)
@@ -46,12 +51,68 @@ export async function indexRecord(
     );
   }
 
+  // 同一条记录里同时出现的东西，本身就是一条关系
+  await deriveLinks(db, {
+    userId: args.userId,
+    domain: args.domain,
+    found,
+    title: args.title ?? null,
+    note: args.note ?? null,
+  });
+
   await db.query(
     'update record set entity_indexed_at = now() where id = $1',
     [args.recordId],
   );
 
   return refs.length;
+}
+
+/**
+ * 从同一条记录里推出实体之间的关系。
+ *
+ * 只推**同一句话里同时成立**的：
+ *   · 一本书和它的作者 → 书 authored_by 人
+ *   · 作品标题/备注里出现了已知技能名 → 技能 evidence 作品
+ *
+ * 不做跨记录联想 —— 那需要模型，而且容易编。
+ */
+async function deriveLinks(
+  db: DbClient,
+  args: {
+    userId: string;
+    domain: string;
+    found: Array<{ ref: EntityRef; id: string }>;
+    title: string | null;
+    note: string | null;
+  },
+): Promise<void> {
+  const firstOf = (type: string) => args.found.find((f) => f.ref.type === type)?.id;
+
+  // 书 → 作者
+  const book = firstOf('book');
+  const author = args.found.find((f) => f.ref.role === 'author')?.id;
+  if (book && author) {
+    await linkEntities(db, { fromId: book, toId: author, rel: 'authored_by' });
+  }
+
+  // 作品 → 技能：标题或备注里提到了已有的技能名
+  if (args.domain === 'work') {
+    const project = firstOf('project');
+    const text = [args.title, args.note].filter(Boolean).join(' ');
+    if (project && text) {
+      const skills = await db.query<{ id: string; name: string }>(
+        `select id, name from entity where user_id = $1 and type = 'skill'`,
+        [args.userId],
+      );
+      for (const s of skills) {
+        // 太短的名字容易误伤（比如「设计」会匹配到一大片）
+        if (s.name.length < 2) continue;
+        if (!text.includes(s.name)) continue;
+        await linkEntities(db, { fromId: s.id, toId: project, rel: 'evidence' });
+      }
+    }
+  }
 }
 
 /** 一条记录牵涉的实体 */
@@ -129,9 +190,9 @@ export async function listEntitiesWithCounts(
 export async function recordsPendingIndex(
   db: DbClient,
   args: { userId: string; limit?: number },
-): Promise<Array<Pick<RecordRow, 'id' | 'domain' | 'payload'>>> {
-  return db.query<Pick<RecordRow, 'id' | 'domain' | 'payload'>>(
-    `select id, domain, payload
+): Promise<Array<Pick<RecordRow, 'id' | 'domain' | 'payload' | 'title' | 'note'>>> {
+  return db.query<Pick<RecordRow, 'id' | 'domain' | 'payload' | 'title' | 'note'>>(
+    `select id, domain, payload, title, note
        from record
       where user_id = $1 and entity_indexed_at is null and deleted_at is null
       limit $2`,
@@ -159,6 +220,8 @@ export async function backfillLinks(
         recordId: r.id,
         domain: r.domain,
         payload: (r.payload as Record<string, unknown>) ?? {},
+        title: r.title ?? null,
+        note: r.note ?? null,
       });
     }
     if (pending.length < 200) break;

@@ -21,3 +21,4 @@ export * from './book-notes';
 export * from './feeds';
 export * from './todos';
 export * from './record-entities';
+export * from './correlations';

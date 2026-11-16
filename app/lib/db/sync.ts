@@ -30,7 +30,8 @@ export type SyncTable =
   | 'interest'
   | 'feed'
   | 'todo'
-  | 'record_entity';
+  | 'record_entity'
+  | 'entity_link';
 
 export interface ChangeRow {
   seq: string;

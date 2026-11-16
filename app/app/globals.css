@@ -711,3 +711,38 @@ a {
 @media (prefers-reduced-motion: reduce) {
   .ai-mic.on { animation: none; }
 }
+
+/* 已存档的指标关系 —— 对比台算过就留下 */
+.corr-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 12.5px;
+  flex-wrap: wrap;
+}
+.corr-row:last-child {
+  border-bottom: none;
+}
+.corr-row .m {
+  color: var(--txt);
+}
+.corr-row .r {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--txt-3);
+  background: rgba(52, 44, 30, 0.05);
+  border-radius: 5px;
+  padding: 1px 6px;
+}
+.corr-row .r.strong {
+  color: var(--amber);
+  background: rgba(176, 124, 36, 0.1);
+}
+.corr-row .meta {
+  margin-left: auto;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  color: var(--txt-3);
+}

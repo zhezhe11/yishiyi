@@ -200,6 +200,8 @@ export function LocalDbProvider({ children }: { children: ReactNode }) {
           recordId: created.id,
           domain: input.domain,
           payload: input.payload,
+          title: input.title,
+          note: input.note ?? null,
         });
       } catch {
         // 抽实体失败不该阻断记录落库；下次回填会补上
