@@ -19,6 +19,7 @@ import * as m011 from './011_todo';
 import * as m012 from './012_record_entity';
 import * as m013 from './013_relations';
 import * as m014 from './014_note_node';
+import * as m015 from './015_learning_map';
 
 export interface Migration {
   version: string;
@@ -41,4 +42,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: '012', name: 'record_entity', up: m012.up },
   { version: '013', name: 'relations', up: m013.up },
   { version: '014', name: 'note_node', up: m014.up },
+  { version: '015', name: 'learning_map', up: m015.up },
 ];

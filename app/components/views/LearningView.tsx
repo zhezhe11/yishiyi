@@ -1,9 +1,14 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { Icon } from '@/components/ui/Icon';
-import { MindMap, treeToText, type TreeNode } from '@/components/ui/MindMap';
+import { Modal } from '@/components/ui/Modal';
+import { MindMapEditor } from '@/components/ui/MindMapEditor';
+import { parseMarkdownTree, treeToMarkdown } from '@/lib/mindmap/markdown';
+import type { TreeNode } from '@/lib/mindmap/layout';
+import { getLearningMap, saveLearningMap } from '@/lib/db/learning-map';
+import { useAsyncData } from '@/lib/local/use-async';
 import { SkillNetwork, type SkillEdge, type SkillNode } from '@/components/charts/SkillNetwork';
 import { QuickAdd } from '@/components/ui/QuickAdd';
 import { useToast } from '@/components/ui/toast';
@@ -25,11 +30,33 @@ import type { RecordRow } from '@/lib/db/records';
 type Tab = 'records' | 'skills';
 
 export default function LearningView() {
-  const { records, status } = useStore();
+  const { records, status, db, userId } = useStore();
   const { open } = useRecordDetail();
   const toast = useToast();
   const [tab, setTab] = useState<Tab>('records');
   const [adding, setAdding] = useState(false);
+
+  // 学习导图：和书本一样是可编辑画布，存库
+  const [tree, setTree] = useState<TreeNode | null>(null);
+  const [past, setPast] = useState<TreeNode[]>([]);
+  const [future, setFuture] = useState<TreeNode[]>([]);
+  const [saved, setSaved] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [mdOpen, setMdOpen] = useState(false);
+  const [mdText, setMdText] = useState('');
+
+  const { data: stored } = useAsyncData<{ map: TreeNode | null } | null>(
+    `learning-map:${userId ?? ''}`,
+    async () => (db && userId ? { map: await getLearningMap(db, { userId }) } : null),
+  );
+
+  const [seeded, setSeeded] = useState(false);
+  useEffect(() => {
+    if (!stored || seeded) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 从 IndexedDB 读回上次存的导图
+    setTree(stored.map);
+    setSeeded(true);
+  }, [stored, seeded]);
 
   // 总览页的「我的技能」卡片带 ?tab=skills 进来，挂载时读一次
   useEffect(() => {
@@ -43,7 +70,97 @@ export default function LearningView() {
     [records, status],
   );
 
+  const undo = useCallback(() => {
+    if (past.length === 0) return;
+    setFuture((f) => (tree ? [tree, ...f].slice(0, 50) : f));
+    setTree(past[past.length - 1]);
+    setPast((p) => p.slice(0, -1));
+    setSaved(false);
+  }, [past, tree]);
+
+  const redo = useCallback(() => {
+    if (future.length === 0) return;
+    setPast((p) => (tree ? [...p.slice(-49), tree] : p));
+    setTree(future[0]);
+    setFuture((f) => f.slice(1));
+    setSaved(false);
+  }, [future, tree]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) {
+        return;
+      }
+      if (!(e.metaKey || e.ctrlKey)) return;
+      const k = e.key.toLowerCase();
+      if (k === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) redo();
+        else undo();
+      } else if (k === 'y') {
+        e.preventDefault();
+        redo();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [undo, redo]);
+
   if (!view) return <Loading />;
+
+  function changeTree(next: TreeNode) {
+    setPast((p) => (tree ? [...p.slice(-49), tree] : p));
+    setFuture([]);
+    setTree(next);
+    setSaved(false);
+  }
+
+  async function saveMap() {
+    if (!db || !userId || !tree) return;
+    setBusy(true);
+    try {
+      await saveLearningMap(db, { userId, root: tree });
+      setSaved(true);
+      toast.show('导图已保存');
+    } catch (err) {
+      toast.show(err instanceof Error ? err.message : '导图保存失败');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** 从学习记录的 topicPath 拼出一棵树，塞进编辑器当起点 */
+  function generateFromRecords() {
+    if (!view) return;
+    changeTree(view.topicRoot);
+    toast.show('已从学习记录生成，可以接着改');
+  }
+
+  function importMarkdown() {
+    const parsed = parseMarkdownTree(mdText);
+    if (!parsed) {
+      toast.show('没解析出内容 —— 需要标题或列表');
+      return;
+    }
+    changeTree(parsed);
+    setMdOpen(false);
+    setMdText('');
+    toast.show('已导入');
+  }
+
+  async function exportMarkdown() {
+    const text = treeToMarkdown(tree);
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      toast.show('Markdown 已复制，可直接发给 AI');
+    } catch {
+      setMdText(text);
+      setMdOpen(true);
+      toast.show('复制不了，已把内容放到编辑框里');
+    }
+  }
 
   return (
     <>
@@ -118,52 +235,61 @@ export default function LearningView() {
           </div>
 
           <div className="card pad">
-            <div className="card-h">
+            <div className="card-h" style={{ marginBottom: 10 }}>
               <h3>思维导图</h3>
-              <span className="sub">
-                {view.topicRoot.children?.length ? `${view.topicNodes} NODES` : 'EMPTY'}
-              </span>
-              <div className="right">
+              <span className="sub">{tree ? `${countNodes(tree)} NODES` : 'EMPTY'}</span>
+            </div>
+
+            <div className="mm-toolbar" style={{ marginBottom: 8 }}>
+              <span className="mm-tip">{saved ? '已保存' : '有改动没保存'}</span>
+              <div className="mm-actions">
+                <button className="btn btn-sm" onClick={undo} disabled={past.length === 0} title="撤销（Ctrl/Cmd + Z）">
+                  ↶
+                </button>
+                <button className="btn btn-sm" onClick={redo} disabled={future.length === 0} title="重做（Ctrl/Cmd + Shift + Z）">
+                  ↷
+                </button>
+                <button className="btn btn-sm" onClick={generateFromRecords}>
+                  从记录生成
+                </button>
+                <button className="btn btn-sm" onClick={() => setMdOpen(true)}>
+                  导入 Markdown
+                </button>
+                <button className="btn btn-sm" onClick={() => void exportMarkdown()} disabled={!tree}>
+                  导出 Markdown
+                </button>
                 <button
-                  className="icon-btn"
-                  title="复制为缩进文本"
-                  onClick={() => {
-                    navigator.clipboard
-                      ?.writeText(view.topicText)
-                      .then(() => toast.show('缩进文本已复制，可直接发给 AI'))
-                      .catch(() => toast.show('复制失败，请手动选择文本'));
-                  }}
+                  className="btn btn-sm btn-primary"
+                  onClick={() => void saveMap()}
+                  disabled={busy || !tree}
                 >
-                  <Icon name="copy" strokeWidth={1.8} />
+                  保存
                 </button>
               </div>
             </div>
 
-            <MindMap root={view.topicRoot} />
-
-            <div className="mm-code" style={{ marginTop: 12, maxHeight: 104 }}>
-              {view.topicText || '还没有学习主题'}
-            </div>
+            <MindMapEditor
+              root={tree}
+              onChange={changeTree}
+              emptyText="新建一张，或从学习记录生成"
+            />
 
             <div className="ai-bar">
               <span className="lab">AI CHANNEL</span>
               <button
                 className="btn btn-sm"
-                onClick={() => {
-                  navigator.clipboard
-                    ?.writeText(view.topicText)
-                    .then(() => toast.show('缩进文本已复制，可直接发给 AI'))
-                    .catch(() => toast.show('复制失败，请手动选择文本'));
-                }}
+                onClick={() => void exportMarkdown()}
+                disabled={!tree}
               >
                 <Icon name="copy" strokeWidth={1.8} />
-                复制为缩进文本
+                复制为 Markdown
               </button>
               <span style={{ marginLeft: 'auto', color: 'var(--txt-3)', fontSize: 11 }}>
                 {view.totalMinutes} 分钟 · 近 30 天 {view.last30Minutes}
               </span>
             </div>
           </div>
+
         </div>
       ) : (
         <>
@@ -267,6 +393,44 @@ export default function LearningView() {
         </>
       )}
 
+      <Modal
+        open={mdOpen}
+        title="导入 Markdown"
+        sub="MARKDOWN"
+        width={620}
+        onClose={() => setMdOpen(false)}
+        footer={
+          <>
+            <span className="hint">认标题与列表两种写法</span>
+            <div className="right">
+              <button className="btn btn-sm" onClick={() => setMdOpen(false)}>
+                取消
+              </button>
+              <button
+                className="btn btn-sm btn-primary"
+                onClick={importMarkdown}
+                disabled={!mdText.trim()}
+              >
+                导入
+              </button>
+            </div>
+          </>
+        }
+      >
+        <p style={{ fontSize: 12, color: 'var(--txt-3)', lineHeight: 1.8, marginBottom: 10 }}>
+          贴一段 Markdown：用标题（<code>#</code>）或列表（<code>-</code>）表示层级都行。
+          导入会替换当前导图。
+        </p>
+        <textarea
+          className="input"
+          rows={12}
+          style={{ width: '100%', resize: 'vertical', fontFamily: 'var(--mono)', fontSize: 11.5 }}
+          placeholder="贴一段 Markdown，例如 # 书名 / ## 章节 / - 要点"
+          value={mdText}
+          onChange={(e) => setMdText(e.target.value)}
+        />
+      </Modal>
+
       <QuickAdd open={adding} onClose={() => setAdding(false)} initialDomain="skill" />
     </>
   );
@@ -342,7 +506,7 @@ function buildView(records: RecordRow[]) {
   }
 
   const topicRoot = buildTopicTree(practices);
-  const topicText = (topicRoot.children?.length ?? 0) > 0 ? treeToText(topicRoot) : '';
+  const topicText = (topicRoot.children?.length ?? 0) > 0 ? treeToMarkdown(topicRoot) : '';
   const topicNodes = countNodes(topicRoot);
 
   const last30 = practices.filter(
