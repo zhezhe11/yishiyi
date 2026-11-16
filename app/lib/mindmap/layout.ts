@@ -55,7 +55,12 @@ interface Node {
   y: number;
 }
 
-export function layout(root: TreeNode): LayoutResult {
+export interface LayoutOptions {
+  /** 这个节点的子树是否收起 —— 收起后按叶子排，不占垂直空间 */
+  isCollapsed?: (path: number[]) => boolean;
+}
+
+export function layout(root: TreeNode, opts: LayoutOptions = {}): LayoutResult {
   const placed: Placed[] = [];
   const links: string[] = [];
   let cursorY = PAD;
@@ -65,7 +70,10 @@ export function layout(root: TreeNode): LayoutResult {
     maxDepth = Math.max(maxDepth, depth);
     const w = Math.max(56, textWidth(node.name) + 18);
     const h = heightFor(depth);
-    const children = (node.children ?? []).map((c, i) => build(c, depth + 1, [...path, i]));
+    const hidden = opts.isCollapsed?.(path) === true;
+    const children = hidden
+      ? []
+      : (node.children ?? []).map((c, i) => build(c, depth + 1, [...path, i]));
     return { node, path, depth, x: PAD + depth * COL_W, w, h, children, y: 0 };
   };
 

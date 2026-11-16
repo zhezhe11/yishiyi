@@ -5,8 +5,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { layout, type TreeNode } from '@/lib/mindmap/layout';
 import {
   addChild,
+  hasChildren,
   isPrefix,
+  isSibling,
   moveNode,
+  moveSibling,
   nodeAt,
   pathKey,
   removeNode,
@@ -18,13 +21,20 @@ import { fitView, zoomAt, zoomTo, type View } from '@/lib/mindmap/view';
 /**
  * 可编辑的思维导图。
  *
- * 画布可缩放平移 —— 节点多了不至于缩成一团看不清。
- * 拖一个节点到另一个节点上 = 变成它的子节点；拖到空白处 = 挂回根上；
- * 双击改名；选中后用顶部工具栏加/删。
+ * 画布可缩放平移；拖到另一个节点上 = 成为它的子节点；拖到同一层的兄弟上 =
+ * 插到它前面/后面（看落在上半还是下半）；拖到空白处 = 挂回根上。
+ * 双击改名；右侧小圆点是折叠子树。
  */
 
 const FONT = 10.5;
 const STAGE_H = 340;
+
+interface Hover {
+  path: Path;
+  /** 同一层的兄弟 —— 按落点在上下半区决定插前还是插后 */
+  sibling: boolean;
+  before: boolean;
+}
 
 export function MindMapEditor({
   root,
@@ -48,8 +58,9 @@ export function MindMapEditor({
   };
 
   const [dragFrom, setDragFrom] = useState<Path | null>(null);
-  const [dragOver, setDragOver] = useState<Path | null>(null);
+  const [hover, setHover] = useState<Hover | null>(null);
   const [editing, setEditing] = useState<{ path: Path; value: string } | null>(null);
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
 
   const [view, setView] = useState<View | null>(null);
   const [panning, setPanning] = useState(false);
@@ -58,8 +69,26 @@ export function MindMapEditor({
   const startRef = useRef<{ x: number; y: number; path: Path } | null>(null);
   const movedRef = useRef(false);
   const panRef = useRef<{ x: number; y: number; vx: number; vy: number } | null>(null);
+  const dragFromRef = useRef<Path | null>(null);
 
-  const model = useMemo(() => (root ? layout(root) : null), [root]);
+  // 收起标记按路径存，树的增删会让某些路径失效 —— 渲染时过滤掉，不改 state
+  const activeCollapsed = useMemo(() => {
+    if (!root) return new Set<string>();
+    const out = new Set<string>();
+    for (const k of collapsed) {
+      const p = k === '' ? [] : k.split('.').map(Number);
+      if (hasChildren(root, p)) out.add(k);
+    }
+    return out;
+  }, [root, collapsed]);
+
+  const model = useMemo(
+    () =>
+      root
+        ? layout(root, { isCollapsed: (p) => activeCollapsed.has(pathKey(p)) })
+        : null,
+    [root, activeCollapsed],
+  );
 
   /* 首次有内容时把整张图适配进画布 */
   useEffect(() => {
@@ -100,36 +129,69 @@ export function MindMapEditor({
   const selectedNode = selected ? nodeAt(root, selected) : null;
   const v = view ?? { k: 1, x: 0, y: 0 };
 
-  function hitTest(clientX: number, clientY: number): { path: Path | null; inside: boolean } {
+  function setDragging(path: Path | null) {
+    dragFromRef.current = path;
+    setDragFrom(path);
+  }
+
+  function hitTest(clientX: number, clientY: number): { hover: Hover | null; inside: boolean } {
     const el = document.elementFromPoint(clientX, clientY) as HTMLElement | null;
     const holder = el?.closest?.('[data-path]') as HTMLElement | null;
     const raw = holder?.getAttribute('data-path');
 
     const stage = stageRef.current?.getBoundingClientRect();
-    const inside = !!stage && clientX >= stage.left && clientX <= stage.right &&
-      clientY >= stage.top && clientY <= stage.bottom;
+    const inside =
+      !!stage &&
+      clientX >= stage.left &&
+      clientX <= stage.right &&
+      clientY >= stage.top &&
+      clientY <= stage.bottom;
 
-    return { path: raw == null ? null : raw === '' ? [] : raw.split('.').map(Number), inside };
+    if (raw == null) return { hover: null, inside };
+
+    const path: Path = raw === '' ? [] : raw.split('.').map(Number);
+    const from = dragFromRef.current;
+    if (from && isSibling(from, path) && pathKey(from) !== pathKey(path)) {
+      const r = holder!.getBoundingClientRect();
+      return { hover: { path, sibling: true, before: clientY < r.top + r.height / 2 }, inside };
+    }
+    return { hover: { path, sibling: false, before: false }, inside };
   }
 
-  function commitDrop(target: Path | null, inside: boolean) {
-    const from = dragFrom;
-    setDragFrom(null);
-    setDragOver(null);
+  function commitDrop(target: Hover | null, inside: boolean) {
+    const from = dragFromRef.current;
+    setDragging(null);
+    setHover(null);
     if (!from) return;
 
-    // 拖到空白处 = 挂回根上（只认画布内的松手，画布外算放弃）
-    const to = target ?? (inside ? [] : null);
+    // 拖到同一层兄弟上 → 排序
+    if (target?.sibling) {
+      const next = moveSibling(root!, from, target.path, target.before ? 'before' : 'after');
+      if (next) onChange(next);
+      return;
+    }
+
+    // 拖到别的节点上 → 成为它的子节点；拖到空白处 → 挂回根上
+    const to = target?.path ?? (inside ? [] : null);
     if (!to) return;
     if (pathKey(from) === pathKey(to)) return;
-    // 拖进自己的子树会成环
-    if (isPrefix(from, to)) return;
+    if (isPrefix(from, to)) return; // 拖进自己的子树会成环
 
     const next = moveNode(root!, from, to);
     if (next) {
       onChange(next);
       select(to);
     }
+  }
+
+  function toggleCollapse(path: Path) {
+    const k = pathKey(path);
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      if (next.has(k)) next.delete(k);
+      else next.add(k);
+      return next;
+    });
   }
 
   function zoomButton(factor: number) {
@@ -152,7 +214,7 @@ export function MindMapEditor({
         <span className="mm-tip">
           {selectedNode
             ? `选中：${selectedNode.name}`
-            : '点一个节点选中；拖到另一个节点上就是它的子节点，拖到空白处挂回根上'}
+            : '拖到别的节点上成为子节点；拖到同层节点上排序；拖到空白处挂回根上'}
         </span>
         <div className="mm-actions">
           <button
@@ -163,6 +225,13 @@ export function MindMapEditor({
               const { tree, path } = addChild(root, selected);
               onChange(tree);
               select(path);
+              // 新节点要在眼前 —— 父节点收着的话先展开
+              setCollapsed((prev) => {
+                if (!prev.has(pathKey(selected))) return prev;
+                const next = new Set(prev);
+                next.delete(pathKey(selected));
+                return next;
+              });
               setEditing({ path, value: '新节点' });
             }}
           >
@@ -220,7 +289,6 @@ export function MindMapEditor({
           aria-label="思维导图（可拖拽编辑）"
           style={{ display: 'block', touchAction: 'none' }}
           onPointerDown={(e) => {
-            // 点在节点上由节点自己处理；其余位置开始平移
             if ((e.target as Element).closest?.('[data-path]')) return;
             panRef.current = { x: e.clientX, y: e.clientY, vx: v.x, vy: v.y };
             setPanning(true);
@@ -233,11 +301,7 @@ export function MindMapEditor({
           onPointerMove={(e) => {
             const p = panRef.current;
             if (p) {
-              setView({
-                k: v.k,
-                x: p.vx + (e.clientX - p.x),
-                y: p.vy + (e.clientY - p.y),
-              });
+              setView({ k: v.k, x: p.vx + (e.clientX - p.x), y: p.vy + (e.clientY - p.y) });
               return;
             }
 
@@ -247,9 +311,9 @@ export function MindMapEditor({
             if (!movedRef.current) {
               if (Math.hypot(e.clientX - s.x, e.clientY - s.y) < 6) return;
               movedRef.current = true;
-              setDragFrom(s.path);
+              setDragging(s.path);
             }
-            setDragOver(hitTest(e.clientX, e.clientY).path);
+            setHover(hitTest(e.clientX, e.clientY).hover);
           }}
           onPointerUp={(e) => {
             if (panRef.current) {
@@ -263,11 +327,11 @@ export function MindMapEditor({
             movedRef.current = false;
             if (wasDragging) {
               const hit = hitTest(e.clientX, e.clientY);
-              commitDrop(hit.path, hit.inside);
+              commitDrop(hit.hover, hit.inside);
             }
           }}
           onPointerLeave={() => {
-            if (movedRef.current) setDragOver(null);
+            if (movedRef.current) setHover(null);
           }}
         >
           <defs>
@@ -284,13 +348,38 @@ export function MindMapEditor({
               ))}
             </g>
 
+            {/* 排序落点：一条横线 */}
+            {hover?.sibling
+              ? (() => {
+                  const t = nodes.find((n) => pathKey(n.path) === pathKey(hover.path));
+                  if (!t) return null;
+                  const y = hover.before ? t.y - t.h / 2 - 4 : t.y + t.h / 2 + 4;
+                  return (
+                    <line
+                      x1={t.x}
+                      y1={y}
+                      x2={t.x + t.w}
+                      y2={y}
+                      stroke="rgba(176,124,36,.95)"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                    />
+                  );
+                })()
+              : null}
+
             <g fontFamily='Inter,"PingFang SC","Microsoft YaHei",sans-serif'>
               {nodes.map((n) => {
                 const depthStyle = styleForDepth(n.depth);
                 const isSelected = selected && pathKey(selected) === pathKey(n.path);
                 const isDragFrom = dragFrom && pathKey(dragFrom) === pathKey(n.path);
-                const isDragOver = dragOver && pathKey(dragOver) === pathKey(n.path);
+                const isDragOver =
+                  hover && !hover.sibling && pathKey(hover.path) === pathKey(n.path);
                 const isEditing = editing && pathKey(editing.path) === pathKey(n.path);
+
+                const node = nodeAt(root, n.path);
+                const childCount = node?.children?.length ?? 0;
+                const isCollapsed = activeCollapsed.has(pathKey(n.path));
 
                 return (
                   <g key={pathKey(n.path) || 'root'}>
@@ -323,6 +412,35 @@ export function MindMapEditor({
                         setEditing({ path: n.path, value: n.name });
                       }}
                     />
+
+                    {/* 折叠按钮：有子节点才出现，收起后显示数量 */}
+                    {childCount > 0 ? (
+                      <g
+                        transform={`translate(${n.x + n.w + 9} ${n.y})`}
+                        style={{ cursor: 'pointer' }}
+                        onPointerDown={(e) => e.stopPropagation()}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          toggleCollapse(n.path);
+                        }}
+                      >
+                        <circle
+                          r={7}
+                          fill="#FFFDF8"
+                          stroke={isCollapsed ? 'rgba(31,111,92,.55)' : 'rgba(31,111,92,.28)'}
+                        />
+                        <text
+                          y={3}
+                          textAnchor="middle"
+                          fontSize={8.5}
+                          fontFamily="var(--mono)"
+                          fill="#1F6F5C"
+                          pointerEvents="none"
+                        >
+                          {isCollapsed ? childCount : '−'}
+                        </text>
+                      </g>
+                    ) : null}
 
                     {isEditing ? (
                       <foreignObject
@@ -383,7 +501,7 @@ export function MindMapEditor({
 
       {dragFrom ? (
         <div className="mm-hint">
-          松手放到另一个节点上 → 成为它的子节点；放到空白处 → 挂回根上
+          放到别的节点上 → 成为子节点；放到同层节点上 → 排序；放到空白处 → 挂回根上
         </div>
       ) : null}
     </div>

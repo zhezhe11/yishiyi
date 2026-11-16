@@ -139,3 +139,47 @@ export function adjustAfterRemoval(path: Path, removed: Path): Path {
   }
   return out;
 }
+
+/** 两个路径是不是同一个父节点下的兄弟 */
+export function isSibling(a: Path, b: Path): boolean {
+  if (a.length === 0 || b.length === 0) return false;
+  if (a.length !== b.length) return false;
+  return a.slice(0, -1).every((v, i) => b[i] === v);
+}
+
+/**
+ * 同级排序：把 from 挪到 to 的前面或后面。
+ *
+ * 只在同一个父节点下有效 —— 跨父节点的插入用 moveNode（拖到目标身上成为子节点）。
+ */
+export function moveSibling(
+  root: TreeNode,
+  from: Path,
+  to: Path,
+  position: 'before' | 'after',
+): TreeNode | null {
+  if (!isSibling(from, to)) return null;
+  if (pathKey(from) === pathKey(to)) return null;
+
+  const tree = cloneTree(root);
+  const parent = nodeAt(tree, from.slice(0, -1));
+  const siblings = parent?.children;
+  if (!siblings) return null;
+
+  const fromIdx = from[from.length - 1];
+  const toIdx = to[to.length - 1];
+  const [moving] = siblings.splice(fromIdx, 1);
+
+  // 摘掉之后，目标的下标可能往前挪了一位
+  let target = toIdx - (fromIdx < toIdx ? 1 : 0);
+  if (position === 'after') target += 1;
+  siblings.splice(target, 0, moving);
+
+  return tree;
+}
+
+/** 收起某个节点后，它的后代路径还在这棵树里吗 */
+export function hasChildren(root: TreeNode, path: Path): boolean {
+  const n = nodeAt(root, path);
+  return !!n?.children && n.children.length > 0;
+}

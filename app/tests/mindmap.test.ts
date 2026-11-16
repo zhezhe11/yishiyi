@@ -9,11 +9,15 @@ import {
   addChild,
   adjustAfterRemoval,
   findPathByName,
+  hasChildren,
+  isSibling,
   moveNode,
+  moveSibling,
   nodeAt,
   removeNode,
   renameNode,
 } from '@/lib/mindmap/tree';
+import { layout } from '@/lib/mindmap/layout';
 import type { TreeNode } from '@/lib/mindmap/layout';
 
 const tree: TreeNode = {
@@ -163,5 +167,73 @@ describe('按名字找路径', () => {
       children: [{ name: 'X' }, { name: 'X' }],
     };
     expect(findPathByName(dup, 'X')).toEqual([0]);
+  });
+});
+
+describe('同级排序', () => {
+  it('认得出兄弟', () => {
+    expect(isSibling([0], [1])).toBe(true);
+    expect(isSibling([0, 1], [0, 2])).toBe(true);
+    expect(isSibling([0], [0, 1])).toBe(false);
+    expect(isSibling([], [0])).toBe(false);
+    expect(isSibling([0], [])).toBe(false);
+  });
+
+  it('往前插', () => {
+    const next = moveSibling(tree, [2], [0], 'before');
+    expect(next?.children?.map((c) => c.name)).toEqual(['C', 'A', 'B']);
+  });
+
+  it('往后插', () => {
+    const next = moveSibling(tree, [0], [2], 'after');
+    expect(next?.children?.map((c) => c.name)).toEqual(['B', 'C', 'A']);
+  });
+
+  it('插到中间节点的前面', () => {
+    const next = moveSibling(tree, [2], [1], 'before');
+    expect(next?.children?.map((c) => c.name)).toEqual(['A', 'C', 'B']);
+  });
+
+  it('相邻互换', () => {
+    const next = moveSibling(tree, [0], [1], 'after');
+    expect(next?.children?.map((c) => c.name)).toEqual(['B', 'A', 'C']);
+  });
+
+  it('跨父节点不行 —— 那是「成为子节点」的事', () => {
+    expect(moveSibling(tree, [0], [0, 0], 'before')).toBeNull();
+  });
+
+  it('自己和自己不动', () => {
+    expect(moveSibling(tree, [1], [1], 'before')).toBeNull();
+  });
+
+  it('深层同样适用', () => {
+    const next = moveSibling(tree, [0, 1], [0, 0], 'before');
+    expect(next?.children?.[0].children?.map((c) => c.name)).toEqual(['A2', 'A1']);
+  });
+});
+
+describe('折叠', () => {
+  it('收起的子树不占位置', () => {
+    const open = layout(tree);
+    const folded = layout(tree, { isCollapsed: (p) => p.length === 1 && p[0] === 0 });
+    expect(folded.nodes.length).toBeLessThan(open.nodes.length);
+    // A 的两个孩子没了
+    expect(folded.nodes.some((n) => n.path.join('.') === '0.0')).toBe(false);
+    // 别的分支还在
+    expect(folded.nodes.some((n) => n.path.join('.') === '1')).toBe(true);
+  });
+
+  it('收起后整张图更矮', () => {
+    const open = layout(tree);
+    const folded = layout(tree, { isCollapsed: (p) => p.length === 0 });
+    expect(folded.height).toBeLessThan(open.height);
+    expect(folded.nodes).toHaveLength(1);
+  });
+
+  it('hasChildren 判断对不对', () => {
+    expect(hasChildren(tree, [0])).toBe(true);
+    expect(hasChildren(tree, [0, 0])).toBe(false);
+    expect(hasChildren(tree, [])).toBe(true);
   });
 });
