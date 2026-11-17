@@ -2,6 +2,7 @@
 
 import TimelineView from '@/components/views/TimelineView';
 import TrendsView from '@/components/views/TrendsView';
+import { ModuleTodos } from '@/components/home/ModuleTodos';
 import { useTabParam } from '@/lib/local/use-tab';
 
 const TABS = [
@@ -36,6 +37,8 @@ export default function TimelinePage() {
       {tab === 'events' ? <TimelineView />
       : tab === 'trends' ? <TrendsView />
       : null}
+
+      <ModuleTodos domains={['stage', 'trend']} label="时间线" />
     </>
   );
 }

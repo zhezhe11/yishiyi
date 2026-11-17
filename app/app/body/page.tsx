@@ -2,6 +2,7 @@
 
 import FitnessView from '@/components/views/FitnessView';
 import StateView from '@/components/views/StateView';
+import { ModuleTodos } from '@/components/home/ModuleTodos';
 import { useTabParam } from '@/lib/local/use-tab';
 
 const TABS = [
@@ -36,6 +37,8 @@ export default function BodyPage() {
       {tab === 'training' ? <FitnessView />
       : tab === 'state' ? <StateView />
       : null}
+
+      <ModuleTodos domains={['sport', 'body', 'state']} label="身体" />
     </>
   );
 }

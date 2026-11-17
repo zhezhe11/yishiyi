@@ -2,6 +2,7 @@
 
 import LearningView from '@/components/views/LearningView';
 import WorkView from '@/components/views/WorkView';
+import { ModuleTodos } from '@/components/home/ModuleTodos';
 import { useTabParam } from '@/lib/local/use-tab';
 
 const TABS = [
@@ -36,6 +37,8 @@ export default function GrowthPage() {
       {tab === 'learning' ? <LearningView />
       : tab === 'work' ? <WorkView />
       : null}
+
+      <ModuleTodos domains={['skill', 'work']} label="成长" />
     </>
   );
 }

@@ -10,21 +10,39 @@ import {
   addTodo,
   deleteTodo,
   listTodos,
-  markDone,
-  markUndone,
   type TodoRow,
 } from '@/lib/db/todos';
-import { softDeleteRecord } from '@/lib/db/records';
+import { completeTodo, undoTodo, recordTargetFor } from '@/lib/local/todo-actions';
+import { DOMAIN_KINDS, type Domain } from '@/lib/domain/types';
+import { DOMAIN_META, labelOf } from '@/lib/local/presentation';
+import { policyOf } from '@/lib/sensitivity/policy';
+import { kindLabel } from '@/lib/domain/kind-labels';
 
 /**
  * 待办 —— 首页顶部。
  *
- * 右滑完成、左滑撤销。完成时不只改状态：会写一条 `goal / habit_checkin` 记录，
- * 于是它出现在时间轴、指标和相关性分析里 —— 待办和人生数据是同一条线。
- * 撤销完成就把那条记录软删掉，不留痕迹。
+ * 一件待办可以归到某个模块，并预填字段（「跑步 5 公里」）。
+ * 完成时写的是那个模块的记录，所以它会出现在模块页、时间轴和相关性分析里。
+ * 没归模块的仍然写 goal —— 首页「其他」那一组。
  */
 
 const COMMIT = 72;
+
+const MODULE_OPTIONS = (Object.keys(DOMAIN_META) as Domain[]).map((d) => ({
+  key: d,
+  label: DOMAIN_META[d].label,
+  dot: DOMAIN_META[d].dot,
+}));
+
+/** 这个模块能预填哪些数字字段 —— 只挑有指标意义的 */
+function numericFieldsFor(domain: Domain) {
+  return policyOf(domain)
+    .fields.filter(
+      (f) => (f.shape === 'number' || f.shape === 'money') && !f.path.includes('.'),
+    )
+    .slice(0, 3)
+    .map((f) => ({ path: f.path, label: labelOf(domain, f.path), unit: f.unit ?? '' }));
+}
 
 export function TodoCard() {
   const { db, userId, add, refresh } = useStore();
@@ -32,6 +50,9 @@ export function TodoCard() {
 
   const [rev, setRev] = useState(0);
   const [draft, setDraft] = useState('');
+  const [domain, setDomain] = useState<Domain | ''>('');
+  const [kind, setKind] = useState('');
+  const [prefill, setPrefill] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
 
   const { data: todos } = useAsyncData<TodoRow[]>(
@@ -42,59 +63,92 @@ export function TodoCard() {
     },
   );
 
-  const list = todos ?? [];
-  const open = list.filter((t) => !t.done_at);
-  const done = list.filter((t) => t.done_at);
-
+  const list = useMemo(() => todos ?? [], [todos]);
   const reload = useCallback(() => setRev((n) => n + 1), []);
+
+  const deps = useMemo(
+    () =>
+      db && userId
+        ? { db, userId, add, refresh }
+        : null,
+    [db, userId, add, refresh],
+  );
+
+  // 未完成按模块分组；没归模块的放最后
+  const groups = useMemo(() => {
+    const open = list.filter((t) => !t.done_at);
+    const done = list.filter((t) => t.done_at);
+
+    const byDomain = new Map<string, TodoRow[]>();
+    for (const t of open) {
+      const key = t.domain ?? '';
+      const arr = byDomain.get(key) ?? [];
+      arr.push(t);
+      byDomain.set(key, arr);
+    }
+
+    const ordered = [...byDomain.entries()].sort((a, b) => {
+      if (a[0] === '') return 1;
+      if (b[0] === '') return -1;
+      return 0;
+    });
+
+    return { ordered, done };
+  }, [list]);
 
   async function create() {
     if (!db || !userId || !draft.trim()) return;
     setBusy(true);
     try {
-      await addTodo(db, { userId, title: draft });
+      const payload: Record<string, number> = {};
+      for (const [k, v] of Object.entries(prefill)) {
+        const n = Number(v);
+        if (v.trim() !== '' && Number.isFinite(n)) payload[k] = n;
+      }
+
+      await addTodo(db, {
+        userId,
+        title: draft,
+        domain: domain || null,
+        // 选了模块没选类型 → 用该域第一个
+        kind: domain ? kind || DOMAIN_KINDS[domain][0] : null,
+        payload,
+      });
+
       setDraft('');
+      setPrefill({});
       reload();
     } finally {
       setBusy(false);
     }
   }
 
-  async function complete(t: TodoRow) {
-    if (!db || !userId) return;
-    // 先写记录，拿到 id 再和待办连起来 —— 反过来的话中途失败会留下孤立的待办状态
-    const recordId = await add({
-      domain: 'goal',
-      kind: 'habit_checkin',
-      occurredAt: new Date(),
-      title: t.title,
-      payload: { title: t.title, goalType: 'habit', cadence: 'once' },
-      note: t.note,
-    });
-    await markDone(db, { userId, id: t.id, recordId });
-    reload();
-    toast.show('完成，已记进时间轴');
-  }
-
-  async function undo(t: TodoRow) {
-    if (!db || !userId) return;
-    if (t.record_id) {
-      await softDeleteRecord(db, { userId, id: t.record_id });
-      await refresh();
+  async function toggle(t: TodoRow) {
+    if (!deps) return;
+    if (t.done_at) {
+      await undoTodo(deps, t);
+    } else {
+      await completeTodo(deps, t);
+      const target = recordTargetFor(t);
+      toast.show(
+        t.domain
+          ? `完成，已记进「${DOMAIN_META[target.domain]?.label ?? target.domain}」`
+          : '完成，已记进时间轴',
+      );
     }
-    await markUndone(db, { userId, id: t.id });
     reload();
   }
 
   async function remove(t: TodoRow) {
     if (!db || !userId) return;
     if (t.record_id) {
-      await softDeleteRecord(db, { userId, id: t.record_id });
-      await refresh();
+      await undoTodo(deps!, t);
     }
     await deleteTodo(db, { userId, id: t.id });
     reload();
   }
+
+  const prefillFields = domain ? numericFieldsFor(domain) : [];
 
   return (
     <div className="card pad">
@@ -102,8 +156,12 @@ export function TodoCard() {
         <h3>待办</h3>
         <span className="sub">TODO</span>
         <div className="right" style={{ display: 'flex', gap: 8 }}>
-          <span className="badge b-gray">未完成 {open.length}</span>
-          {done.length > 0 ? <span className="badge b-green">已完成 {done.length}</span> : null}
+          <span className="badge b-gray">
+            未完成 {list.filter((t) => !t.done_at).length}
+          </span>
+          {groups.done.length > 0 ? (
+            <span className="badge b-green">已完成 {groups.done.length}</span>
+          ) : null}
         </div>
       </div>
 
@@ -129,28 +187,102 @@ export function TodoCard() {
         </button>
       </div>
 
+      <div className="todo-meta-row">
+        <select
+          className="input"
+          value={domain}
+          onChange={(e) => {
+            const d = e.target.value as Domain | '';
+            setDomain(d);
+            setKind(d ? DOMAIN_KINDS[d][0] : '');
+            setPrefill({});
+          }}
+        >
+          <option value="">不归属模块</option>
+          {MODULE_OPTIONS.map((m) => (
+            <option key={m.key} value={m.key}>
+              {m.label}
+            </option>
+          ))}
+        </select>
+
+        {domain ? (
+          <select className="input" value={kind} onChange={(e) => setKind(e.target.value)}>
+            {DOMAIN_KINDS[domain].map((k) => (
+              <option key={k} value={k}>
+                {kindLabel(k)}
+              </option>
+            ))}
+          </select>
+        ) : null}
+
+        {prefillFields.map((f) => (
+          <label className="todo-prefill" key={f.path}>
+            <input
+              className="input"
+              inputMode="decimal"
+              placeholder={f.label}
+              value={prefill[f.path] ?? ''}
+              onChange={(e) => setPrefill((p) => ({ ...p, [f.path]: e.target.value }))}
+            />
+            {f.unit ? <span>{f.unit}</span> : null}
+          </label>
+        ))}
+      </div>
+
       {list.length === 0 ? (
         <p style={{ fontSize: 12, color: 'var(--txt-3)', marginTop: 12, lineHeight: 1.8 }}>
-          还没有待办。写一件，右滑完成、左滑撤销 —— 完成后会自动记进时间轴。
+          还没有待办。写一件、选个模块 —— 右滑完成、左滑撤销，完成后会自动记进那个模块。
         </p>
       ) : (
         <div className="todo-list">
-          {list.map((t) => (
-            <TodoRow
-              key={t.id}
-              todo={t}
-              onComplete={() => void complete(t)}
-              onUndo={() => void undo(t)}
-              onRemove={() => void remove(t)}
-            />
-          ))}
+          {groups.ordered.map(([domainKey, rows]) => {
+            const meta = domainKey ? DOMAIN_META[domainKey as Domain] : null;
+            return (
+              <div className="todo-group" key={domainKey || 'none'}>
+                <div className="todo-group-h">
+                  <i style={{ background: meta?.dot ?? 'var(--txt-3)' }} />
+                  {meta?.label ?? '其他'}
+                  <span>{rows.length}</span>
+                </div>
+                {rows.map((t) => (
+                  <TodoRow
+                    key={t.id}
+                    todo={t}
+                    onComplete={() => void toggle(t)}
+                    onUndo={() => void toggle(t)}
+                    onRemove={() => void remove(t)}
+                  />
+                ))}
+              </div>
+            );
+          })}
+
+          {groups.done.length > 0 ? (
+            <div className="todo-group">
+              <div className="todo-group-h">
+                <i style={{ background: 'var(--green)' }} />
+                已完成
+                <span>{groups.done.length}</span>
+              </div>
+              {groups.done.map((t) => (
+                <TodoRow
+                  key={t.id}
+                  todo={t}
+                  onComplete={() => void toggle(t)}
+                  onUndo={() => void toggle(t)}
+                  onRemove={() => void remove(t)}
+                />
+              ))}
+            </div>
+          ) : null}
         </div>
       )}
 
       {list.length > 0 ? (
         <div className="todo-hint">
           <Icon name="chevronRight" size={11} strokeWidth={2} style={{ transform: 'rotate(180deg)' }} />
-          右滑完成 · 左滑撤销
+          右滑完成 · 左滑撤销 · 挂了模块的会写进对应模块
         </div>
       ) : null}
     </div>
@@ -182,6 +314,8 @@ function TodoRow({
     setDx(0);
   };
 
+  const filled = Object.keys(todo.payload ?? {}).filter((k) => k !== 'title');
+
   return (
     <div className={`todo-row${done ? ' done' : ''}`}>
       <div className="todo-bg done" style={{ opacity: offset > 8 ? 1 : 0 }}>
@@ -200,9 +334,7 @@ function TodoRow({
           transition: offset === 0 ? 'transform 0.16s var(--ease)' : 'none',
         }}
         onPointerDown={(e) => {
-          // 这里**不能**立刻 setPointerCapture —— 一旦捕获，浏览器会把后续 click
-          // 改派给捕获元素，行里的「完成」「删除」按钮就再也收不到了。
-          // 等确认是横向拖动再捕获。
+          // 这里不能立刻 setPointerCapture —— 会抢走行内按钮的 click
           drag.current = { x: e.clientX, y: e.clientY, axis: null };
         }}
         onPointerMove={(e) => {
@@ -210,15 +342,13 @@ function TodoRow({
           if (!d) return;
           const mx = e.clientX - d.x;
           const my = e.clientY - d.y;
-          // 先判方向：竖着滑就交还给页面滚动
           if (!d.axis && (Math.abs(mx) > 6 || Math.abs(my) > 6)) {
             d.axis = Math.abs(mx) > Math.abs(my) ? 'x' : 'y';
             if (d.axis === 'x') {
-              // 确认是横向拖动才捕获指针 —— 这样单纯的点击不会被抢走
               try {
                 e.currentTarget.setPointerCapture(e.pointerId);
               } catch {
-                /* 合成事件或已抬起的指针会抛，没捕获也能靠 move/up 走完 */
+                /* 合成事件会抛 */
               }
             }
           }
@@ -247,6 +377,14 @@ function TodoRow({
         </button>
 
         <span className="todo-title">{todo.title}</span>
+
+        {filled.length > 0 ? (
+          <span className="todo-prefill-tags">
+            {filled.slice(0, 2).map((k) => (
+              <i key={k}>{String((todo.payload as Record<string, unknown>)[k])}</i>
+            ))}
+          </span>
+        ) : null}
 
         {todo.done_at ? <span className="todo-time">{clock(todo.done_at)}</span> : null}
 

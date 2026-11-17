@@ -3,6 +3,7 @@
 import FinanceView from '@/components/views/FinanceView';
 import SocialView from '@/components/views/SocialView';
 import GoalView from '@/components/views/GoalView';
+import { ModuleTodos } from '@/components/home/ModuleTodos';
 import { useTabParam } from '@/lib/local/use-tab';
 
 const TABS = [
@@ -39,6 +40,8 @@ export default function LifePage() {
       : tab === 'social' ? <SocialView />
       : tab === 'goal' ? <GoalView />
       : null}
+
+      <ModuleTodos domains={['finance', 'social', 'goal']} label="生活" />
     </>
   );
 }

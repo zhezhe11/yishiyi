@@ -2,6 +2,7 @@
 
 import CitiesView from '@/components/views/CitiesView';
 import BooksView from '@/components/views/BooksView';
+import { ModuleTodos } from '@/components/home/ModuleTodos';
 import { useTabParam } from '@/lib/local/use-tab';
 
 const TABS = [
@@ -36,6 +37,8 @@ export default function JourneyPage() {
       {tab === 'cities' ? <CitiesView />
       : tab === 'books' ? <BooksView />
       : null}
+
+      <ModuleTodos domains={['geo', 'reading']} label="足迹" />
     </>
   );
 }

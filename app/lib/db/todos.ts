@@ -15,6 +15,12 @@ export interface TodoRow {
   due_at: string | null;
   done_at: string | null;
   record_id: string | null;
+  /** 归属模块（12 域之一）；空 = 不归属，首页「其他」 */
+  domain: string | null;
+  /** 完成后写成哪种记录 */
+  kind: string | null;
+  /** 预填字段，完成时带进记录 */
+  payload: Record<string, unknown>;
   position: number;
   created_at: string;
   updated_at: string;
@@ -25,8 +31,8 @@ export async function listTodos(
   args: { userId: string },
 ): Promise<TodoRow[]> {
   return db.query<TodoRow>(
-    `select id, user_id, title, note, due_at, done_at, record_id, position,
-            created_at, updated_at
+    `select id, user_id, title, note, due_at, done_at, record_id, domain, kind, payload,
+            position, created_at, updated_at
        from todo
       where user_id = $1
       order by (done_at is not null), position, created_at desc`,
@@ -36,17 +42,33 @@ export async function listTodos(
 
 export async function addTodo(
   db: DbClient,
-  args: { userId: string; title: string; note?: string | null; dueAt?: string | null },
+  args: {
+    userId: string;
+    title: string;
+    note?: string | null;
+    dueAt?: string | null;
+    domain?: string | null;
+    kind?: string | null;
+    payload?: Record<string, unknown>;
+  },
 ): Promise<{ id: string }> {
   const title = args.title.trim();
   if (!title) throw new Error('待办内容不能为空');
 
   const rows = await db.query<{ id: string }>(
-    `insert into todo (user_id, title, note, due_at, position)
-     values ($1, $2, $3, $4,
+    `insert into todo (user_id, title, note, due_at, domain, kind, payload, position)
+     values ($1, $2, $3, $4, $5, $6, $7,
              coalesce((select max(position) + 1 from todo where user_id = $1), 0))
      returning id`,
-    [args.userId, title, args.note ?? null, args.dueAt ?? null],
+    [
+      args.userId,
+      title,
+      args.note ?? null,
+      args.dueAt ?? null,
+      args.domain ?? null,
+      args.kind ?? null,
+      JSON.stringify(args.payload ?? {}),
+    ],
   );
   const id = rows[0]?.id;
   if (!id) throw new Error('待办写入失败');
@@ -114,4 +136,20 @@ export async function todoStats(
     doneToday: Number(r?.done_today ?? 0),
     total: Number(r?.total ?? 0),
   };
+}
+
+/** 某几个模块下还没做完的待办 —— 模块页里嵌的那一块 */
+export async function listOpenTodosForDomains(
+  db: DbClient,
+  args: { userId: string; domains: string[] },
+): Promise<TodoRow[]> {
+  if (args.domains.length === 0) return [];
+  return db.query<TodoRow>(
+    `select id, user_id, title, note, due_at, done_at, record_id, domain, kind, payload,
+            position, created_at, updated_at
+       from todo
+      where user_id = $1 and done_at is null and domain = any($2::text[])
+      order by position, created_at desc`,
+    [args.userId, args.domains],
+  );
 }

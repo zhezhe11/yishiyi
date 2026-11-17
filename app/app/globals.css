@@ -906,3 +906,99 @@ a {
   font-size: 9.5px;
   color: var(--txt-3);
 }
+
+/* 待办：归属模块与预填字段 */
+.todo-meta-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.todo-meta-row .input {
+  flex: 1 1 120px;
+  min-width: 0;
+  height: 30px;
+  font-size: 12px;
+}
+.todo-prefill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 1 120px;
+}
+.todo-prefill .input {
+  width: 100%;
+}
+.todo-prefill span {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  color: var(--txt-3);
+}
+
+.todo-prefill-tags {
+  display: inline-flex;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+.todo-prefill-tags i {
+  font-style: normal;
+  font-family: var(--mono);
+  font-size: 9px;
+  color: var(--txt-3);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 0 4px;
+}
+
+.todo-group + .todo-group {
+  margin-top: 10px;
+}
+.todo-group-h {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  color: var(--txt-3);
+  margin: 6px 0 4px;
+}
+.todo-group-h i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  display: inline-block;
+}
+.todo-group-h span {
+  margin-left: auto;
+  font-family: var(--mono);
+  font-size: 9.5px;
+}
+
+/* 模块页里的待办块 */
+.mt-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.mt-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 2px;
+  border-bottom: 1px solid var(--line);
+  font-size: 12.5px;
+}
+.mt-row:last-child {
+  border-bottom: none;
+}
+.mt-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mt-tag {
+  font-family: var(--mono);
+  font-size: 9px;
+  color: var(--txt-3);
+}

@@ -12,12 +12,20 @@ import { migrate } from '@/lib/db/migrate';
 import {
   addTodo,
   deleteTodo,
+  listOpenTodosForDomains,
   listTodos,
   markDone,
   markUndone,
   todoStats,
 } from '@/lib/db/todos';
+import {
+  completeTodo,
+  payloadFor,
+  recordTargetFor,
+  undoTodo,
+} from '@/lib/local/todo-actions';
 import { insertRecord, listRecords, softDeleteRecord } from '@/lib/db/records';
+import type { Domain } from '@/lib/domain/types';
 
 let db: PgliteDbClient;
 let userId: string;
@@ -149,5 +157,131 @@ describe('与记录互通', () => {
     // 再标一次：调用方不该再写记录，这里验的是数据层不会自己造记录
     await markDone(db, { userId, id, recordId: r1 });
     expect(await listRecords(db, { userId })).toHaveLength(1);
+  });
+});
+
+describe('归属模块', () => {
+  it('带模块与预填字段写入', async () => {
+    await addTodo(db, {
+      userId,
+      title: '跑 5 公里',
+      domain: 'sport',
+      kind: 'run',
+      payload: { distanceKm: 5 },
+    });
+    const [t] = await listTodos(db, { userId });
+    expect(t.domain).toBe('sport');
+    expect(t.kind).toBe('run');
+    expect(t.payload).toEqual({ distanceKm: 5 });
+  });
+
+  it('不挂模块也能写，payload 为空对象', async () => {
+    await addTodo(db, { userId, title: '随手一件事' });
+    const [t] = await listTodos(db, { userId });
+    expect(t.domain).toBeNull();
+    expect(t.payload).toEqual({});
+  });
+
+  it('按模块取未完成 —— 别的模块和已完成都不算', async () => {
+    const a = await addTodo(db, { userId, title: '健身 A', domain: 'sport' });
+    await addTodo(db, { userId, title: '阅读 B', domain: 'reading' });
+    await addTodo(db, { userId, title: '没归模块' });
+    await markDone(db, { userId, id: a.id, recordId: null });
+
+    const sport = await listOpenTodosForDomains(db, { userId, domains: ['sport'] });
+    expect(sport).toHaveLength(0); // A 已完成
+
+    const reading = await listOpenTodosForDomains(db, { userId, domains: ['reading'] });
+    expect(reading.map((t) => t.title)).toEqual(['阅读 B']);
+  });
+
+  it('多个模块一起取', async () => {
+    await addTodo(db, { userId, title: 'A', domain: 'sport' });
+    await addTodo(db, { userId, title: 'B', domain: 'state' });
+    await addTodo(db, { userId, title: 'C', domain: 'reading' });
+    const list = await listOpenTodosForDomains(db, {
+      userId,
+      domains: ['sport', 'state'],
+    });
+    expect(list.map((t) => t.title).sort()).toEqual(['A', 'B']);
+  });
+});
+
+describe('完成时写哪条记录', () => {
+  function deps() {
+    return {
+      db,
+      userId,
+      add: async (input: {
+        domain: Domain;
+        kind: string;
+        occurredAt: Date;
+        title: string;
+        payload: Record<string, unknown>;
+        note?: string | null;
+      }) => (await insertRecord(db, { userId, ...input })).id,
+      refresh: async () => {},
+    };
+  }
+
+  async function makeTodo(over: {
+    domain?: string | null;
+    kind?: string | null;
+    payload?: Record<string, unknown>;
+    title?: string;
+    note?: string | null;
+  }) {
+    const { id } = await addTodo(db, { userId, title: over.title ?? '练肩', ...over });
+    const [t] = (await listTodos(db, { userId })).filter((x) => x.id === id);
+    return t;
+  }
+
+  it('挂了模块 → 写那个域的记录，预填字段带进去', async () => {
+    const t = await makeTodo({
+      domain: 'sport',
+      kind: 'lift',
+      payload: { durationMin: 40 },
+    });
+    await completeTodo(deps(), t);
+
+    const rows = await listRecords(db, { userId });
+    expect(rows).toHaveLength(1);
+    expect(rows[0].domain).toBe('sport');
+    expect(rows[0].kind).toBe('lift');
+    expect(rows[0].payload).toMatchObject({ title: '练肩', durationMin: 40 });
+  });
+
+  it('没挂模块 → 仍然写 goal / habit_checkin', async () => {
+    const t = await makeTodo({});
+    await completeTodo(deps(), t);
+
+    const rows = await listRecords(db, { userId });
+    expect(rows[0].domain).toBe('goal');
+    expect(rows[0].kind).toBe('habit_checkin');
+    expect(rows[0].payload).toMatchObject({ goalType: 'habit', cadence: 'once' });
+  });
+
+  it('kind 不在这个域里 → 退回该域第一个', () => {
+    const t = { domain: 'sport', kind: '不存在的类型' } as never;
+    expect(recordTargetFor(t)).toEqual({ domain: 'sport', kind: 'run' });
+  });
+
+  it('payload 里的预填优先于默认值', () => {
+    const t = { domain: null, title: 'X', payload: { cadence: 'daily' } } as never;
+    expect(payloadFor(t)).toMatchObject({ title: 'X', cadence: 'daily', goalType: 'habit' });
+  });
+
+  it('完成后再撤销：记录软删、待办回到未完成', async () => {
+    const t = await makeTodo({ domain: 'sport', kind: 'run' });
+    await completeTodo(deps(), t);
+
+    const done = (await listTodos(db, { userId }))[0];
+    expect(done.record_id).not.toBeNull();
+
+    await undoTodo(deps(), done);
+    const back = (await listTodos(db, { userId }))[0];
+    expect(back.done_at).toBeNull();
+    expect(back.record_id).toBeNull();
+    expect(await listRecords(db, { userId })).toHaveLength(0);
   });
 });
