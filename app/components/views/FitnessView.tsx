@@ -440,15 +440,15 @@ function WeightSpark({ values }: { values: Array<{ v: number }> }) {
     >
       <defs>
         <linearGradient id="wfill" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#1F6F5C" stopOpacity=".22" />
-          <stop offset="1" stopColor="#1F6F5C" stopOpacity="0" />
+          <stop offset="0" stopColor="#5FC7A7" stopOpacity=".22" />
+          <stop offset="1" stopColor="#5FC7A7" stopOpacity="0" />
         </linearGradient>
         <linearGradient id="wline" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0" stopColor="#1F6F5C" />
-          <stop offset="1" stopColor="#B07C24" />
+          <stop offset="0" stopColor="#5FC7A7" />
+          <stop offset="1" stopColor="#C9A464" />
         </linearGradient>
       </defs>
-      <g stroke="rgba(52,44,30,.06)" strokeWidth="1">
+      <g stroke="rgba(203,224,214,.06)" strokeWidth="1">
         <line x1="0" y1="24" x2={W} y2="24" />
         <line x1="0" y1="52" x2={W} y2="52" />
         <line x1="0" y1="80" x2={W} y2="80" />
@@ -462,7 +462,7 @@ function WeightSpark({ values }: { values: Array<{ v: number }> }) {
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <circle cx={last[0]} cy={last[1]} r="3.5" fill="#B07C24" />
+      <circle cx={last[0]} cy={last[1]} r="3.5" fill="#C9A464" />
     </svg>
   );
 }

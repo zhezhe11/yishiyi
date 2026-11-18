@@ -137,7 +137,7 @@ export default function CitiesView() {
               已到访 {view.onMapCount}
             </span>
             <span className="lg">
-              <i style={{ background: 'rgba(52,44,30,.2)' }} />
+              <i style={{ background: 'rgba(203,224,214,.2)' }} />
               未点亮 {CITY_POINTS.length - view.onMapCount}
             </span>
             <span style={{ marginLeft: 'auto' }}>滚轮缩放 / 拖拽平移</span>

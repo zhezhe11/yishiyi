@@ -185,7 +185,7 @@ function RecordDetail({ id, onClose }: { id: string; onClose: () => void }) {
         <>
           <button
             className="btn btn-sm"
-            style={{ color: 'var(--red)', borderColor: 'rgba(180,72,60,.3)' }}
+            style={{ color: 'var(--red)', borderColor: 'rgba(228,115,106,.3)' }}
             onClick={() => (confirmDelete ? void remove() : setConfirmDelete(true))}
             disabled={busy}
           >

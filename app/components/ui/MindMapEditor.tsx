@@ -336,7 +336,7 @@ export function MindMapEditor({
         >
           <defs>
             <linearGradient id="mmLinkGrad" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0" stopColor="rgba(31,111,92,.55)" />
+              <stop offset="0" stopColor="rgba(95,199,167,.55)" />
               <stop offset="1" stopColor="rgba(74,124,99,.4)" />
             </linearGradient>
           </defs>
@@ -395,7 +395,7 @@ export function MindMapEditor({
                         isDragOver
                           ? 'rgba(176,124,36,.85)'
                           : isSelected
-                            ? 'rgba(31,111,92,.9)'
+                            ? 'rgba(95,199,167,.9)'
                             : depthStyle.stroke
                       }
                       strokeWidth={isSelected || isDragOver ? 1.8 : 1}
@@ -426,15 +426,15 @@ export function MindMapEditor({
                       >
                         <circle
                           r={7}
-                          fill="#FFFDF8"
-                          stroke={isCollapsed ? 'rgba(31,111,92,.55)' : 'rgba(31,111,92,.28)'}
+                          fill="#121715"
+                          stroke={isCollapsed ? 'rgba(95,199,167,.55)' : 'rgba(95,199,167,.28)'}
                         />
                         <text
                           y={3}
                           textAnchor="middle"
                           fontSize={8.5}
                           fontFamily="var(--mono)"
-                          fill="#1F6F5C"
+                          fill="#5FC7A7"
                           pointerEvents="none"
                         >
                           {isCollapsed ? childCount : '−'}
@@ -466,14 +466,14 @@ export function MindMapEditor({
                             width: '100%',
                             height: '100%',
                             boxSizing: 'border-box',
-                            border: '1px solid rgba(31,111,92,.7)',
+                            border: '1px solid rgba(95,199,167,.7)',
                             borderRadius: depthStyle.r,
                             padding: '0 6px',
                             fontFamily: 'inherit',
                             fontSize: n.depth === 0 ? 11 : 10,
                             textAlign: 'center',
                             outline: 'none',
-                            background: '#FFFDF8',
+                            background: '#121715',
                           }}
                         />
                       </foreignObject>
@@ -510,10 +510,10 @@ export function MindMapEditor({
 
 function styleForDepth(depth: number) {
   if (depth === 0) {
-    return { fill: 'rgba(31,111,92,.16)', stroke: 'rgba(31,111,92,.45)', text: '#142033', r: 8 };
+    return { fill: 'rgba(95,199,167,.16)', stroke: 'rgba(95,199,167,.45)', text: '#E7ECE8', r: 8 };
   }
   if (depth === 1) {
-    return { fill: '#FFFDF8', stroke: 'rgba(52,44,30,.14)', text: '#39465C', r: 7 };
+    return { fill: '#121715', stroke: 'rgba(203,224,214,.14)', text: '#A6B1AB', r: 7 };
   }
-  return { fill: 'rgba(74,124,99,.08)', stroke: 'rgba(74,124,99,.25)', text: '#2F6B52', r: 6 };
+  return { fill: 'rgba(95,199,167,.08)', stroke: 'rgba(95,199,167,.25)', text: '#8BDCC1', r: 6 };
 }

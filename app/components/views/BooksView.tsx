@@ -148,7 +148,7 @@ export default function BooksView() {
       <div className="goal-card" style={{ marginBottom: 18 }}>
         <div className="ring">
           <svg width="60" height="60" aria-hidden="true">
-            <circle cx="30" cy="30" r="25" fill="none" stroke="rgba(52,44,30,.09)" strokeWidth={5} />
+            <circle cx="30" cy="30" r="25" fill="none" stroke="rgba(203,224,214,.09)" strokeWidth={5} />
             <circle
               cx="30"
               cy="30"
@@ -315,7 +315,7 @@ export default function BooksView() {
                     {a.name}
                   </span>
                   <div
-                    style={{ width: 84, height: 4, borderRadius: 2, background: 'rgba(52,44,30,.07)' }}
+                    style={{ width: 84, height: 4, borderRadius: 2, background: 'rgba(203,224,214,.07)' }}
                   >
                     <i
                       style={{

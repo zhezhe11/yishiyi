@@ -57,7 +57,7 @@ a {
   --serif: "Songti SC", "Source Han Serif SC", "Noto Serif SC", Georgia,
     "SimSun", serif;
   --green-deep: #155445;
-  --green-lit: #6fc3a3;
+  --green-lit: #5FC7A7;
 }
 
 /* AI 助手的会话列表：窄屏收窄，但不隐藏 —— 它本身就是要能被删除的界面 */
@@ -221,11 +221,11 @@ a {
   color: rgba(207, 227, 218, 0.5);
 }
 .eaxis-readout b {
-  color: #8fd9bc;
+  color: #8BDCC1;
   font-weight: 500;
   margin-left: 4px;
 }
-.eaxis-readout b.major { color: #f0b45a; }
+.eaxis-readout b.major { color: #C9A464; }
 .eaxis-readout i { font-style: normal; opacity: 0.55; margin-left: 6px; }
 .eaxis-readout .hintline { margin-left: auto; opacity: 0.55; }
 .eaxis-btn {
@@ -234,7 +234,7 @@ a {
   padding: 2px 9px;
   font-family: var(--mono);
   font-size: 9.5px;
-  color: #8fd9bc;
+  color: #8BDCC1;
   background: rgba(111, 195, 163, 0.06);
   transition: all 0.16s var(--ease);
   cursor: pointer;
@@ -254,7 +254,7 @@ a {
 .eaxis-card .d {
   font-family: var(--mono);
   font-size: 10px;
-  color: #8fd9bc;
+  color: #8BDCC1;
   display: flex;
   gap: 10px;
   align-items: center;
@@ -274,7 +274,7 @@ a {
   padding: 1px 7px;
   border-radius: 4px;
   border: 1px solid rgba(111, 195, 163, 0.3);
-  color: #8fd9bc;
+  color: #8BDCC1;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -641,7 +641,7 @@ a {
 }
 
 .ai-av.done {
-  background: linear-gradient(150deg, #4a7c63 0%, #3e6f58 70%, #6fc3a3 100%);
+  background: linear-gradient(150deg, #4a7c63 0%, #3e6f58 70%, #5FC7A7 100%);
 }
 
 .ai-records {

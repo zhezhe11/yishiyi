@@ -85,7 +85,7 @@ export default function GoalView() {
                     style={{
                       width: `${g.progress}%`,
                       height: '100%',
-                      background: 'linear-gradient(90deg,#1F6F5C,#4A7C63)',
+                      background: 'linear-gradient(90deg,var(--blue),var(--green))',
                     }}
                   />
                 </div>

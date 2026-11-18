@@ -3,7 +3,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { AiProvider, CompareProvider } from '@/components/compare/CompareContext';
@@ -37,15 +37,26 @@ const NAV: NavEntry[] = [
 ];
 
 const GROUP_LABEL: Record<NavGroup, string> = {
-  workspace: 'Workspace',
-  intelligence: 'Intelligence',
-  system: 'System',
+  workspace: '工作台',
+  intelligence: '分析',
+  system: '系统',
 };
+
+const TAB_NAV: { href: string; label: string; icon: IconName }[] = [
+  { href: '/', label: '总览', icon: 'grid' },
+  { href: '/records', label: '记录', icon: 'list' },
+  { href: '/ai', label: '智能', icon: 'sparkle' },
+  { href: '/digest', label: '日报', icon: 'inbox' },
+  { href: '/settings', label: '设置', icon: 'settings' },
+];
 
 export function Shell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const [moreOpen, setMoreOpen] = useState(false);
 
   const current = NAV.find((n) => n.href === pathname) ?? NAV[0];
+  const secondary = NAV.filter((n) => !TAB_NAV.some((t) => t.href === n.href));
+  const moreActive = secondary.some((n) => n.href === pathname);
 
   return (
     <div className="app">
@@ -99,6 +110,61 @@ export function Shell({ children }: { children: ReactNode }) {
           </div>
         </div>
       </div>
+
+      <nav className="mobile-tabbar" aria-label="移动端导航">
+        {TAB_NAV.map((item) => (
+          <Link
+            key={item.href}
+            href={item.href}
+            className={pathname === item.href ? 'on' : undefined}
+          >
+            <Icon name={item.icon} />
+            <span>{item.label}</span>
+          </Link>
+        ))}
+        <button
+          type="button"
+          className={moreActive || moreOpen ? 'on' : undefined}
+          aria-expanded={moreOpen}
+          aria-label="更多页面"
+          onClick={() => setMoreOpen((v) => !v)}
+        >
+          <Icon name="folder" />
+          <span>更多</span>
+        </button>
+      </nav>
+
+      {moreOpen && (
+        <div className="mobile-sheet" role="dialog" aria-label="全部页面">
+          <button
+            type="button"
+            className="mobile-sheet-scrim"
+            aria-label="关闭全部页面"
+            onClick={() => setMoreOpen(false)}
+          />
+          <div className="mobile-sheet-panel">
+            <div className="mobile-sheet-h">
+              <b>全部页面</b>
+              <button type="button" onClick={() => setMoreOpen(false)}>
+                关闭
+              </button>
+            </div>
+            <div className="mobile-sheet-grid">
+              {secondary.map((item) => (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={pathname === item.href ? 'on' : undefined}
+                  onClick={() => setMoreOpen(false)}
+                >
+                  <Icon name={item.icon} />
+                  <span>{item.label}</span>
+                </Link>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -108,7 +174,6 @@ function NavLink({ item, active }: { item: NavEntry; active: boolean }) {
     <Link href={item.href} className={`nav-item${active ? ' active' : ''}`}>
       <Icon name={item.icon} />
       <span>{item.label}</span>
-      <i className="dot">{item.no}</i>
     </Link>
   );
 }

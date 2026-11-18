@@ -22,14 +22,14 @@ import { fetchFeed } from '@/lib/feeds/fetch';
 import { downloadText } from '@/lib/local/export';
 
 const DOTS = [
-  '#1F6F5C',
-  '#4A7C63',
-  '#B07C24',
-  '#B4483C',
-  '#4F5FA8',
-  '#C2703A',
-  '#7C63D8',
-  '#C06CA8',
+  '#5FC7A7',
+  '#5FB8E8',
+  '#E6B45F',
+  '#E4736A',
+  '#A8AEE8',
+  '#F09A62',
+  '#B79CFF',
+  '#F092BC',
 ];
 
 export function DigestView() {
@@ -454,7 +454,7 @@ export function DigestView() {
             lineHeight: 1.7,
             padding: '9px 12px',
             borderRadius: 8,
-            background: 'rgba(74,124,99,.06)',
+            background: 'rgba(95,199,167,.06)',
             marginBottom: 14,
           }}
         >
@@ -490,8 +490,8 @@ export function DigestView() {
                 width: 30,
                 height: 26,
                 borderRadius: 6,
-                border: `1px solid ${relevance === n ? 'rgba(31,111,92,.5)' : 'var(--line)'}`,
-                background: relevance === n ? 'rgba(74,124,99,.1)' : '#FFFDF8',
+                border: `1px solid ${relevance === n ? 'rgba(95,199,167,.5)' : 'var(--line)'}`,
+                background: relevance === n ? 'rgba(95,199,167,.1)' : 'var(--bg-elev)',
                 color: 'var(--txt-2)',
                 fontSize: 11.5,
                 cursor: 'pointer',

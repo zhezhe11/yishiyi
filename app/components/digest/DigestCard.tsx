@@ -6,7 +6,7 @@ import { Icon } from '@/components/ui/Icon';
 import { useDigest } from './useDigest';
 import type { FeedItemRow, InterestRow } from '@/lib/db/feeds';
 
-const DOTS = ['#1F6F5C', '#4A7C63', '#B07C24', '#B4483C', '#4F5FA8', '#C2703A', '#7C63D8', '#C06CA8'];
+const DOTS = ['#5FC7A7', '#5FB8E8', '#E6B45F', '#E4736A', '#A8AEE8', '#F09A62', '#B79CFF', '#F092BC'];
 
 /** 首页的日报预览 —— 每个领域两条 */
 export function DigestCard() {
@@ -17,7 +17,6 @@ export function DigestCard() {
       <div className="card pad">
         <div className="card-h" style={{ marginBottom: 10 }}>
           <h3>日报</h3>
-          <span className="sub">DAILY</span>
           <div className="right">
             <Link href="/digest" className="link">
               去设置 →
@@ -37,7 +36,6 @@ export function DigestCard() {
     <div className="card pad">
       <div className="card-h" style={{ marginBottom: 12 }}>
         <h3>日报</h3>
-        <span className="sub">DAILY</span>
         <div className="right">
           <Link href="/digest" className="link">
             全部 →

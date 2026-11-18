@@ -190,19 +190,19 @@ export function CityMap({ visited }: { visited: VisitedCity[] }) {
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="城市足迹地图">
         <defs>
           <radialGradient id="dotGlow">
-            <stop offset="0" stopColor="#4A7C63" stopOpacity=".45" />
-            <stop offset="1" stopColor="#4A7C63" stopOpacity="0" />
+            <stop offset="0" stopColor="#5FC7A7" stopOpacity=".45" />
+            <stop offset="1" stopColor="#5FC7A7" stopOpacity="0" />
           </radialGradient>
         </defs>
 
-        <g stroke="rgba(52,44,30,.055)" strokeWidth="1">
+        <g stroke="rgba(203,224,214,.055)" strokeWidth="1">
           {gridLines.map((l, i) => (
             <line key={i} x1={l.x1} y1={l.y1} x2={l.x2} y2={l.y2} />
           ))}
         </g>
 
         {/* 未点亮 */}
-        <g fill="rgba(52,44,30,.16)">
+        <g fill="rgba(203,224,214,.16)">
           {CITY_POINTS.map((c) => {
             if (visitedMap.has(c.name)) return null;
             const [x, y] = project(c);
@@ -234,8 +234,8 @@ export function CityMap({ visited }: { visited: VisitedCity[] }) {
                 onMouseLeave={() => setTip(null)}
               >
                 <circle cx={x} cy={y} r={14 * dotScale} fill="url(#dotGlow)" />
-                <circle cx={x} cy={y} r={4.4 * dotScale} fill="#2F6B52" />
-                <circle cx={x} cy={y} r={1.6 * dotScale} fill="#FFFDF8" />
+                <circle cx={x} cy={y} r={4.4 * dotScale} fill="#5FC7A7" />
+                <circle cx={x} cy={y} r={1.6 * dotScale} fill="#0A0D0C" />
               </g>
             );
           })}
@@ -244,7 +244,7 @@ export function CityMap({ visited }: { visited: VisitedCity[] }) {
         <g
           fontFamily='Inter,"PingFang SC","Microsoft YaHei",sans-serif'
           fontSize={fontSize}
-          fill="#5C5A4E"
+          fill="#A6B1AB"
           pointerEvents="none"
         >
           {labels.map((l) => (

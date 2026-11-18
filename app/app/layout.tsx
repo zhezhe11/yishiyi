@@ -6,6 +6,7 @@ import { Shell } from '@/components/shell/Shell';
 
 import './design.css';
 import './globals.css';
+import './theme-dark.css';
 
 export const metadata: Metadata = {
   title: '壹时一 · GROWTH.OS',
@@ -13,7 +14,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#FAF7F1',
+  themeColor: '#0A0D0C',
   width: 'device-width',
   initialScale: 1,
 };

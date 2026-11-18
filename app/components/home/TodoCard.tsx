@@ -154,7 +154,6 @@ export function TodoCard() {
     <div className="card pad">
       <div className="card-h" style={{ marginBottom: 12 }}>
         <h3>待办</h3>
-        <span className="sub">TODO</span>
         <div className="right" style={{ display: 'flex', gap: 8 }}>
           <span className="badge b-gray">
             未完成 {list.filter((t) => !t.done_at).length}

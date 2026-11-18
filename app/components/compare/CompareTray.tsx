@@ -137,9 +137,9 @@ export function CompareTray() {
         right: 0,
         bottom: 0,
         zIndex: 40,
-        background: 'rgba(255,253,248,.97)',
+        background: 'rgba(18,23,21,.97)',
         borderTop: '1px solid var(--line-2)',
-        boxShadow: '0 -14px 34px -26px rgba(52,44,30,.75)',
+        boxShadow: '0 -14px 34px -26px rgba(0,0,0,.85)',
         backdropFilter: 'blur(10px)',
         padding: '12px 24px 16px',
       }}

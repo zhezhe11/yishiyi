@@ -146,7 +146,7 @@ export function Swimlane({ records, days, order = DEFAULT_ORDER }: SwimlaneProps
         }}
       >
         {/* 时间刻度线 */}
-        <g stroke="rgba(52,44,30,.07)" strokeWidth="1">
+        <g stroke="rgba(203,224,214,.07)" strokeWidth="1">
           {ticks.map((t, i) => (
             <line key={i} x1={t.x} y1={10} x2={t.x} y2={H - 8} />
           ))}
@@ -172,7 +172,7 @@ export function Swimlane({ records, days, order = DEFAULT_ORDER }: SwimlaneProps
                 y1={y}
                 x2={W - RIGHT}
                 y2={y}
-                stroke="rgba(52,44,30,.05)"
+                stroke="rgba(203,224,214,.05)"
                 strokeWidth="1"
               />
               {lane.rows.map((r) => {
@@ -213,8 +213,8 @@ export function Swimlane({ records, days, order = DEFAULT_ORDER }: SwimlaneProps
             y={8}
             width={Math.max(1, xOf(Math.max(range.from, range.to)) - xOf(Math.min(range.from, range.to)))}
             height={H - 18}
-            fill="rgba(31,111,92,.10)"
-            stroke="rgba(31,111,92,.45)"
+            fill="rgba(95,199,167,.10)"
+            stroke="rgba(95,199,167,.45)"
             strokeWidth="1"
             pointerEvents="none"
           />

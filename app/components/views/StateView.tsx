@@ -164,7 +164,7 @@ export default function StateView() {
                       borderRadius: 3,
                       background:
                         v === null
-                          ? 'rgba(52,44,30,.05)'
+                          ? 'rgba(203,224,214,.05)'
                           : `color-mix(in srgb, ${b.color} ${Math.round(
                               18 + (v / b.max) * 72,
                             )}%, transparent)`,
@@ -300,9 +300,9 @@ function buildView(records: RecordRow[]) {
       : Math.round((avg(lastWeek)! - avg(prevWeek)!) * 10) / 10;
 
   const bands: Band[] = [
-    { key: 'sleep', label: '睡眠', color: '#1F6F5C', values: sleep, max: 9, avg: avg(sleep) },
-    { key: 'mood', label: '情绪', color: '#B07C24', values: mood, max: 5, avg: avg(mood) },
-    { key: 'energy', label: '精力', color: '#4A7C63', values: energy, max: 5, avg: avg(energy) },
+    { key: 'sleep', label: '睡眠', color: '#5FC7A7', values: sleep, max: 9, avg: avg(sleep) },
+    { key: 'mood', label: '情绪', color: '#C9A464', values: mood, max: 5, avg: avg(mood) },
+    { key: 'energy', label: '精力', color: '#5DC79A', values: energy, max: 5, avg: avg(energy) },
   ];
 
   const daySet = new Set(state.map((r) => startOfDay(occurredAt(r)).getTime()));

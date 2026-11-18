@@ -65,7 +65,7 @@ export function SkillNetwork({
         role="img"
         aria-label="技能关系网络图"
       >
-        <g stroke="rgba(52,44,30,.13)" strokeWidth="1">
+        <g stroke="rgba(203,224,214,.13)" strokeWidth="1">
           {edges.map((e, i) => {
             const pa = layout.get(e.a);
             const pb = layout.get(e.b);
@@ -78,7 +78,7 @@ export function SkillNetwork({
                 y1={pa.y}
                 x2={pb.x}
                 y2={pb.y}
-                stroke={active ? 'rgba(31,111,92,.55)' : 'rgba(52,44,30,.13)'}
+                stroke={active ? 'rgba(95,199,167,.55)' : 'rgba(203,224,214,.13)'}
                 strokeWidth={1 + e.weight}
               />
             );
@@ -101,8 +101,8 @@ export function SkillNetwork({
                 cx={p.x}
                 cy={p.y}
                 r={r + (on ? 3 : 0)}
-                fill={n.category === 'soft' ? 'rgba(176,124,36,.16)' : 'rgba(31,111,92,.16)'}
-                stroke={n.category === 'soft' ? 'rgba(176,124,36,.55)' : 'rgba(31,111,92,.55)'}
+                fill={n.category === 'soft' ? 'rgba(201,164,100,.16)' : 'rgba(95,199,167,.16)'}
+                stroke={n.category === 'soft' ? 'rgba(201,164,100,.55)' : 'rgba(95,199,167,.55)'}
                 strokeWidth={1.4}
                 style={{ transition: 'r .16s cubic-bezier(.22,.61,.36,1)' }}
               />

@@ -405,7 +405,7 @@ export default function AiView() {
           flexDirection: 'column',
           border: '1px solid var(--line)',
           borderRadius: 'var(--r-md)',
-          background: '#FFFDF8',
+          background: '#121715',
           overflow: 'hidden',
         }}
       >

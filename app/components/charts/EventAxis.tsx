@@ -38,15 +38,15 @@ const AXIS_Y = 118;
 const MIN_SPAN = 3 * 86_400_000;
 const DAY = 86_400_000;
 
-const ACCENT = '#6FC3A3';
-const ACCENT_DIM = 'rgba(111,195,163,.30)';
+const ACCENT = '#5FC7A7';
+const ACCENT_DIM = 'rgba(95,199,167,.30)';
 const INK = 'rgba(207,227,218,.92)';
 const INK_DIM = 'rgba(207,227,218,.48)';
 
 /** 底噪点：按轨道着色，其余记录统一用一个中性色 */
 const MINOR_COLOR: Record<string, string> = {
   student: 'rgba(120,170,235,.5)',
-  career: 'rgba(111,195,163,.42)',
+  career: 'rgba(95,199,167,.42)',
   mixed: 'rgba(200,215,208,.26)',
 };
 
@@ -284,7 +284,7 @@ export function EventAxis({ events, onSelect }: EventAxisProps) {
         </defs>
 
         {/* 年份竖线 */}
-        <g stroke="rgba(111,195,163,.10)" strokeWidth="1">
+        <g stroke="rgba(95,199,167,.10)" strokeWidth="1">
           {ticks.map((t, i) => (
             <line key={i} x1={t.x} y1={16} x2={t.x} y2={AXIS_Y + 18} />
           ))}
@@ -307,7 +307,7 @@ export function EventAxis({ events, onSelect }: EventAxisProps) {
               y1={14}
               x2={cursor.x}
               y2={AXIS_Y + 18}
-              stroke="rgba(111,195,163,.30)"
+              stroke="rgba(95,199,167,.30)"
               strokeWidth="1"
               strokeDasharray="2 3"
             />
@@ -318,7 +318,7 @@ export function EventAxis({ events, onSelect }: EventAxisProps) {
               height="15"
               rx="3"
               fill="rgba(10,20,18,.9)"
-              stroke="rgba(111,195,163,.28)"
+              stroke="rgba(95,199,167,.28)"
             />
             <text
               x={Math.min(Math.max(cursor.x, 46), W - 46)}
@@ -343,14 +343,14 @@ export function EventAxis({ events, onSelect }: EventAxisProps) {
               y={AXIS_Y - 12}
               width={Math.max(1, xOf(longest.to) - xOf(longest.from))}
               height="24"
-              fill="rgba(240,180,90,.07)"
+              fill="rgba(201,164,100,.07)"
             />
             <line
               x1={xOf(longest.from)}
               y1={AXIS_Y - 12}
               x2={xOf(longest.to)}
               y2={AXIS_Y + 12}
-              stroke="rgba(240,180,90,.45)"
+              stroke="rgba(201,164,100,.45)"
               strokeWidth="1"
               strokeDasharray="3 3"
             />
@@ -359,7 +359,7 @@ export function EventAxis({ events, onSelect }: EventAxisProps) {
               y={AXIS_Y + 52}
               textAnchor="middle"
               fontSize="9"
-              fill="rgba(240,180,90,.85)"
+              fill="rgba(201,164,100,.85)"
               fontFamily="var(--mono)"
             >
               {`空档 ${longest.days} 天`}
@@ -420,7 +420,7 @@ export function EventAxis({ events, onSelect }: EventAxisProps) {
                   height="17"
                   rx="4"
                   fill="rgba(10,22,19,.92)"
-                  stroke={on ? 'rgba(111,195,163,.85)' : 'rgba(111,195,163,.30)'}
+                  stroke={on ? 'rgba(95,199,167,.85)' : 'rgba(95,199,167,.30)'}
                 />
                 <text
                   x={Math.min(Math.max(x, 76), W - 76)}
@@ -442,7 +442,7 @@ export function EventAxis({ events, onSelect }: EventAxisProps) {
                   height="9.2"
                   rx="1.2"
                   transform="rotate(45)"
-                  fill={on ? ACCENT : 'rgba(111,195,163,.85)'}
+                  fill={on ? ACCENT : 'rgba(95,199,167,.85)'}
                   stroke="rgba(10,22,19,.9)"
                   strokeWidth="1"
                 />
@@ -514,7 +514,7 @@ export function EventAxis({ events, onSelect }: EventAxisProps) {
           MAJOR <b className="major">{majors.length}</b>
         </span>
         <span className="eaxis-legend">
-          <i style={{ background: 'rgba(111,195,163,.9)' }} />
+          <i style={{ background: 'rgba(95,199,167,.9)' }} />
           学生轨
           <i style={{ background: 'rgba(120,170,235,.8)' }} />
           职场轨

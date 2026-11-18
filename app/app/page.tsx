@@ -149,7 +149,7 @@ export default function OverviewPage() {
       </div>
 
       <div className="section-title">
-        Modules <span className="link">管理模块 →</span>
+        模块 <span className="link">管理模块 →</span>
       </div>
       <div className="mods">
         {view.modules.map((m) => (
@@ -168,7 +168,7 @@ export default function OverviewPage() {
       </div>
 
       <div className="section-title">
-        Recent <span className="link">全部活动 →</span>
+        最近活动 <span className="link">全部活动 →</span>
       </div>
       <div className="card pad" style={{ padding: '8px 6px' }}>
         <div className="acts">

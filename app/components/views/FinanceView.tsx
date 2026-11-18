@@ -139,7 +139,7 @@ export default function FinanceView() {
                     style={{
                       width: 14,
                       height: `${Math.max(2, (m.income / view.maxMonth) * 100)}%`,
-                      background: 'linear-gradient(180deg,#1F6F5C,#155445)',
+                      background: 'linear-gradient(180deg,var(--blue),var(--green-deep))',
                       borderRadius: '3px 3px 0 0',
                     }}
                   />
@@ -148,7 +148,7 @@ export default function FinanceView() {
                     style={{
                       width: 14,
                       height: `${Math.max(2, (m.expense / view.maxMonth) * 100)}%`,
-                      background: 'linear-gradient(180deg,#B4483C,#8f3429)',
+                      background: 'linear-gradient(180deg,var(--red),#8f3429)',
                       borderRadius: '3px 3px 0 0',
                     }}
                   />
