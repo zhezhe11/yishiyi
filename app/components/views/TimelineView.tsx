@@ -90,7 +90,6 @@ export default function TimelineView() {
           <div className="card pad" style={{ marginBottom: 18 }}>
             <div className="card-h" style={{ marginBottom: 10 }}>
               <h3>大事件轴</h3>
-              <span className="sub">EVENT AXIS</span>
               <div className="right">
                 <span className="badge b-gray">按住拖动可以平移 · 滚轮缩放</span>
               </div>

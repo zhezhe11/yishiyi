@@ -9,6 +9,7 @@ import { Icon, type IconName } from '@/components/ui/Icon';
 import { AiProvider, CompareProvider } from '@/components/compare/CompareContext';
 import { CompareTray } from '@/components/compare/CompareTray';
 import { RecordDetailProvider } from '@/components/record/RecordDetail';
+import { useStore } from '@/lib/local/store';
 
 interface NavEntry {
   href: string;
@@ -52,6 +53,7 @@ const TAB_NAV: { href: string; label: string; icon: IconName }[] = [
 
 export function Shell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const { status, error } = useStore();
   const [moreOpen, setMoreOpen] = useState(false);
 
   const current = NAV.find((n) => n.href === pathname) ?? NAV[0];
@@ -102,7 +104,16 @@ export function Shell({ children }: { children: ReactNode }) {
             <AiProvider>
               <CompareProvider>
                 <RecordDetailProvider>
-                  <section className="view active">{children}</section>
+                  <section className="view active">
+                    {/* 数据库就绪前统一给骨架，而不是每页各自闪一个「正在打开数据库」标题 ——
+                        骨架和真实布局同形，就绪时内容是「填进来」而不是「跳出来」 */}
+                    {status === 'loading' ? <PageSkeleton /> : null}
+                    {status === 'error' ? <DbError message={error} /> : null}
+                    {/* 页面始终挂着（Next 要能渲染到这一段），只是就绪前不显示 */}
+                    <div style={{ display: status === 'ready' ? 'contents' : 'none' }}>
+                      {children}
+                    </div>
+                  </section>
                   <CompareTray />
                 </RecordDetailProvider>
               </CompareProvider>
@@ -175,5 +186,35 @@ function NavLink({ item, active }: { item: NavEntry; active: boolean }) {
       <Icon name={item.icon} />
       <span>{item.label}</span>
     </Link>
+  );
+}
+function PageSkeleton() {
+  return (
+    <div className="skel" aria-busy="true" aria-label="正在载入">
+      <div className="skel-head">
+        <i style={{ width: 180, height: 22 }} />
+        <i style={{ width: 260, height: 12 }} />
+      </div>
+      <div className="skel-card" style={{ height: 188 }} />
+      <div className="skel-row">
+        <div className="skel-card" style={{ height: 132 }} />
+        <div className="skel-card" style={{ height: 132 }} />
+      </div>
+      <div className="skel-card" style={{ height: 220 }} />
+    </div>
+  );
+}
+
+function DbError({ message }: { message?: string }) {
+  return (
+    <div className="page-head">
+      <div>
+        <h1>数据库打不开</h1>
+        <p>
+          可能是浏览器禁用了 IndexedDB，无痕模式下也会这样。
+          {message ? <span style={{ display: 'block', marginTop: 6 }}>{message}</span> : null}
+        </p>
+      </div>
+    </div>
   );
 }

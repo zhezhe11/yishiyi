@@ -229,7 +229,6 @@ function EntityDetail({
       <div className="card pad">
         <div className="card-h" style={{ marginBottom: 10 }}>
           <h3>提到它的记录</h3>
-          <span className="sub">BACKLINKS</span>
         </div>
 
         {list.length === 0 ? (
@@ -268,7 +267,6 @@ function EntityDetail({
         <div className="card pad" style={{ marginTop: 16 }}>
           <div className="card-h" style={{ marginBottom: 10 }}>
             <h3>它的邻居</h3>
-            <span className="sub">RELATED</span>
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
             {(related ?? []).map((e) => (

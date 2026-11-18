@@ -195,7 +195,6 @@ export default function LearningView() {
           <div className="card pad" style={{ padding: '16px 20px' }}>
             <div className="card-h">
               <h3>最近记录</h3>
-              <span className="sub">SORT · DATE DESC</span>
             </div>
             <div className="acts" style={{ margin: '0 -6px' }}>
               {view.practices.length === 0 ? (
@@ -237,11 +236,13 @@ export default function LearningView() {
           <div className="card pad">
             <div className="card-h" style={{ marginBottom: 10 }}>
               <h3>思维导图</h3>
-              <span className="sub">{tree ? `${countNodes(tree)} NODES` : 'EMPTY'}</span>
             </div>
 
             <div className="mm-toolbar" style={{ marginBottom: 8 }}>
-              <span className="mm-tip">{saved ? '已保存' : '有改动没保存'}</span>
+              <span className="mm-tip">
+                {tree ? `${countNodes(tree)} 个节点 · ` : ''}
+                {saved ? '已保存' : '有改动没保存'}
+              </span>
               <div className="mm-actions">
                 <button className="btn btn-sm" onClick={undo} disabled={past.length === 0} title="撤销（Ctrl/Cmd + Z）">
                   ↶
@@ -296,7 +297,6 @@ export default function LearningView() {
           <div className="card pad" style={{ marginBottom: 14 }}>
             <div className="card-h">
               <h3>技能网络</h3>
-              <span className="sub">SKILL GRAPH</span>
               <div className="right">
                 <span className="badge b-gray">
                   {view.graphNodes.length} 项 · {view.graphEdges.length} 条关系
@@ -396,7 +396,6 @@ export default function LearningView() {
       <Modal
         open={mdOpen}
         title="导入 Markdown"
-        sub="MARKDOWN"
         width={620}
         onClose={() => setMdOpen(false)}
         footer={

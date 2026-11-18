@@ -169,7 +169,6 @@ export default function ImportView() {
             <div className="card pad">
               <div className="card-h">
                 <h3>数据</h3>
-                <span className="sub">CSV</span>
                 <div className="right">
                   <label className="btn btn-sm" style={{ cursor: 'pointer' }}>
                     选择文件
@@ -208,7 +207,6 @@ export default function ImportView() {
             <div className="card pad">
               <div className="card-h">
                 <h3>映射</h3>
-                <span className="sub">COLUMNS</span>
               </div>
 
               <div className="row-2">
@@ -290,7 +288,6 @@ export default function ImportView() {
             <div className="card pad" style={{ marginTop: 16 }}>
               <div className="card-h">
                 <h3>预览</h3>
-                <span className="sub">PREVIEW</span>
                 <div className="right">
                   <span className="badge b-green">将导入 {parsed.stats.imported}</span>
                   <span className="badge b-gray">跳过 {parsed.stats.skipped}</span>
@@ -338,7 +335,6 @@ export default function ImportView() {
           <div className="card pad">
             <div className="card-h">
               <h3>导出包</h3>
-              <span className="sub">BACKUP</span>
               <div className="right">
                 <label className="btn btn-sm" style={{ cursor: 'pointer' }}>
                   选择文件
@@ -380,7 +376,6 @@ export default function ImportView() {
             <div className="card pad" style={{ marginTop: 16 }}>
               <div className="card-h">
                 <h3>预览</h3>
-                <span className="sub">PREVIEW</span>
                 <div className="right">
                   <span className="badge b-green">将导入 {backup.stats.imported}</span>
                   <span className="badge b-gray">跳过 {backup.stats.skipped}</span>
@@ -433,7 +428,7 @@ export default function ImportView() {
           <div className="card pad">
             <div className="card-h">
               <h3>GitHub</h3>
-              <span className="sub">PERSONAL ACCESS TOKEN</span>
+              <span className="sub">个人访问令牌</span>
             </div>
             <div className="row-2">
               <div>
@@ -471,7 +466,6 @@ export default function ImportView() {
             <div className="card pad" style={{ marginTop: 16 }}>
               <div className="card-h">
                 <h3>预览</h3>
-                <span className="sub">PREVIEW</span>
                 <div className="right">
                   <span className="badge b-green">仓库 {gh.stats.imported}</span>
                   <span className="badge b-blue">技能 {gh.entities.filter((e) => e.type === 'skill').length}</span>

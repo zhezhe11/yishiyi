@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { Modal } from './Modal';
 import { useToast } from './toast';
@@ -45,7 +45,15 @@ export function QuickAdd({
   onClose: () => void;
   initialDomain?: Domain;
 }) {
-  const { add } = useStore();
+  const { add, db, userId, refresh } = useStore();
+  const titleRef = useRef<HTMLInputElement | null>(null);
+
+  // 打开就能直接打字。触屏上不抢焦点 —— 键盘一弹起来，上面的模块选择就被挡住了
+  useEffect(() => {
+    if (!open || window.matchMedia('(pointer: coarse)').matches) return;
+    const t = window.setTimeout(() => titleRef.current?.focus({ preventScroll: true }), 30);
+    return () => window.clearTimeout(t);
+  }, [open]);
   const toast = useToast();
 
   const [domain, setDomain] = useState<Domain>(initialDomain);
@@ -102,8 +110,17 @@ export function QuickAdd({
 
     setBusy(true);
     try {
-      await add(record);
-      toast.show('已记录');
+      const id = await add(record);
+      // 记错了当场就能撤，不用去「全部记录」里翻出来删
+      toast.show(`已记进「${DOMAIN_META[domain].label}」`, {
+        label: '撤销',
+        run: () => {
+          if (!db || !userId) return;
+          void import('@/lib/db/records')
+            .then(({ softDeleteRecord }) => softDeleteRecord(db, { userId, id }))
+            .then(refresh);
+        },
+      });
       setTitle('');
       setNote('');
       setValues({});
@@ -120,7 +137,7 @@ export function QuickAdd({
       open={open}
       onClose={onClose}
       title="新建记录"
-      sub="QUICK ADD"
+      onSubmit={busy ? undefined : () => void submit()}
       footer={
         <>
           <div className="right">
@@ -183,7 +200,14 @@ export function QuickAdd({
         <input
           className="input"
           value={title}
+          ref={titleRef}
           onChange={(e) => setTitle(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.nativeEvent.isComposing && !busy) {
+              e.preventDefault();
+              void submit();
+            }
+          }}
           placeholder={placeholderFor(domain)}
         />
       </div>

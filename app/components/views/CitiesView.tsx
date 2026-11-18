@@ -219,7 +219,7 @@ export default function CitiesView() {
       </div>
 
       <div className="section-title">
-        City Albums <span className="link">全部 {view.cities.length} 座 →</span>
+        城市相册 <span className="section-count">共 {view.cities.length} 座</span>
       </div>
       <div className="cols-3">
         {view.albums.length === 0 ? (

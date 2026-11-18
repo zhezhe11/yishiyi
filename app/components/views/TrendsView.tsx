@@ -150,7 +150,7 @@ export default function TrendsView() {
       )}
 
       <div className="section-title">
-        Archive <span className="link">全部 {view.all.length} 条 →</span>
+        归档 <span className="section-count">共 {view.all.length} 条</span>
       </div>
       <div className="card" style={{ padding: '4px 16px' }}>
         {view.archive.length === 0 ? (

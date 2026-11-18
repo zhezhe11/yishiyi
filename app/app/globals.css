@@ -236,7 +236,7 @@ a {
   font-size: 9.5px;
   color: #8BDCC1;
   background: rgba(111, 195, 163, 0.06);
-  transition: all 0.16s var(--ease);
+  transition:0.16s var(--ease);transition-property:var(--t-props);
   cursor: pointer;
 }
 .eaxis-btn:hover {
@@ -507,7 +507,7 @@ a {
   background: #FFFDF8;
   color: #fff;
   cursor: pointer;
-  transition: all 0.16s var(--ease);
+  transition:0.16s var(--ease);transition-property:var(--t-props);
 }
 .todo-check.on {
   background: linear-gradient(135deg, var(--green), var(--blue));
@@ -571,7 +571,7 @@ a {
   background: rgba(31, 111, 92, 0.05);
   color: var(--txt);
   font-size: 12px;
-  transition: all 0.16s var(--ease);
+  transition:0.16s var(--ease);transition-property:var(--t-props);
 }
 .link-chip:hover {
   border-color: rgba(31, 111, 92, 0.45);
@@ -599,7 +599,7 @@ a {
   border: 1px solid var(--line);
   background: #FFFDF8;
   text-align: left;
-  transition: all 0.18s var(--ease);
+  transition:0.18s var(--ease);transition-property:var(--t-props);
   cursor: pointer;
 }
 .entity-card:hover {
@@ -632,7 +632,7 @@ a {
   padding: 2px 7px;
   color: var(--txt-3);
   border-right: 1px solid var(--line);
-  transition: all 0.16s var(--ease);
+  transition:0.16s var(--ease);transition-property:var(--t-props);
 }
 .ai-mode button:last-child { border-right: 0; }
 .ai-mode button.on {
@@ -688,7 +688,7 @@ a {
   border: 1px solid var(--line);
   font-size: 10px;
   color: var(--txt-3);
-  transition: all 0.16s var(--ease);
+  transition:0.16s var(--ease);transition-property:var(--t-props);
 }
 .ai-mic:hover:not(:disabled) {
   border-color: rgba(31, 111, 92, 0.4);
@@ -816,7 +816,7 @@ a {
   border-radius: 5px;
   padding: 1px 6px;
   cursor: pointer;
-  transition: all 0.16s var(--ease);
+  transition:0.16s var(--ease);transition-property:var(--t-props);
 }
 .note-node-chip:hover {
   background: rgba(31, 111, 92, 0.08);

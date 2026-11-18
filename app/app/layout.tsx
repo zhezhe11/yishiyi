@@ -7,6 +7,7 @@ import { Shell } from '@/components/shell/Shell';
 import './design.css';
 import './globals.css';
 import './theme-dark.css';
+import './polish.css';
 
 export const metadata: Metadata = {
   title: '壹时一 · GROWTH.OS',

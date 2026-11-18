@@ -7,7 +7,7 @@ import { useToast } from '@/components/ui/toast';
 import { useStore } from '@/lib/local/store';
 import { useAsyncData } from '@/lib/local/use-async';
 import { addTodo, listOpenTodosForDomains, type TodoRow } from '@/lib/db/todos';
-import { completeTodo, recordTargetFor } from '@/lib/local/todo-actions';
+import { completeTodo, recordTargetFor, undoTodo } from '@/lib/local/todo-actions';
 import { DOMAIN_KINDS, type Domain } from '@/lib/domain/types';
 import { DOMAIN_META } from '@/lib/local/presentation';
 import { kindLabel } from '@/lib/domain/kind-labels';
@@ -42,8 +42,17 @@ export function ModuleTodos({
     },
   );
 
-  const list = data ?? [];
+  // 勾掉的先从列表里拿走，落库在后台 —— 不用等两次写库 + 一次重读才看到变化
+  const [hidden, setHidden] = useState<Set<string>>(new Set());
+  const list = (data ?? []).filter((t) => !hidden.has(t.id));
   const reload = useCallback(() => setRev((n) => n + 1), []);
+  const setGone = (id: string, gone: boolean) =>
+    setHidden((prev) => {
+      const next = new Set(prev);
+      if (gone) next.add(id);
+      else next.delete(id);
+      return next;
+    });
 
   const deps = useMemo(() => (db && userId ? { db, userId, add, refresh } : null), [
     db,
@@ -67,9 +76,22 @@ export function ModuleTodos({
 
   async function complete(t: TodoRow) {
     if (!deps) return;
-    await completeTodo(deps, t);
-    const target = recordTargetFor(t);
-    toast.show(`完成，已记进「${DOMAIN_META[target.domain]?.label ?? target.domain}」`);
+    setGone(t.id, true);
+    try {
+      const recordId = await completeTodo(deps, t);
+      const target = recordTargetFor(t);
+      toast.show(`完成，已记进「${DOMAIN_META[target.domain]?.label ?? target.domain}」`, {
+        label: '撤销',
+        run: () =>
+          void undoTodo(deps, { ...t, done_at: 'now', record_id: recordId }).then(() => {
+            setGone(t.id, false);
+            reload();
+          }),
+      });
+    } catch {
+      setGone(t.id, false);
+      toast.show('没记上，再试一次');
+    }
     reload();
   }
 
@@ -78,7 +100,6 @@ export function ModuleTodos({
     <div className="card pad" style={{ marginTop: 16 }}>
       <div className="card-h" style={{ marginBottom: 10 }}>
         <h3>{label}的待办</h3>
-        <span className="sub">TODO</span>
         <div className="right">
           <span className="badge b-gray">{list.length}</span>
         </div>

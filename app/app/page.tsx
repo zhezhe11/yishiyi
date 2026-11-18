@@ -9,6 +9,7 @@ import { Swimlane } from '@/components/charts/Swimlane';
 import { DigestCard } from '@/components/digest/DigestCard';
 import { TodoCard } from '@/components/home/TodoCard';
 import { useStore } from '@/lib/local/store';
+import { useRecordDetail } from '@/components/record/RecordDetail';
 import {
   countSince,
   dailyCounts,
@@ -35,6 +36,7 @@ interface ModuleCard {
 
 export default function OverviewPage() {
   const { records, status } = useStore();
+  const { open: openRecord } = useRecordDetail();
   const [adding, setAdding] = useState(false);
   const [days, setDays] = useState(90);
 
@@ -54,10 +56,9 @@ export default function OverviewPage() {
     <>
       <div className="page-head">
         <div>
-          <h1>{greeting(now)}，今天也记一点</h1>
+          <h1>总览</h1>
           <p>
-            {now.getFullYear()} 年 {now.getMonth() + 1} 月 {now.getDate()} 日 ·{' '}
-            {weekday(now)} · 已连续记录 {view.streak} 天
+            {now.getMonth() + 1} 月 {now.getDate()} 日 · {weekday(now)}
           </p>
         </div>
         <div className="actions">
@@ -70,22 +71,21 @@ export default function OverviewPage() {
 
       <div className="hero">
         <div>
-          <div className="hero-label">Lifetime Data</div>
           <h2>
             你已经记录了 <b>{view.total}</b> 条人生切片，覆盖 <b>{view.dimensionCount}</b> 个维度。
           </h2>
           <div className="hero-stats">
             <div className="hstat">
-              <div className="k">累计记录</div>
-              <div className="v grad">
-                {view.total}
+              <div className="k">今日记录</div>
+              <div className="v">
+                {view.today}
                 <small>条</small>
               </div>
             </div>
             <div className="hstat">
-              <div className="k">今日记录</div>
+              <div className="k">本周</div>
               <div className="v">
-                {view.today}
+                {view.thisWeek}
                 <small>条</small>
               </div>
             </div>
@@ -148,9 +148,7 @@ export default function OverviewPage() {
         <Swimlane records={records} days={days} />
       </div>
 
-      <div className="section-title">
-        模块 <span className="link">管理模块 →</span>
-      </div>
+      <div className="section-title">模块</div>
       <div className="mods">
         {view.modules.map((m) => (
           <Link key={m.key} href={m.href} className={`mod${m.tone ? ' green' : ''}`}>
@@ -168,7 +166,10 @@ export default function OverviewPage() {
       </div>
 
       <div className="section-title">
-        最近活动 <span className="link">全部活动 →</span>
+        最近活动
+        <Link href="/records" className="link">
+          全部记录 →
+        </Link>
       </div>
       <div className="card pad" style={{ padding: '8px 6px' }}>
         <div className="acts">
@@ -181,7 +182,12 @@ export default function OverviewPage() {
             view.recent.map((r) => {
               const meta = DOMAIN_META[r.domain as keyof typeof DOMAIN_META];
               return (
-                <div className="act" key={r.id}>
+                <button
+                  type="button"
+                  className="act"
+                  key={r.id}
+                  onClick={() => openRecord(r.id)}
+                >
                   <i
                     className="act-dot"
                     style={{ background: meta?.dot ?? 'var(--txt-3)' }}
@@ -192,7 +198,7 @@ export default function OverviewPage() {
                   </div>
                   <span className="act-tag">{meta?.short ?? r.domain}</span>
                   <span className="act-time">{relativeTime(occurredAt(r))}</span>
-                </div>
+                </button>
               );
             })
           )}
@@ -254,6 +260,7 @@ function buildView(records: RecordRow[]) {
     ],
     delta,
     deltaText,
+    thisWeek,
     modules: buildModules(records),
     recent: newestFirst(records).slice(0, 6),
   };
@@ -286,7 +293,7 @@ function buildModules(records: RecordRow[]): ModuleCard[] {
       icon: 'dumbbell',
       count: sport.length,
       desc: lastSport?.title ?? '还没有训练记录',
-      meta: lastSport ? relativeTime(occurredAt(lastSport)).toUpperCase() : 'EMPTY',
+      meta: lastSport ? relativeTime(occurredAt(lastSport)) : '还没开始',
     },
     {
       key: 'learning',
@@ -296,7 +303,7 @@ function buildModules(records: RecordRow[]): ModuleCard[] {
       count: skillPractice.length,
       desc: lastSkill?.title ?? '还没有学习记录',
       meta:
-        (lastSkill?.payload as { topicPath?: string })?.topicPath ?? 'LEARNING',
+        (lastSkill?.payload as { topicPath?: string })?.topicPath ?? '学习',
       tone: 'green',
     },
     {
@@ -319,7 +326,7 @@ function buildModules(records: RecordRow[]): ModuleCard[] {
       icon: 'trend',
       count: trend.length,
       desc: lastTrend?.title ?? '还没有追踪任何趋势',
-      meta: lastTrend ? '追踪中' : 'EMPTY',
+      meta: lastTrend ? '追踪中' : '还没开始',
     },
     {
       key: 'timeline',
@@ -328,7 +335,7 @@ function buildModules(records: RecordRow[]): ModuleCard[] {
       icon: 'timeline',
       count: stage.length,
       desc: lastStage?.title ?? '还没有里程碑',
-      meta: lastStage ? fmtDay(occurredAt(lastStage)) : 'EMPTY',
+      meta: lastStage ? fmtDay(occurredAt(lastStage)) : '还没开始',
     },
     {
       key: 'cities',
@@ -350,15 +357,6 @@ function buildModules(records: RecordRow[]): ModuleCard[] {
       meta: `${reading.filter((r) => (r.payload as { status?: string })?.status === 'finished').length} 本读完`,
     },
   ];
-}
-
-function greeting(d: Date): string {
-  const h = d.getHours();
-  if (h < 6) return '夜深了';
-  if (h < 11) return '早上好';
-  if (h < 14) return '中午好';
-  if (h < 18) return '下午好';
-  return '晚上好';
 }
 
 function weekday(d: Date): string {

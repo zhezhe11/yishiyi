@@ -167,7 +167,6 @@ export default function FitnessView() {
         <div className="card pad">
           <div className="card-h">
             <h3>快速打卡</h3>
-            <span className="sub">TODAY</span>
             <div className="right">
               {view.todayTrained ? (
                 <span className="badge b-green">● 今日已练</span>
@@ -319,7 +318,7 @@ export default function FitnessView() {
       </div>
 
       <div className="section-title">
-        Training Log <span className="link">最近 {view.log.length} 条 →</span>
+        训练日志 <span className="section-count">最近 {view.log.length} 条</span>
       </div>
       <div className="card pad" style={{ padding: '16px 20px 6px' }}>
         <div className="acts" style={{ margin: '0 -6px' }}>
@@ -372,7 +371,6 @@ export default function FitnessView() {
         open={weightOpen}
         onClose={() => setWeightOpen(false)}
         title="记体重"
-        sub="WEIGHT"
         width={360}
         footer={
           <>

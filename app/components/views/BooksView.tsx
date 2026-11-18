@@ -271,7 +271,6 @@ export default function BooksView() {
         <div className="card pad">
           <div className="card-h">
             <h3>主题词云</h3>
-            <span className="sub">TOPICS</span>
             <div className="right">
               <span className="badge b-gray">{view.topics.length} 个主题</span>
             </div>
@@ -282,7 +281,6 @@ export default function BooksView() {
         <div className="card pad">
           <div className="card-h">
             <h3>作者榜</h3>
-            <span className="sub">BY BOOKS</span>
             <div className="right">
               <span className="badge b-gray">{view.authors.length} 位</span>
             </div>
@@ -350,7 +348,6 @@ export default function BooksView() {
       <Modal
         open={editing}
         title="年度阅读目标"
-        sub="READING GOAL"
         onClose={() => setEditing(false)}
         footer={
           <>

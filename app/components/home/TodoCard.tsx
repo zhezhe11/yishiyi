@@ -63,8 +63,21 @@ export function TodoCard() {
     },
   );
 
-  const list = useMemo(() => todos ?? [], [todos]);
+  // 本地副本：勾选、删除先改它，界面立刻变；落库在后台，失败再改回来。
+  // 数据库那边读回来新结果时整份替换（React 的「随输入调整状态」写法）
+  const [list, setList] = useState<TodoRow[]>([]);
+  const [synced, setSynced] = useState<TodoRow[] | null>(null);
+  if (todos && todos !== synced) {
+    setSynced(todos);
+    setList(todos);
+  }
   const reload = useCallback(() => setRev((n) => n + 1), []);
+  const patch = (id: string, next: Partial<TodoRow> | null) =>
+    setList((prev) =>
+      next === null
+        ? prev.filter((x) => x.id !== id)
+        : prev.map((x) => (x.id === id ? { ...x, ...next } : x)),
+    );
 
   const deps = useMemo(
     () =>
@@ -125,27 +138,66 @@ export function TodoCard() {
 
   async function toggle(t: TodoRow) {
     if (!deps) return;
+
     if (t.done_at) {
-      await undoTodo(deps, t);
-    } else {
-      await completeTodo(deps, t);
+      patch(t.id, { done_at: null, record_id: null });
+      try {
+        await undoTodo(deps, t);
+      } catch {
+        patch(t.id, { done_at: t.done_at, record_id: t.record_id });
+        toast.show('没撤销成功，再试一次');
+      }
+      reload();
+      return;
+    }
+
+    patch(t.id, { done_at: new Date().toISOString() });
+    try {
+      const recordId = await completeTodo(deps, t);
       const target = recordTargetFor(t);
-      toast.show(
-        t.domain
-          ? `完成，已记进「${DOMAIN_META[target.domain]?.label ?? target.domain}」`
-          : '完成，已记进时间轴',
-      );
+      const where = t.domain
+        ? `已记进「${DOMAIN_META[target.domain]?.label ?? target.domain}」`
+        : '已记进时间轴';
+      toast.show(`完成，${where}`, {
+        label: '撤销',
+        run: () => void toggle({ ...t, done_at: 'now', record_id: recordId }),
+      });
+    } catch {
+      patch(t.id, { done_at: null });
+      toast.show('没记上，再试一次');
     }
     reload();
   }
 
   async function remove(t: TodoRow) {
-    if (!db || !userId) return;
-    if (t.record_id) {
-      await undoTodo(deps!, t);
+    if (!db || !userId || !deps) return;
+    patch(t.id, null);
+    try {
+      if (t.record_id) await undoTodo(deps, t);
+      await deleteTodo(db, { userId, id: t.id });
+    } catch {
+      reload();
+      toast.show('没删掉，再试一次');
+      return;
     }
-    await deleteTodo(db, { userId, id: t.id });
     reload();
+
+    // 还没完成的待办删了能找回 —— 原样再加一条；已完成的连着记录，不做恢复
+    if (!t.done_at) {
+      toast.show('已删除', {
+        label: '撤销',
+        run: () =>
+          void addTodo(db, {
+            userId,
+            title: t.title,
+            note: t.note,
+            dueAt: t.due_at,
+            domain: t.domain,
+            kind: t.kind,
+            payload: t.payload,
+          }).then(reload),
+      });
+    }
   }
 
   const prefillFields = domain ? numericFieldsFor(domain) : [];
@@ -186,7 +238,8 @@ export function TodoCard() {
         </button>
       </div>
 
-      <div className="todo-meta-row">
+      {/* 模块与预填只在开始写的时候出现 —— 空着的时候卡片就是一个输入框 */}
+      <div className="todo-meta-row" data-hidden={!draft.trim() && !domain ? '' : undefined}>
         <select
           className="input"
           value={domain}

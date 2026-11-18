@@ -45,7 +45,7 @@ export function payloadFor(todo: TodoRow): Record<string, unknown> {
   return { ...base, ...(todo.payload ?? {}) };
 }
 
-export async function completeTodo(deps: TodoDeps, todo: TodoRow): Promise<void> {
+export async function completeTodo(deps: TodoDeps, todo: TodoRow): Promise<string> {
   const target = recordTargetFor(todo);
 
   // 先写记录拿到 id，再标记完成 —— 反过来中途失败会留下「显示完成但时间轴上没有」
@@ -59,6 +59,7 @@ export async function completeTodo(deps: TodoDeps, todo: TodoRow): Promise<void>
   });
 
   await markDone(deps.db, { userId: deps.userId, id: todo.id, recordId });
+  return recordId;
 }
 
 export async function undoTodo(deps: TodoDeps, todo: TodoRow): Promise<void> {

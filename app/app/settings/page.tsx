@@ -426,7 +426,6 @@ function ProviderEditor({
       open
       onClose={onClose}
       title={initial ? '编辑接入点' : '添加接入点'}
-      sub="PROVIDER"
       width={560}
       footer={
         <>
@@ -938,7 +937,6 @@ function DataTab({
       <div className="card pad">
         <div className="card-h">
           <h3>导出</h3>
-          <span className="sub">BACKUP</span>
         </div>
         <p style={{ fontSize: 12.5, color: 'var(--txt-3)', lineHeight: 1.7 }}>
           导出是你唯一的手工备份。浏览器清一次缓存、或者 iOS 清理长期不用的 PWA，数据就没了。
@@ -960,7 +958,7 @@ function DataTab({
       <div className="card pad" style={{ marginTop: 16 }}>
         <div className="card-h">
           <h3>危险操作</h3>
-          <span className="sub">IRREVERSIBLE</span>
+          <span className="sub">不可撤销</span>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 8 }}>
           <div style={{ flex: 1, fontSize: 12.5, color: 'var(--txt-3)' }}>

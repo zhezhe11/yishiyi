@@ -67,10 +67,6 @@ export function LocalDbProvider({ children }: { children: ReactNode }) {
     const { listRecords } = await import('@/lib/db/records');
     const rows = await listRecords(db, { userId, limit: 3000 });
     setRecords(rows);
-
-    // 回填实体链接 —— 没有待办时只是一次计数查询
-    const { backfillLinks } = await import('@/lib/db/record-entities');
-    await backfillLinks(db, { userId });
   }, []);
 
   useEffect(() => {
@@ -120,6 +116,14 @@ export function LocalDbProvider({ children }: { children: ReactNode }) {
           setUserId(userId);
           setStatus('ready');
         }
+
+        // 回填实体链接放到「就绪」之后、不等它 —— 它只影响详情页的关联，
+        // 不该让首屏多等一轮查询。新写入的记录在 add() 里当场就抽了。
+        void import('@/lib/db/record-entities')
+          .then(({ backfillLinks }) => backfillLinks(db, { userId }))
+          .catch(() => {
+            /* 回填失败下次启动再补 */
+          });
       } catch (err) {
         if (cancelled) return;
         setError(err instanceof Error ? err.message : String(err));
@@ -206,7 +210,12 @@ export function LocalDbProvider({ children }: { children: ReactNode }) {
       } catch {
         // 抽实体失败不该阻断记录落库；下次回填会补上
       }
-      await load(db, userId);
+      // 只把新的这一条放进内存，不整表重读 —— 记录多了以后，每写一笔都重读
+      // 几千行再让所有视图重算，是「点了之后顿一下」的主要来源
+      const { getRecord } = await import('@/lib/db/records');
+      const row = await getRecord(db, { userId, id: created.id });
+      if (row) setRecords((prev) => insertByTime(prev, row));
+      else await load(db, userId);
       // 返回 id —— 待办完成时会拿它把「待办」和「记录」连起来
       return created.id;
     },
@@ -257,4 +266,13 @@ function stringValues(v: unknown): string[] {
     return Object.values(v as Record<string, unknown>).flatMap(stringValues);
   }
   return [];
+}
+
+/** 按 occurred_at 倒序插入 —— 和 listRecords 的排序一致 */
+export function insertByTime(rows: RecordRow[], row: RecordRow): RecordRow[] {
+  const t = new Date(row.occurred_at).getTime();
+  const rest = rows.filter((r) => r.id !== row.id);
+  const i = rest.findIndex((r) => new Date(r.occurred_at).getTime() <= t);
+  if (i === -1) return [...rest, row];
+  return [...rest.slice(0, i), row, ...rest.slice(i)];
 }

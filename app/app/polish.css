@@ -1,0 +1,252 @@
+/*
+ * 流畅度与交互细节 —— 最后一层，排在 theme-dark.css 之后。
+ *
+ * 只放「让操作更顺」的规则：过渡属性、骨架屏、焦点、模糊开销、点击反馈。
+ * 配色和组件外观仍归 theme-dark.css 管。
+ */
+
+:root {
+  /* 过渡只走这些属性 —— `transition: all` 会把宽高、内边距也一起动画，
+     布局一变就整块重排，还会让主题切换时的颜色闪一下 */
+  --t-props: color, background-color, border-color, box-shadow, opacity, transform, fill,
+    stroke, r;
+  --t-fast: 0.14s;
+}
+
+/* ── 焦点：旧的焦点环是浅色主题的深绿，在深色底上几乎看不见 ─────────── */
+:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: none;
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px rgba(95, 199, 167, 0.16);
+}
+
+/* ── 点击反馈：按下有一点位移，点了就知道「点到了」 ─────────────────── */
+.btn:active:not(:disabled),
+.chip:active,
+.icon-btn:active,
+.todo-check:active {
+  transform: translateY(1px);
+}
+.btn:disabled {
+  cursor: not-allowed;
+}
+
+/* 触屏上去掉点按时的灰色高亮块，反馈交给 :active */
+button,
+a,
+[role='button'] {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* ── 模糊开销 ───────────────────────────────────────────────────────
+ * backdrop-filter 每一帧都要重新采样下层。遮罩是全屏的，弹窗打开那 0.2s
+ * 正好是掉帧最明显的时候；封面上的角标是列表里成片出现的。
+ * 遮罩本身已经够暗，去掉模糊看不出差别。 */
+.overlay,
+.cover-count,
+.cover-mask,
+.album-nav {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* ── 骨架屏：和真实布局同形，就绪时内容是「填进来」而不是「跳出来」 ─── */
+.skel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.skel-head {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 6px 0 10px;
+}
+.skel-head i,
+.skel-card {
+  display: block;
+  border-radius: var(--r-md, 12px);
+  background: var(--surf-1, rgba(255, 255, 255, 0.04));
+  border: 1px solid var(--line);
+  position: relative;
+  overflow: hidden;
+}
+.skel-head i {
+  border-radius: 6px;
+  border: none;
+  background: var(--surf-2, rgba(255, 255, 255, 0.06));
+}
+.skel-card::after,
+.skel-head i::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgba(203, 224, 214, 0.05), transparent);
+  animation: skelSweep 1.4s ease-in-out infinite;
+}
+.skel-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+@keyframes skelSweep {
+  to {
+    transform: translateX(100%);
+  }
+}
+@media (max-width: 720px) {
+  .skel-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* 页面切换的入场：原来 0.34s + 7px，切页时总像「慢半拍」。缩短、减小位移 */
+.view {
+  animation-duration: 0.18s;
+}
+@keyframes viewIn {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ── Toast 里的撤销按钮 ─────────────────────────────────────────── */
+.toast-action {
+  margin-left: 10px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line-2);
+  color: var(--blue);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.toast-action:hover {
+  border-color: var(--blue);
+}
+
+/* ── 待办：模块、预填只在要用的时候出现 ─────────────────────────── */
+.todo-meta-row[data-hidden] {
+  display: none;
+}
+
+/* 弹窗打开时，背后的滚动容器不跟着滚 */
+.scroll[data-locked] {
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skel-card::after,
+  .skel-head i::after {
+    animation: none;
+  }
+  .btn:active:not(:disabled),
+  .chip:active,
+  .icon-btn:active,
+  .todo-check:active {
+    transform: none;
+  }
+}
+
+.toast.show {
+  pointer-events: auto;
+}
+
+/* 弹窗面板拿到焦点时不画外框 —— 那只是为了让 Esc / Tab 有着落 */
+.modal:focus {
+  outline: none;
+}
+
+/* 首页「最近活动」每一行可点，点开就是详情 */
+button.act {
+  width: 100%;
+  text-align: left;
+  border-radius: 9px;
+  cursor: pointer;
+  transition: background-color var(--t-fast) var(--ease);
+}
+button.act:hover {
+  background: var(--surf-2, rgba(255, 255, 255, 0.04));
+}
+.section-title .link {
+  margin-left: auto;
+}
+
+/* 区块标题右边的计数 —— 只是信息，不长得像链接，也不带箭头 */
+.section-count {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--txt-3);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* ── 触屏：小按钮的点按区域至少 36px ─────────────────────────────
+ * 桌面上 22px 的时间范围 chip、27px 的小按钮够用；手指点就容易点歪。
+ * min-height 会压过行内写死的 height，不用改每个调用处 */
+@media (pointer: coarse) {
+  .btn-sm,
+  .icon-btn {
+    min-height: 36px;
+  }
+  .icon-btn {
+    min-width: 36px;
+  }
+  .chip {
+    min-height: 32px;
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+  .todo-check {
+    min-width: 24px;
+    min-height: 24px;
+  }
+}
+
+/* ── 标签字：中文不加字距、不用等宽 ────────────────────────────────
+ * 这些小标签原本是英文大写 + 等宽 + 宽字距（DAILY / TODAY）。界面换成中文后，
+ * 「今 日 记 录」这样一字一顿反而难读；最小也只到 9px，深色底上看不清。
+ * 统一成正文字体、0 字距、最小 11px，数字保持等宽对齐。 */
+.hstat .k,
+.tile-k,
+.section-title,
+.nav-label,
+.spark-top,
+.card-h .sub,
+.path .p .k,
+.box .k,
+.city-split .b .k,
+.mod-meta,
+.tl-th,
+.tl-legend,
+.map-legend,
+.rec-meta,
+.city-meta,
+.tl-ev .d {
+  font-family: var(--font);
+  letter-spacing: 0;
+  text-transform: none;
+  font-variant-numeric: tabular-nums;
+}
+.path .p .k,
+.box .k,
+.city-split .b .k,
+.spark-top,
+.tl-ev .d,
+.mod-meta {
+  font-size: 11px;
+}

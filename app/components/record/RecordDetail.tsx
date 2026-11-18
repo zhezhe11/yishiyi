@@ -107,7 +107,7 @@ function RecordDetail({ id, onClose }: { id: string; onClose: () => void }) {
 
   if (!record) {
     return (
-      <Modal open onClose={onClose} title="记录" sub="LOADING">
+      <Modal open onClose={onClose} title="记录">
         <div style={{ color: 'var(--txt-3)', fontSize: 13 }}>正在读取…</div>
       </Modal>
     );

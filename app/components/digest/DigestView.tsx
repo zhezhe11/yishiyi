@@ -427,7 +427,6 @@ export function DigestView() {
       <Modal
         open={collecting !== null}
         title="收进发展趋势"
-        sub="COLLECT"
         width={520}
         onClose={() => setCollecting(null)}
         footer={
@@ -506,7 +505,6 @@ export function DigestView() {
       <Modal
         open={addingInterest}
         title="新建兴趣领域"
-        sub="INTEREST"
         onClose={() => setAddingInterest(false)}
         footer={
           <>

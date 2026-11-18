@@ -275,7 +275,6 @@ export function BookDetail({
       <div>
         <div className="card-h" style={{ marginBottom: 10 }}>
           <h3>思维导图</h3>
-          <span className="sub">{tree ? `${countNodes(tree)} NODES` : 'EMPTY'}</span>
         </div>
 
         <div className="mm-toolbar" style={{ marginBottom: 8 }}>
@@ -477,7 +476,6 @@ export function BookDetail({
     <Modal
       open={mdOpen}
       title="导入 Markdown"
-      sub="MARKDOWN"
       width={620}
       onClose={() => setMdOpen(false)}
       footer={
