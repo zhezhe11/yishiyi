@@ -132,7 +132,7 @@ export function SkillNetwork({
         })}
       </svg>
 
-      <div style={{ display: 'flex', gap: 14, fontSize: 10.5, color: 'var(--txt-3)', marginTop: 4 }}>
+      <div style={{ display: 'flex', gap: 14, fontSize: 11, color: 'var(--txt-3)', marginTop: 4 }}>
         <span>圈越大 = 投入越多</span>
         <span>·</span>
         <span>连线 = 同一主题下的技能</span>

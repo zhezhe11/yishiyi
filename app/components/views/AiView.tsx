@@ -423,7 +423,7 @@ export default function AiView() {
 
         <div style={{ flex: 1, overflowY: 'auto', padding: '6px 6px' }}>
           {list.length === 0 ? (
-            <p style={{ fontSize: 11.5, color: 'var(--txt-3)', padding: '10px 8px', lineHeight: 1.6 }}>
+            <p style={{ fontSize: 12, color: 'var(--txt-3)', padding: '10px 8px', lineHeight: 1.6 }}>
               还没有会话。发第一条消息就会自动建一个。
             </p>
           ) : (
@@ -459,7 +459,7 @@ export default function AiView() {
                   {confirming === s.id ? (
                     <button
                       className="btn btn-sm"
-                      style={{ height: 20, padding: '0 6px', fontSize: 10, color: 'var(--red)' }}
+                      style={{ height: 20, padding: '0 6px', fontSize: 11, color: 'var(--red)' }}
                       onClick={(e) => {
                         e.stopPropagation();
                         void remove(s.id);
@@ -481,7 +481,7 @@ export default function AiView() {
                     </button>
                   )}
                 </div>
-                <div style={{ fontSize: 10, color: 'var(--txt-3)', marginTop: 2 }}>
+                <div style={{ fontSize: 11, color: 'var(--txt-3)', marginTop: 2 }}>
                   {s.count} 条 · {relativeTime(new Date(s.updated_at))}
                 </div>
               </div>
@@ -493,7 +493,7 @@ export default function AiView() {
           style={{
             padding: '8px 10px',
             borderTop: '1px solid var(--line)',
-            fontSize: 10.5,
+            fontSize: 11,
             color: 'var(--txt-3)',
           }}
         >

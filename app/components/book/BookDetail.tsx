@@ -329,7 +329,7 @@ export function BookDetail({
           emptyText="点「新建导图」或从 Markdown 导入"
         />
 
-        <p style={{ marginTop: 8, fontSize: 10.5, color: 'var(--txt-3)', lineHeight: 1.7 }}>
+        <p style={{ marginTop: 8, fontSize: 11, color: 'var(--txt-3)', lineHeight: 1.7 }}>
           拖一个节点到另一个节点上，它就是那个节点的子节点；双击改名。
           Markdown 认标题与列表两种写法。
         </p>
@@ -396,7 +396,7 @@ export function BookDetail({
         </div>
 
         {visibleNotes.length === 0 ? (
-          <p style={{ marginTop: 4, fontSize: 11.5, color: 'var(--txt-3)' }}>
+          <p style={{ marginTop: 4, fontSize: 12, color: 'var(--txt-3)' }}>
             {onlyNode && selectedName
               ? `「${selectedName}」下面还没有笔记。`
               : '还没有笔记。选一个导图节点再写，这条笔记就会挂到它下面。'}
@@ -414,7 +414,7 @@ export function BookDetail({
                 }}
               >
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 12.5, lineHeight: 1.75, whiteSpace: 'pre-wrap' }}>
+                  <div style={{ fontSize: 13, lineHeight: 1.75, whiteSpace: 'pre-wrap' }}>
                     {n.body}
                   </div>
                   <div
@@ -423,7 +423,7 @@ export function BookDetail({
                       alignItems: 'center',
                       gap: 8,
                       fontFamily: 'var(--mono)',
-                      fontSize: 9.5,
+                      fontSize: 11,
                       color: 'var(--txt-3)',
                       marginTop: 4,
                     }}
@@ -451,7 +451,7 @@ export function BookDetail({
                 {confirming === n.id ? (
                   <button
                     className="btn btn-sm"
-                    style={{ height: 22, padding: '0 8px', fontSize: 10, color: 'var(--red)' }}
+                    style={{ height: 22, padding: '0 8px', fontSize: 11, color: 'var(--red)' }}
                     onClick={() => void removeNote(n.id)}
                   >
                     确认删
@@ -503,7 +503,7 @@ export function BookDetail({
       <textarea
         className="input"
         rows={12}
-        style={{ width: '100%', resize: 'vertical', fontFamily: 'var(--mono)', fontSize: 11.5 }}
+        style={{ width: '100%', resize: 'vertical', fontFamily: 'var(--mono)', fontSize: 12 }}
         placeholder={'# 原则\n## 第一部分\n- 拥抱现实\n  - 痛苦 + 反思 = 进步\n## 第二部分\n- 五步流程'}
         value={mdText}
         onChange={(e) => setMdText(e.target.value)}

@@ -122,7 +122,7 @@ export default function FinanceView() {
                 {m.stage ? (
                   <span
                     style={{
-                      fontSize: 9,
+                      fontSize: 11,
                       color: 'var(--amber)',
                       maxWidth: '100%',
                       overflow: 'hidden',
@@ -153,7 +153,7 @@ export default function FinanceView() {
                     }}
                   />
                 </div>
-                <span style={{ fontSize: 9.5, color: 'var(--txt-3)', fontFamily: 'var(--mono)' }}>
+                <span style={{ fontSize: 11, color: 'var(--txt-3)', fontFamily: 'var(--mono)' }}>
                   {m.label}
                 </span>
               </div>

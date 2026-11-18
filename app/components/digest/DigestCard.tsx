@@ -23,7 +23,7 @@ export function DigestCard() {
             </Link>
           </div>
         </div>
-        <p style={{ fontSize: 12.5, color: 'var(--txt-3)', lineHeight: 1.8 }}>
+        <p style={{ fontSize: 13, color: 'var(--txt-3)', lineHeight: 1.8 }}>
           还没定关注的领域。定几个你真正在追的方向，每天就有内容送到眼前。
         </p>
       </div>

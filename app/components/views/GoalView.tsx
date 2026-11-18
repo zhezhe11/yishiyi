@@ -98,7 +98,7 @@ export default function GoalView() {
               </div>
 
               {g.note ? (
-                <div style={{ fontSize: 11.5, color: 'var(--txt-2)', marginTop: 10, lineHeight: 1.7 }}>
+                <div style={{ fontSize: 12, color: 'var(--txt-2)', marginTop: 10, lineHeight: 1.7 }}>
                   {g.note}
                 </div>
               ) : null}

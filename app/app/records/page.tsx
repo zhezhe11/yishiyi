@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 
 import { Icon } from '@/components/ui/Icon';
 import { useStore } from '@/lib/local/store';
@@ -24,6 +24,8 @@ const DOMAINS: Domain[] = [
   'reading', 'finance', 'social', 'goal', 'work', 'trend',
 ];
 
+const PAGE = 200;
+
 const RANGES = [
   { days: 30, label: '30 天' },
   { days: 90, label: '90 天' },
@@ -38,12 +40,34 @@ export default function RecordsPage() {
   const [q, setQ] = useState('');
   const [domain, setDomain] = useState<Domain | 'all'>('all');
   const [days, setDays] = useState(90);
+  const [limit, setLimit] = useState(PAGE);
+  const searchRef = useRef<HTMLInputElement | null>(null);
+  // 输入框跟手，过滤慢半拍 —— 几千条时每敲一个字都同步重筛会卡键盘
+  const kwDeferred = useDeferredValue(q);
+
+  // 「/」或 Ctrl/Cmd + K 直接跳到搜索框
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      const typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
+      if ((e.key === '/' && !typing) || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k')) {
+        e.preventDefault();
+        searchRef.current?.focus();
+        searchRef.current?.select();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  // 每条记录的搜索文本只算一次，不在每次敲键时重新遍历 payload
+  const index = useMemo(() => new Map(records.map((r) => [r.id, haystack(r)])), [records]);
   // "现在"在挂载后取 —— 预渲染阶段读时间会被 Next 拦下
   const { data: nowMs } = useAsyncData('records-now', async () => Date.now());
   const now = nowMs ?? 0;
 
   const results = useMemo(() => {
-    const kw = q.trim().toLowerCase();
+    const kw = kwDeferred.trim().toLowerCase();
     const from = days === 0 || now === 0 ? 0 : now - days * 86_400_000;
 
     return records
@@ -51,10 +75,18 @@ export default function RecordsPage() {
       .filter((r) => domain === 'all' || r.domain === domain)
       .filter((r) => {
         if (!kw) return true;
-        return haystack(r).includes(kw);
+        return (index.get(r.id) ?? '').includes(kw);
       })
       .sort((a, b) => occurredAt(b).getTime() - occurredAt(a).getTime());
-  }, [records, q, domain, days, now]);
+  }, [records, index, kwDeferred, domain, days, now]);
+
+  // 换了筛选条件就回到第一页
+  const filterKey = `${kwDeferred}|${domain}|${days}`;
+  const [seenKey, setSeenKey] = useState(filterKey);
+  if (seenKey !== filterKey) {
+    setSeenKey(filterKey);
+    setLimit(PAGE);
+  }
 
   if (status !== 'ready') {
     return (
@@ -84,7 +116,8 @@ export default function RecordsPage() {
           <div className="input-wrap" style={{ flex: 1, minWidth: 220 }}>
             <input
               className="input"
-              placeholder="搜标题、备注、标签…"
+              ref={searchRef}
+              placeholder="搜标题、备注、标签…  按 / 快速定位"
               value={q}
               onChange={(e) => setQ(e.target.value)}
             />
@@ -142,13 +175,21 @@ export default function RecordsPage() {
           </p>
         ) : (
           <div className="acts">
-            {results.slice(0, 200).map((r) => {
+            {results.slice(0, limit).map((r) => {
               const meta = DOMAIN_META[r.domain as Domain];
               return (
                 <div
                   className="act"
                   key={r.id}
+                  role="button"
+                  tabIndex={0}
                   onClick={() => open(r.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      open(r.id);
+                    }
+                  }}
                   style={{ cursor: 'pointer' }}
                 >
                   <i className="act-dot" style={{ background: meta?.dot ?? 'var(--txt-3)' }} />
@@ -167,15 +208,17 @@ export default function RecordsPage() {
         )}
       </div>
 
-      {results.length > 200 ? (
-        <p style={{ fontSize: 11.5, color: 'var(--txt-3)', marginTop: 8 }}>
-          只显示最近 200 条 —— 用搜索或筛选缩小范围。
-        </p>
+      {results.length > limit ? (
+        <div style={{ display: 'flex', justifyContent: 'center', marginTop: 10 }}>
+          <button className="btn btn-sm" onClick={() => setLimit((n) => n + PAGE)}>
+            再显示 {Math.min(PAGE, results.length - limit)} 条（还有 {results.length - limit} 条）
+          </button>
+        </div>
       ) : null}
 
       <p
         style={{
-          fontSize: 11.5,
+          fontSize: 12,
           color: 'var(--txt-3)',
           marginTop: 12,
           display: 'flex',

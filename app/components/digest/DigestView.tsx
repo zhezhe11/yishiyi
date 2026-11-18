@@ -492,7 +492,7 @@ export function DigestView() {
                 border: `1px solid ${relevance === n ? 'rgba(95,199,167,.5)' : 'var(--line)'}`,
                 background: relevance === n ? 'rgba(95,199,167,.1)' : 'var(--bg-elev)',
                 color: 'var(--txt-2)',
-                fontSize: 11.5,
+                fontSize: 12,
                 cursor: 'pointer',
               }}
             >

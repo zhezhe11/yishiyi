@@ -188,7 +188,7 @@ export default function ImportView() {
               <textarea
                 className="input"
                 rows={8}
-                style={{ width: '100%', resize: 'vertical', fontFamily: 'var(--mono)', fontSize: 11.5 }}
+                style={{ width: '100%', resize: 'vertical', fontFamily: 'var(--mono)', fontSize: 12 }}
                 placeholder={'日期,运动类型,距离,时长\n2026-10-30,跑步,5,32'}
                 value={csvText}
                 onChange={(e) => {
@@ -198,7 +198,7 @@ export default function ImportView() {
               />
 
               {table ? (
-                <div style={{ fontSize: 11.5, color: 'var(--txt-3)', marginTop: 8 }}>
+                <div style={{ fontSize: 12, color: 'var(--txt-3)', marginTop: 8 }}>
                   {table.header.length} 列 · {table.rows.length} 行
                 </div>
               ) : null}
@@ -297,7 +297,7 @@ export default function ImportView() {
               {parsed.warnings.length > 0 ? (
                 <div style={{ maxHeight: 140, overflowY: 'auto', marginBottom: 12 }}>
                   {parsed.warnings.slice(0, 12).map((w, i) => (
-                    <div key={i} style={{ fontSize: 11.5, color: 'var(--txt-3)' }}>
+                    <div key={i} style={{ fontSize: 12, color: 'var(--txt-3)' }}>
                       {w.row ? `第 ${w.row} 行：` : ''}
                       {w.reason}
                     </div>
@@ -306,7 +306,7 @@ export default function ImportView() {
               ) : null}
 
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <span style={{ fontSize: 11.5, color: 'var(--txt-3)' }}>
+                <span style={{ fontSize: 12, color: 'var(--txt-3)' }}>
                   基线敏感度 {genericCsvImporter.baseLevel} · {genericCsvImporter.note}
                 </span>
                 <button
@@ -382,7 +382,7 @@ export default function ImportView() {
                 </div>
               </div>
 
-              <div style={{ fontSize: 11.5, color: 'var(--txt-3)', marginBottom: 12 }}>
+              <div style={{ fontSize: 12, color: 'var(--txt-3)', marginBottom: 12 }}>
                 记录 {backup.records.length} 条 · 实体 {backup.entities.length} 个 · 关系{' '}
                 {backup.links.length} 条
               </div>
@@ -390,7 +390,7 @@ export default function ImportView() {
               {backup.warnings.length > 0 ? (
                 <div style={{ maxHeight: 140, overflowY: 'auto', marginBottom: 12 }}>
                   {backup.warnings.slice(0, 12).map((w, i) => (
-                    <div key={i} style={{ fontSize: 11.5, color: 'var(--txt-3)' }}>
+                    <div key={i} style={{ fontSize: 12, color: 'var(--txt-3)' }}>
                       {w.sourceRef ? `${w.sourceRef.slice(0, 8)}：` : ''}
                       {w.reason}
                     </div>
@@ -399,7 +399,7 @@ export default function ImportView() {
               ) : null}
 
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <span style={{ fontSize: 11.5, color: 'var(--txt-3)' }}>
+                <span style={{ fontSize: 12, color: 'var(--txt-3)' }}>
                   {yishiyiJsonImporter.note}
                 </span>
                 <button
@@ -451,7 +451,7 @@ export default function ImportView() {
                 />
               </div>
             </div>
-            <div style={{ fontSize: 11.5, color: 'var(--txt-3)', marginTop: 10, lineHeight: 1.7 }}>
+            <div style={{ fontSize: 12, color: 'var(--txt-3)', marginTop: 10, lineHeight: 1.7 }}>
               只读权限就够（repo 的 public_repo 或 read:user）。仓库会变成「作品」记录，
               语言构成会变成「技能」并和仓库建立证据关系。基线敏感度 {githubImporter.baseLevel}。
             </div>
@@ -486,7 +486,7 @@ export default function ImportView() {
               </div>
 
               {gh.warnings.length > 0 ? (
-                <div style={{ fontSize: 11.5, color: 'var(--txt-3)', marginTop: 8 }}>
+                <div style={{ fontSize: 12, color: 'var(--txt-3)', marginTop: 8 }}>
                   {gh.warnings.slice(0, 5).map((w, i) => (
                     <div key={i}>{w.reason}</div>
                   ))}

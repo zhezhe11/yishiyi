@@ -228,7 +228,7 @@ export function Swimlane({ records, days, order = DEFAULT_ORDER }: SwimlaneProps
           paddingLeft: `${(GUTTER / W) * 100}%`,
           paddingRight: `${(RIGHT / W) * 100}%`,
           fontFamily: 'var(--mono)',
-          fontSize: 9.5,
+          fontSize: 11,
           color: 'var(--txt-3)',
           marginTop: 4,
         }}
@@ -251,7 +251,7 @@ export function Swimlane({ records, days, order = DEFAULT_ORDER }: SwimlaneProps
             alignItems: 'center',
           }}
         >
-          <b style={{ fontSize: 12.5 }}>
+          <b style={{ fontSize: 13 }}>
             {new Date(summary.lo).toLocaleDateString()} –{' '}
             {new Date(summary.hi).toLocaleDateString()}
           </b>

@@ -250,3 +250,20 @@ button.act:hover {
 .mod-meta {
   font-size: 11px;
 }
+
+/* ── 首页：宽屏双栏 ───────────────────────────────────────────── */
+.home-pair {
+  display: grid;
+  gap: 14px;
+  margin-top: 14px;
+}
+.home-pair > .card {
+  margin: 0;
+  min-width: 0;
+}
+@media (min-width: 1100px) {
+  .home-pair {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    align-items: start;
+  }
+}

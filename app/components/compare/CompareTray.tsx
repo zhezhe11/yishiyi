@@ -155,7 +155,7 @@ export function CompareTray() {
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <b style={{ fontSize: 13 }}>对比台</b>
-          <span style={{ fontSize: 11.5, color: 'var(--txt-3)' }}>
+          <span style={{ fontSize: 12, color: 'var(--txt-3)' }}>
             选两项以上，看它们之间有没有关系
           </span>
           <button
@@ -185,7 +185,7 @@ export function CompareTray() {
             style={{
               borderTop: '1px solid var(--line)',
               paddingTop: 10,
-              fontSize: 12.5,
+              fontSize: 13,
               lineHeight: 1.75,
             }}
           >
@@ -196,7 +196,7 @@ export function CompareTray() {
                   gap: 18,
                   flexWrap: 'wrap',
                   fontFamily: 'var(--mono)',
-                  fontSize: 11.5,
+                  fontSize: 12,
                   color: 'var(--txt-2)',
                   marginBottom: 6,
                 }}
@@ -256,7 +256,7 @@ function ItemChip({
     >
       {item.label}
       {item.summary ? (
-        <i style={{ color: 'var(--txt-3)', fontSize: 10.5 }}>{item.summary}</i>
+        <i style={{ color: 'var(--txt-3)', fontSize: 11 }}>{item.summary}</i>
       ) : null}
       <button
         onClick={onRemove}

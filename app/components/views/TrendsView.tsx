@@ -101,7 +101,7 @@ export default function TrendsView() {
                   gap: 8,
                   marginTop: 6,
                   fontFamily: 'var(--mono)',
-                  fontSize: 10,
+                  fontSize: 11,
                   color: 'var(--txt-3)',
                 }}
               >

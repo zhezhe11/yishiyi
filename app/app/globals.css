@@ -79,13 +79,13 @@ a {
   min-height: 22px;
 }
 .ai-think-hint {
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--txt-3);
   animation: fade 0.45s var(--ease) both;
 }
 .ai-think-time {
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.04em;
   color: var(--txt-3);
   opacity: 0.65;
@@ -133,7 +133,7 @@ a {
   max-width: 740px;
   margin: 0 auto 8px;
   font-family: var(--mono);
-  font-size: 9.5px;
+  font-size: 11px;
   color: var(--txt-3);
   letter-spacing: 0.03em;
 }
@@ -216,7 +216,7 @@ a {
   padding-top: 9px;
   border-top: 1px solid rgba(111, 195, 163, 0.14);
   font-family: var(--mono);
-  font-size: 9.5px;
+  font-size: 11px;
   letter-spacing: 0.06em;
   color: rgba(207, 227, 218, 0.5);
 }
@@ -233,7 +233,7 @@ a {
   border-radius: 5px;
   padding: 2px 9px;
   font-family: var(--mono);
-  font-size: 9.5px;
+  font-size: 11px;
   color: #8BDCC1;
   background: rgba(111, 195, 163, 0.06);
   transition:0.16s var(--ease);transition-property:var(--t-props);
@@ -253,7 +253,7 @@ a {
 }
 .eaxis-card .d {
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: 11px;
   color: #8BDCC1;
   display: flex;
   gap: 10px;
@@ -262,7 +262,7 @@ a {
 .eaxis-card .d i { font-style: normal; opacity: 0.6; }
 .eaxis-card .t { font-size: 13px; color: #e4f1ea; margin-top: 4px; font-weight: 500; }
 .eaxis-card .s {
-  font-size: 11.5px;
+  font-size: 12px;
   color: rgba(207, 227, 218, 0.66);
   margin-top: 4px;
   line-height: 1.7;
@@ -270,7 +270,7 @@ a {
 .eaxis-card .g {
   margin-top: 6px;
   display: inline-block;
-  font-size: 10px;
+  font-size: 11px;
   padding: 1px 7px;
   border-radius: 4px;
   border: 1px solid rgba(111, 195, 163, 0.3);
@@ -308,7 +308,7 @@ a {
   border-radius: 9px;
   border: 1px solid rgba(74, 124, 99, 0.2);
   background: rgba(74, 124, 99, 0.06);
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--txt-2);
 }
 .digest-note.err {
@@ -332,7 +332,7 @@ a {
   display: flex;
   align-items: center;
   gap: 7px;
-  font-size: 12.5px;
+  font-size: 13px;
   margin-bottom: 7px;
 }
 .digest-preview .h i {
@@ -347,7 +347,7 @@ a {
 .digest-preview .h span {
   margin-left: auto;
   font-family: var(--mono);
-  font-size: 9.5px;
+  font-size: 11px;
   color: var(--txt-3);
 }
 .digest-item {
@@ -377,7 +377,7 @@ a {
   overflow: hidden;
 }
 .digest-empty {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--txt-3);
   padding: 3px 0;
 }
@@ -410,7 +410,7 @@ a {
 }
 .digest-feed .u {
   font-family: var(--mono);
-  font-size: 9.5px;
+  font-size: 11px;
   color: var(--txt-3);
 }
 .digest-add {
@@ -426,7 +426,7 @@ a {
 }
 .digest-err {
   width: 100%;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--red);
   line-height: 1.6;
 }
@@ -464,7 +464,7 @@ a {
   align-items: center;
   gap: 6px;
   padding: 0 16px;
-  font-size: 11.5px;
+  font-size: 12px;
   border-radius: 9px;
   transition: opacity 0.15s var(--ease);
   pointer-events: none;
@@ -489,7 +489,7 @@ a {
   border-radius: 9px;
   border: 1px solid var(--line);
   background: #FFFDF8;
-  font-size: 12.5px;
+  font-size: 13px;
   /* 竖着滑交还给页面，横着滑由我们接管 */
   touch-action: pan-y;
   user-select: none;
@@ -528,7 +528,7 @@ a {
 
 .todo-time {
   font-family: var(--mono);
-  font-size: 9.5px;
+  font-size: 11px;
   color: var(--txt-3);
   flex: 0 0 auto;
 }
@@ -551,7 +551,7 @@ a {
   gap: 5px;
   margin-top: 10px;
   font-family: var(--mono);
-  font-size: 9.5px;
+  font-size: 11px;
   color: var(--txt-3);
   letter-spacing: 0.03em;
 }
@@ -579,7 +579,7 @@ a {
 }
 .link-chip .k {
   font-family: var(--mono);
-  font-size: 9px;
+  font-size: 11px;
   color: var(--txt-3);
   letter-spacing: 0.04em;
 }
@@ -613,7 +613,7 @@ a {
 }
 .entity-card span {
   font-family: var(--mono);
-  font-size: 9.5px;
+  font-size: 11px;
   color: var(--txt-3);
 }
 
@@ -628,7 +628,7 @@ a {
   overflow: hidden;
 }
 .ai-mode button {
-  font-size: 10px;
+  font-size: 11px;
   padding: 2px 7px;
   color: var(--txt-3);
   border-right: 1px solid var(--line);
@@ -654,7 +654,7 @@ a {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--txt-2);
   margin-bottom: 8px;
 }
@@ -664,7 +664,7 @@ a {
   gap: 8px;
   padding: 6px 0;
   border-top: 1px solid rgba(74, 124, 99, 0.14);
-  font-size: 12.5px;
+  font-size: 13px;
 }
 .ai-record .t {
   flex: 1;
@@ -686,7 +686,7 @@ a {
   padding: 0 8px;
   border-radius: 6px;
   border: 1px solid var(--line);
-  font-size: 10px;
+  font-size: 11px;
   color: var(--txt-3);
   transition:0.16s var(--ease);transition-property:var(--t-props);
 }
@@ -719,7 +719,7 @@ a {
   gap: 9px;
   padding: 7px 0;
   border-bottom: 1px solid var(--line);
-  font-size: 12.5px;
+  font-size: 13px;
   flex-wrap: wrap;
 }
 .corr-row:last-child {
@@ -730,7 +730,7 @@ a {
 }
 .corr-row .r {
   font-family: var(--mono);
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--txt-3);
   background: rgba(52, 44, 30, 0.05);
   border-radius: 5px;
@@ -743,7 +743,7 @@ a {
 .corr-row .meta {
   margin-left: auto;
   font-family: var(--mono);
-  font-size: 9.5px;
+  font-size: 11px;
   color: var(--txt-3);
 }
 
@@ -776,7 +776,7 @@ a {
 }
 .mm-hint {
   font-family: var(--mono);
-  font-size: 9.5px;
+  font-size: 11px;
   color: var(--amber);
   letter-spacing: 0.03em;
 }
@@ -794,7 +794,7 @@ a {
   border-radius: 8px;
   border: 1px solid rgba(31, 111, 92, 0.22);
   background: rgba(31, 111, 92, 0.05);
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--txt-2);
 }
 .note-target-x {
@@ -810,7 +810,7 @@ a {
 
 .note-node-chip {
   font-family: var(--mono);
-  font-size: 9.5px;
+  font-size: 11px;
   color: var(--blue);
   border: 1px solid rgba(31, 111, 92, 0.22);
   border-radius: 5px;
@@ -896,14 +896,14 @@ a {
   background: rgba(52, 44, 30, 0.07);
 }
 .mm-zoom-btn.wide {
-  font-size: 10.5px;
+  font-size: 11px;
   padding: 0 7px;
 }
 .mm-zoom-val {
   min-width: 38px;
   text-align: center;
   font-family: var(--mono);
-  font-size: 9.5px;
+  font-size: 11px;
   color: var(--txt-3);
 }
 
@@ -931,7 +931,7 @@ a {
 }
 .todo-prefill span {
   font-family: var(--mono);
-  font-size: 9.5px;
+  font-size: 11px;
   color: var(--txt-3);
 }
 
@@ -943,7 +943,7 @@ a {
 .todo-prefill-tags i {
   font-style: normal;
   font-family: var(--mono);
-  font-size: 9px;
+  font-size: 11px;
   color: var(--txt-3);
   border: 1px solid var(--line);
   border-radius: 4px;
@@ -970,7 +970,7 @@ a {
 .todo-group-h span {
   margin-left: auto;
   font-family: var(--mono);
-  font-size: 9.5px;
+  font-size: 11px;
 }
 
 /* 模块页里的待办块 */
@@ -985,7 +985,7 @@ a {
   gap: 10px;
   padding: 7px 2px;
   border-bottom: 1px solid var(--line);
-  font-size: 12.5px;
+  font-size: 13px;
 }
 .mt-row:last-child {
   border-bottom: none;
@@ -999,6 +999,6 @@ a {
 }
 .mt-tag {
   font-family: var(--mono);
-  font-size: 9px;
+  font-size: 11px;
   color: var(--txt-3);
 }

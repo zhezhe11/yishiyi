@@ -516,13 +516,13 @@ function ProviderEditor({
       </div>
 
       {modelOptions.length > 0 ? (
-        <div style={{ fontSize: 11.5, color: 'var(--txt-3)', marginBottom: 8 }}>
+        <div style={{ fontSize: 12, color: 'var(--txt-3)', marginBottom: 8 }}>
           已获取 {modelOptions.length} 个模型 —— 输入框里点一下可以选，也可以照旧手填。
         </div>
       ) : null}
 
       {modelError ? (
-        <div style={{ fontSize: 11.5, color: 'var(--red)', marginBottom: 8 }}>
+        <div style={{ fontSize: 12, color: 'var(--red)', marginBottom: 8 }}>
           {modelError}
         </div>
       ) : null}
@@ -586,7 +586,7 @@ function ProviderEditor({
                 onChange={() => setTier(t)}
                 style={{ marginRight: 8 }}
               />
-              <b style={{ fontSize: 12.5 }}>{TERMS.trust[t]}</b>
+              <b style={{ fontSize: 13 }}>{TERMS.trust[t]}</b>
               <div style={{ fontSize: 11, color: 'var(--txt-3)', marginTop: 3, marginLeft: 22 }}>
                 {t === 'trusted'
                   ? '可以发脱敏后的文本 —— 自然语言记录能用'
@@ -748,7 +748,7 @@ function Toggle({
     >
       <div style={{ flex: 1 }}>
         <div style={{ fontSize: 13 }}>{label}</div>
-        <div style={{ fontSize: 11.5, color: 'var(--txt-3)', marginTop: 2 }}>{desc}</div>
+        <div style={{ fontSize: 12, color: 'var(--txt-3)', marginTop: 2 }}>{desc}</div>
       </div>
       <button
         className={`chip${on ? ' on' : ''}`}
@@ -833,7 +833,7 @@ function TermsTab({
               {terms.map((t) => (
                 <span className="chip" key={t.id} style={{ display: 'inline-flex', gap: 6 }}>
                   {t.term}
-                  <i style={{ color: 'var(--txt-3)', fontSize: 10 }}>
+                  <i style={{ color: 'var(--txt-3)', fontSize: 11 }}>
                     {categoryLabel(t.category)}
                   </i>
                   <button
@@ -938,7 +938,7 @@ function DataTab({
         <div className="card-h">
           <h3>导出</h3>
         </div>
-        <p style={{ fontSize: 12.5, color: 'var(--txt-3)', lineHeight: 1.7 }}>
+        <p style={{ fontSize: 13, color: 'var(--txt-3)', lineHeight: 1.7 }}>
           导出是你唯一的手工备份。浏览器清一次缓存、或者 iOS 清理长期不用的 PWA，数据就没了。
         </p>
         <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
@@ -950,7 +950,7 @@ function DataTab({
             导出 Markdown（可读）
           </button>
         </div>
-        <div style={{ fontSize: 11.5, color: 'var(--txt-3)', marginTop: 10 }}>
+        <div style={{ fontSize: 12, color: 'var(--txt-3)', marginTop: 10 }}>
           当前 {size}。API Key 在 JSON 里是密文，换设备解不开。
         </div>
       </div>
@@ -961,7 +961,7 @@ function DataTab({
           <span className="sub">不可撤销</span>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 8 }}>
-          <div style={{ flex: 1, fontSize: 12.5, color: 'var(--txt-3)' }}>
+          <div style={{ flex: 1, fontSize: 13, color: 'var(--txt-3)' }}>
             清空所有记录（含示例数据）。接入点、词典、审计不受影响。
           </div>
           <button

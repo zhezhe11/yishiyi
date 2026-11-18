@@ -143,7 +143,7 @@ export default function EntitiesPage() {
             <span className="link">{(corr ?? []).length}</span>
           </div>
           <div className="card pad">
-            <p style={{ fontSize: 11.5, color: 'var(--txt-3)', marginBottom: 10, lineHeight: 1.7 }}>
+            <p style={{ fontSize: 12, color: 'var(--txt-3)', marginBottom: 10, lineHeight: 1.7 }}>
               在对比台算过的关系存在这里 —— 关掉页面也还在。样本少于 7 天的不存。
             </p>
             {(corr ?? []).map((c) => {
@@ -232,7 +232,7 @@ function EntityDetail({
         </div>
 
         {list.length === 0 ? (
-          <p style={{ fontSize: 12.5, color: 'var(--txt-3)' }}>还没有记录提到它。</p>
+          <p style={{ fontSize: 13, color: 'var(--txt-3)' }}>还没有记录提到它。</p>
         ) : (
           <div className="acts" style={{ margin: '0 -6px' }}>
             {list.map((r) => {

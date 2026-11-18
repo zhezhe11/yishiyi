@@ -303,7 +303,7 @@ function RecordDetail({ id, onClose }: { id: string; onClose: () => void }) {
               </Link>
             ))}
           </div>
-          <p style={{ fontSize: 10.5, color: 'var(--txt-3)', marginTop: 6 }}>
+          <p style={{ fontSize: 11, color: 'var(--txt-3)', marginTop: 6 }}>
             点开看这个东西还出现在哪些记录里
           </p>
         </div>
@@ -318,7 +318,7 @@ function RecordDetail({ id, onClose }: { id: string; onClose: () => void }) {
           checked={isPrivate}
           onChange={(e) => setIsPrivate(e.target.checked)}
         />
-        <span style={{ fontSize: 12.5 }}>这条永远不外发</span>
+        <span style={{ fontSize: 13 }}>这条永远不外发</span>
         <span style={{ fontSize: 11, color: 'var(--txt-3)', marginLeft: 'auto' }}>
           <Icon name="lock" size={11} /> 标记后不会进入任何模型调用
         </span>

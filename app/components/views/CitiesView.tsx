@@ -189,7 +189,7 @@ export default function CitiesView() {
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
               {view.offMap.length === 0 ? (
-                <span style={{ fontSize: 11.5, color: 'var(--txt-3)' }}>
+                <span style={{ fontSize: 12, color: 'var(--txt-3)' }}>
                   所有到访城市都在图上。
                 </span>
               ) : (
@@ -210,7 +210,7 @@ export default function CitiesView() {
               <div className="card-h" style={{ marginBottom: 8 }}>
                 <h3>最难顶的一次</h3>
               </div>
-              <div style={{ fontSize: 11.5, color: 'var(--txt-2)', lineHeight: 1.7 }}>
+              <div style={{ fontSize: 12, color: 'var(--txt-2)', lineHeight: 1.7 }}>
                 {view.hardest}
               </div>
             </div>
@@ -516,7 +516,7 @@ export default function CitiesView() {
                       ))}
                       <button
                         className="btn btn-sm"
-                        style={{ marginLeft: 'auto', height: 20, padding: '0 8px', fontSize: 10 }}
+                        style={{ marginLeft: 'auto', height: 20, padding: '0 8px', fontSize: 11 }}
                         onClick={(e) => {
                           e.stopPropagation();
                           setAlbum({

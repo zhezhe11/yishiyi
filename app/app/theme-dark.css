@@ -58,7 +58,7 @@ body::before, body::after { display: none !important; }
 }
 .brand-txt strong { color: var(--txt); }
 .brand-txt span { color: var(--txt-3); }
-.nav-label { color: var(--txt-3); font-size: 10px; }
+.nav-label { color: var(--txt-3); font-size: 11px; }
 .nav-item { color: var(--txt-2); }
 .nav-item:hover { background: var(--panel); color: var(--txt); }
 .nav-item.active {
@@ -75,7 +75,7 @@ body::before, body::after { display: none !important; }
 .storage-top i { color: var(--blue); }
 .storage-bar { background: rgba(203, 224, 214, 0.08); }
 .storage-bar i { background: var(--blue); }
-.storage-sub { color: var(--txt-3); font-size: 10.5px; }
+.storage-sub { color: var(--txt-3); font-size: 11px; }
 .topbar {
   background: rgba(10, 13, 12, 0.82);
   border-bottom: 1px solid var(--line);
@@ -165,7 +165,7 @@ body::before, body::after { display: none !important; }
   color: var(--txt);
 }
 .hero h2 b { color: var(--txt); font-weight: 600; }
-.hstat .k { color: var(--txt-3); font-size: 10px; }
+.hstat .k { color: var(--txt-3); font-size: 11px; }
 .hstat .v { color: var(--txt); font-size: 30px; }
 .hstat .v small { color: var(--txt-3); }
 .hstat .v.grad {
@@ -307,7 +307,7 @@ textarea.input { background: var(--surf-2); }
 /* ---------- Badge ---------- */
 .badge {
   height: 20px;
-  font-size: 10.5px;
+  font-size: 11px;
   border-radius: 5px;
 }
 .b-blue { background: rgba(95, 199, 167, 0.09); border-color: rgba(95, 199, 167, 0.26); color: var(--blue-bright); }
@@ -321,16 +321,16 @@ textarea.input { background: var(--surf-2); }
 .act:hover { background: var(--panel); }
 .act-txt { color: var(--txt-2); }
 .act-txt b { color: var(--txt); }
-.act-time { color: var(--txt-3); font-size: 10.5px; }
-.act-tag { color: var(--txt-3); border-color: var(--line); font-size: 10.5px; }
+.act-time { color: var(--txt-3); font-size: 11px; }
+.act-tag { color: var(--txt-3); border-color: var(--line); font-size: 11px; }
 .rec { border-bottom-color: var(--line); }
 .rec-date { color: var(--txt-3); font-size: 11px; }
 .rec-date b { color: var(--txt-2); }
 .rec-title { color: var(--txt); }
 .rec-note { color: var(--txt-3); }
-.rec-meta { color: var(--txt-3); font-size: 10.5px; }
+.rec-meta { color: var(--txt-3); font-size: 11px; }
 .rec-meta em { color: var(--txt-2); }
-.tile-k { color: var(--txt-3); font-size: 10.5px; }
+.tile-k { color: var(--txt-3); font-size: 11px; }
 .tile-v strong { color: var(--txt); }
 .tile-v span { color: var(--txt-3); }
 .tile-d { color: var(--txt-3); }
@@ -525,8 +525,8 @@ textarea.input { background: var(--surf-2); }
 .todo-bg { font-size: 11px; }
 .todo-bg.done { background: rgba(95, 199, 167, 0.14); color: var(--blue); }
 .todo-bg.undo { background: rgba(201, 164, 100, 0.14); color: var(--amber); }
-.todo-time { font-size: 10.5px; }
-.todo-hint { font-size: 10.5px; }
+.todo-time { font-size: 11px; }
+.todo-hint { font-size: 11px; }
 .todo-del { color: var(--txt-3); }
 .todo-add .input { background: var(--surf-2); }
 .todo-row.done .todo-title { color: var(--txt-3); }
@@ -769,7 +769,7 @@ textarea.input { background: var(--surf-2); }
     padding: 5px 0 4px;
     border-radius: 10px;
     color: var(--txt-3);
-    font-size: 9px;
+    font-size: 11px;
     line-height: 1.2;
     transition: color 0.16s var(--ease), background 0.16s var(--ease);
   }
@@ -874,6 +874,6 @@ textarea.input { background: var(--surf-2); }
 .todo-time,
 .todo-hint { font-size: 11px; }
 .badge { font-size: 11px; }
-.nav-label { font-size: 10.5px; }
-.mod-meta { font-size: 10.5px; }
-.card-h .sub { font-size: 10.5px; }
+.nav-label { font-size: 11px; }
+.mod-meta { font-size: 11px; }
+.card-h .sub { font-size: 11px; }

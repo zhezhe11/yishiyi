@@ -143,7 +143,7 @@ export default function StateView() {
               <span
                 style={{
                   width: 44,
-                  fontSize: 11.5,
+                  fontSize: 12,
                   color: 'var(--txt-3)',
                   textAlign: 'right',
                   flex: '0 0 44px',
@@ -175,7 +175,7 @@ export default function StateView() {
               <span
                 style={{
                   width: 34,
-                  fontSize: 10.5,
+                  fontSize: 11,
                   color: 'var(--txt-3)',
                   fontFamily: 'var(--mono)',
                   flex: '0 0 34px',
@@ -194,7 +194,7 @@ export default function StateView() {
             marginTop: 10,
             paddingLeft: 54,
             fontFamily: 'var(--mono)',
-            fontSize: 9,
+            fontSize: 11,
             color: 'var(--txt-3)',
           }}
         >
@@ -203,7 +203,7 @@ export default function StateView() {
           <span>{fmtDateShort(view.dates[SPAN - 1])}</span>
         </div>
 
-        <p style={{ fontSize: 11.5, color: 'var(--txt-3)', marginTop: 12, lineHeight: 1.7 }}>
+        <p style={{ fontSize: 12, color: 'var(--txt-3)', marginTop: 12, lineHeight: 1.7 }}>
           三行共用同一根横轴。哪天没睡好、第二天情绪就低 —— 这种关系不靠统计也能一眼看出来。
         </p>
       </div>

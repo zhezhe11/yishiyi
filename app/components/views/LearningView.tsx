@@ -366,7 +366,7 @@ export default function LearningView() {
               onClick={() => setAdding(true)}
               style={{
                 color: 'var(--txt-3)',
-                fontSize: 12.5,
+                fontSize: 13,
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
@@ -423,7 +423,7 @@ export default function LearningView() {
         <textarea
           className="input"
           rows={12}
-          style={{ width: '100%', resize: 'vertical', fontFamily: 'var(--mono)', fontSize: 11.5 }}
+          style={{ width: '100%', resize: 'vertical', fontFamily: 'var(--mono)', fontSize: 12 }}
           placeholder="贴一段 Markdown，例如 # 书名 / ## 章节 / - 要点"
           value={mdText}
           onChange={(e) => setMdText(e.target.value)}

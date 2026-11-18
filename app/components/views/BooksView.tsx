@@ -328,7 +328,7 @@ export default function BooksView() {
                   <span
                     style={{
                       fontFamily: 'var(--mono)',
-                      fontSize: 10,
+                      fontSize: 11,
                       color: 'var(--txt-3)',
                       width: 44,
                       textAlign: 'right',

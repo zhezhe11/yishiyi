@@ -229,7 +229,7 @@ export function AlbumModal({
                 gap: 8,
                 marginTop: 10,
                 fontFamily: 'var(--mono)',
-                fontSize: 9.5,
+                fontSize: 11,
                 color: 'var(--txt-3)',
                 letterSpacing: '.03em',
               }}
@@ -255,11 +255,11 @@ export function AlbumModal({
       )}
 
       {busy && photos.length > 0 ? (
-        <p style={{ marginTop: 10, fontSize: 11.5, color: 'var(--txt-3)' }}>正在压缩并保存…</p>
+        <p style={{ marginTop: 10, fontSize: 12, color: 'var(--txt-3)' }}>正在压缩并保存…</p>
       ) : null}
 
       {error ? (
-        <p style={{ marginTop: 10, fontSize: 11.5, color: 'var(--red)' }}>{error}</p>
+        <p style={{ marginTop: 10, fontSize: 12, color: 'var(--red)' }}>{error}</p>
       ) : null}
     </Modal>
   );

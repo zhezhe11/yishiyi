@@ -125,9 +125,11 @@ export default function OverviewPage() {
         </div>
       </div>
 
-      <TodoCard />
-
-      <DigestCard />
+      {/* 宽屏上待办和日报并排 —— 两张都是「今天要看的」，竖着叠要多滚一屏 */}
+      <div className="home-pair">
+        <TodoCard />
+        <DigestCard />
+      </div>
 
       <div className="section-title">
         时间轴

@@ -75,7 +75,7 @@ export default function InboxView() {
               </div>
 
               {item.detail ? (
-                <div style={{ fontSize: 11.5, color: 'var(--txt-3)', marginTop: 8 }}>
+                <div style={{ fontSize: 12, color: 'var(--txt-3)', marginTop: 8 }}>
                   {item.detail}
                 </div>
               ) : null}

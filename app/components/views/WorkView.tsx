@@ -91,7 +91,7 @@ export default function WorkView() {
                 </div>
               </div>
               {w.detail ? (
-                <div style={{ fontSize: 11.5, color: 'var(--txt-2)', marginTop: 6, lineHeight: 1.7 }}>
+                <div style={{ fontSize: 12, color: 'var(--txt-2)', marginTop: 6, lineHeight: 1.7 }}>
                   {w.detail}
                 </div>
               ) : null}
