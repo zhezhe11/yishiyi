@@ -8,6 +8,7 @@ import './design.css';
 import './globals.css';
 import './theme-dark.css';
 import './polish.css';
+import './graph.css';
 
 export const metadata: Metadata = {
   title: '壹时一 · GROWTH.OS',

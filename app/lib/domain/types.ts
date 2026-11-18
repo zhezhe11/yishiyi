@@ -30,7 +30,9 @@ export type EntityType =
   | 'place'
   | 'project'
   | 'company'
-  | 'school';
+  | 'school'
+  /** 日记里用 [[词]] 建的关键词 —— 没有所属板块 */
+  | 'topic';
 
 /**
  * 各域允许的 kind 取值。

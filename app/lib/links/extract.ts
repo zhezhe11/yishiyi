@@ -84,4 +84,5 @@ export const ENTITY_LABEL: Record<EntityType, string> = {
   project: '项目',
   company: '公司',
   school: '学校',
+  topic: '关键词',
 };

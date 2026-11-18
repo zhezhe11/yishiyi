@@ -1,0 +1,226 @@
+/*
+ * 关联页：三维关系网 + 日记。
+ * 单独一个文件，和整体样式分开 —— 关系网的视觉只在这一页出现。
+ */
+
+.graph-card {
+  padding: 0;
+  overflow: hidden;
+}
+
+.g3d {
+  position: relative;
+  width: 100%;
+  background:
+    radial-gradient(ellipse at 50% 42%, rgba(95, 199, 167, 0.06), transparent 62%),
+    var(--surf-1, #121715);
+  user-select: none;
+  touch-action: none;
+}
+.g3d canvas {
+  display: block;
+}
+
+.g3d-tip {
+  position: absolute;
+  z-index: 2;
+  max-width: 210px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--line-2);
+  background: var(--surf-3, #1e2723);
+  box-shadow: 0 10px 24px -12px rgba(0, 0, 0, 0.8);
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.g3d-tip b {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--txt);
+}
+.g3d-tip span {
+  font-size: 12px;
+  color: var(--txt-3);
+}
+
+.g3d-tools {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  gap: 6px;
+}
+.g3d-btn {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line-2);
+  background: var(--surf-2, #171e1b);
+  color: var(--txt-2);
+  font-size: 12px;
+  cursor: pointer;
+  transition:
+    color var(--t-fast, 0.14s) var(--ease),
+    border-color var(--t-fast, 0.14s) var(--ease);
+}
+.g3d-btn:hover {
+  color: var(--txt);
+  border-color: var(--line-3);
+}
+
+.g3d-hint {
+  position: absolute;
+  left: 14px;
+  bottom: 12px;
+  font-size: 12px;
+  color: var(--txt-3);
+  pointer-events: none;
+}
+
+.graph-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--txt-3);
+}
+.graph-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.graph-legend i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--blue);
+  display: inline-block;
+}
+.graph-legend i.big {
+  width: 12px;
+  height: 12px;
+  box-shadow: 0 0 0 1px var(--txt-3);
+}
+.graph-legend i.small {
+  width: 6px;
+  height: 6px;
+}
+.graph-count {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── 日记 ─────────────────────────────────────────────────────── */
+.journal {
+  margin-top: 16px;
+  margin-bottom: 18px;
+}
+.journal-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--txt-3);
+}
+.journal-filter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(201, 164, 100, 0.3);
+  background: rgba(201, 164, 100, 0.06);
+  font-size: 12px;
+  color: var(--txt-2);
+}
+.journal-filter button {
+  margin-left: auto;
+  font-size: 14px;
+  color: var(--txt-3);
+  cursor: pointer;
+}
+.journal-empty {
+  margin-top: 14px;
+  font-size: 13px;
+  color: var(--txt-3);
+  line-height: 1.8;
+}
+.journal-list {
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+}
+.journal-item {
+  padding: 12px 2px;
+  border-top: 1px solid var(--line);
+  border-radius: 6px;
+  transition: background-color 0.6s var(--ease);
+}
+.journal-item.flash {
+  background: rgba(95, 199, 167, 0.08);
+}
+.journal-item header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.journal-item time {
+  font-size: 12px;
+  color: var(--txt-3);
+  font-variant-numeric: tabular-nums;
+}
+.journal-item p {
+  font-size: 14px;
+  line-height: 1.85;
+  color: var(--txt);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.journal-del {
+  margin-left: auto;
+  color: var(--txt-3);
+  opacity: 0.5;
+  cursor: pointer;
+}
+.journal-item:hover .journal-del,
+.journal-del:focus-visible {
+  opacity: 1;
+}
+.journal-confirm {
+  margin-left: auto;
+  display: inline-flex;
+  gap: 10px;
+  font-size: 12px;
+}
+.journal-confirm button {
+  color: var(--txt-3);
+  cursor: pointer;
+}
+.journal-confirm button:first-child {
+  color: var(--red);
+}
+
+/* 正文里提到的东西：下划线 + 主色，点了和点节点是同一个动作 */
+.journal-link {
+  display: inline;
+  padding: 0 1px;
+  font: inherit;
+  color: var(--blue);
+  border-bottom: 1px solid rgba(95, 199, 167, 0.35);
+  cursor: pointer;
+}
+.journal-link:hover {
+  border-bottom-color: var(--blue);
+}
+.journal-link.t-topic {
+  color: #c9a464;
+  border-bottom-color: rgba(201, 164, 100, 0.4);
+}

@@ -1,7 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+
+import { Graph3D } from '@/components/graph/Graph3D';
+import { Journal } from '@/components/graph/Journal';
+import { loadGraphInput } from '@/lib/db/graph';
+import { listJournal, type JournalRow } from '@/lib/db/journal';
+import { buildGraph, type GraphData, type GraphNode } from '@/lib/graph/build';
 
 import { useStore } from '@/lib/local/store';
 import { useAsyncData } from '@/lib/local/use-async';
@@ -30,7 +37,7 @@ const REL_LABEL: Record<string, string> = {
   related: '相关',
 };
 
-const TYPE_ORDER: EntityType[] = ['place', 'person', 'book', 'skill', 'project', 'company', 'school'];
+const TYPE_ORDER: EntityType[] = ['place', 'person', 'book', 'skill', 'project', 'company', 'school', 'topic'];
 
 /** 指标键 → 中文。对比台存的键形如 state.sleep / sport.duration_min */
 const METRIC_TEXT: Record<string, string> = {
@@ -55,10 +62,62 @@ function metricText(key: string): string {
 }
 
 export default function EntitiesPage() {
-  const { db, userId, status } = useStore();
+  const { db, userId, status, records } = useStore();
   const { open } = useRecordDetail();
+  const router = useRouter();
 
   const [id, setId] = useState<string | null>(null);
+  // 日记写入 / 删除后让图和列表一起刷新
+  const [rev, setRev] = useState(0);
+  const bump = useCallback(() => setRev((n) => n + 1), []);
+  const [journalFilter, setJournalFilter] = useState<{ id: string; name: string } | null>(null);
+  const [flashId, setFlashId] = useState<string | null>(null);
+
+  const { data: graph } = useAsyncData<GraphData | null>(
+    // records.length 进 key：别处新增记录后回到这里，图也是新的
+    `graph:${userId ?? ''}:${rev}:${records.length}`,
+    async () => {
+      if (!db || !userId) return null;
+      return buildGraph(await loadGraphInput(db, { userId }));
+    },
+  );
+
+  const { data: journal } = useAsyncData<JournalRow[]>(
+    `journal:${userId ?? ''}:${rev}:${journalFilter?.id ?? ''}`,
+    async () => {
+      if (!db || !userId) return [];
+      return listJournal(db, { userId, entityId: journalFilter?.id ?? null });
+    },
+  );
+
+  const scrollToJournal = (entryId?: string) => {
+    requestAnimationFrame(() => {
+      const el = document.getElementById(entryId ? `journal-${entryId}` : 'journal');
+      el?.scrollIntoView({ behavior: 'smooth', block: entryId ? 'center' : 'start' });
+    });
+  };
+
+  /** 点关系网的节点 / 日记里的链接：有板块就进板块，没有就看提到它的日记 */
+  const openNode = (node: Pick<GraphNode, 'id' | 'kind' | 'label' | 'href'>) => {
+    if (node.kind === 'journal') {
+      const entryId = node.id.replace(/^j:/, '');
+      setJournalFilter(null);
+      setFlashId(entryId);
+      scrollToJournal(entryId);
+      return;
+    }
+    if (node.href) {
+      router.push(node.href);
+      return;
+    }
+    setJournalFilter({ id: node.id, name: node.label });
+    scrollToJournal();
+  };
+
+  const openEntityFromJournal = (e: { id: string; name: string; type: string }) => {
+    const node = graph?.nodes.find((n) => n.id === e.id);
+    openNode(node ?? { id: e.id, kind: 'entity', label: e.name, href: null });
+  };
 
   useEffect(() => {
     const q = new URLSearchParams(window.location.search).get('id');
@@ -106,18 +165,54 @@ export default function EntitiesPage() {
       <div className="page-head">
         <div>
           <h1>关联</h1>
-          <p>记录里反复提到的东西 —— 地点、人、书、技能、项目。点开看它还出现在哪些地方。</p>
+          <p>记录和日记里提到的东西连成一张网。拖动旋转，点一个节点直接进它所在的板块。</p>
         </div>
       </div>
 
-      {(all ?? []).length === 0 ? (
-        <div className="card pad">
-          <p style={{ fontSize: 13, color: 'var(--txt-3)', lineHeight: 1.8 }}>
-            还没有。记录里写了城市、人名、书名、技能名之后，这里会自动长出来 ——
-            不用手动维护，同名会自动合并。
-          </p>
+      {graph && graph.nodes.length > 0 ? (
+        <div className="card graph-card">
+          <Graph3D data={graph} height={480} onNodeClick={openNode} describe={describeNode} />
+          <div className="graph-legend">
+            <span>
+              <i className="big" />
+              板块
+            </span>
+            <span>
+              <i />
+              记录里提到的东西（颜色 = 所属板块）
+            </span>
+            <span>
+              <i style={{ background: '#C9A464' }} />
+              关键词
+            </span>
+            <span>
+              <i className="small" style={{ background: '#A6B1AB' }} />
+              日记
+            </span>
+            <span className="graph-count">
+              {graph.nodes.length} 个节点 · {graph.links.length} 条连接
+            </span>
+          </div>
         </div>
       ) : (
+        <div className="card pad">
+          <p style={{ fontSize: 13, color: 'var(--txt-3)', lineHeight: 1.8 }}>
+            关系网还是空的。记录里写了城市、人名、书名、技能名，或者在下面的日记里提到它们，
+            这里就会长出节点 —— 同名会自动合并。
+          </p>
+        </div>
+      )}
+
+      <Journal
+        entries={journal ?? []}
+        filter={journalFilter}
+        highlightId={flashId}
+        onClearFilter={() => setJournalFilter(null)}
+        onChanged={bump}
+        onOpenEntity={openEntityFromJournal}
+      />
+
+      {(all ?? []).length === 0 ? null : (
         groups.map((g) => (
           <div key={g.type} style={{ marginBottom: 18 }}>
             <div className="section-title">
@@ -169,6 +264,14 @@ export default function EntitiesPage() {
   );
 }
 
+/** 悬停提示的第二行 —— 让人点之前就知道会去哪 */
+function describeNode(node: GraphNode): string {
+  if (node.kind === 'journal') return '点击查看这篇日记';
+  const where = node.domain ? DOMAIN_META[node.domain]?.label : null;
+  if (node.kind === 'hub') return `点击进入「${node.label}」`;
+  const type = ENTITY_LABEL[node.type as EntityType] ?? node.type;
+  return where && node.href ? `${type} · 点击进入「${where}」` : `${type} · 点击看提到它的日记`;
+}
 /* ------------------------------------------------------------------ */
 
 function EntityDetail({

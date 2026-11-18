@@ -26,7 +26,7 @@ export default function GrowthPage() {
         {TABS.map((t) => (
           <button
             key={t.key}
-            className={tab === t.key ? 'on' : ''}
+            className={tab === t.key || (tab === 'skills' && t.key === 'learning') ? 'on' : ''}
             onClick={() => select(t.key)}
           >
             {t.label}
@@ -34,7 +34,8 @@ export default function GrowthPage() {
         ))}
       </div>
 
-      {tab === 'learning' ? <LearningView />
+      {/* ?tab=skills 是学习页里的「我的技能」—— 首页和关系网都会带这个参数进来 */}
+      {tab === 'learning' || tab === 'skills' ? <LearningView />
       : tab === 'work' ? <WorkView />
       : null}
 

@@ -31,7 +31,9 @@ export type SyncTable =
   | 'feed'
   | 'todo'
   | 'record_entity'
-  | 'entity_link';
+  | 'entity_link'
+  | 'journal'
+  | 'journal_entity';
 
 export interface ChangeRow {
   seq: string;
