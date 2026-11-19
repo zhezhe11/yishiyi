@@ -112,6 +112,8 @@ export async function ask(
     system?: string;
     messages: Array<{ role: 'user' | 'assistant'; content: string }>;
     maxTokens?: number;
+    /** 普通对话也设置总预算，避免记录被误判为提问后一直转圈 */
+    timeoutMs?: number;
     signal?: AbortSignal;
   },
 ): Promise<
@@ -136,14 +138,36 @@ export async function ask(
     };
   }
 
+  const budgetMs = args.timeoutMs ?? 45_000;
+  const ctrl = new AbortController();
+  const onExternalAbort = () => ctrl.abort();
+  args.signal?.addEventListener('abort', onExternalAbort, { once: true });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
   try {
-    const res = await ctx.provider.complete({
-      model,
-      system: args.system,
-      messages: args.messages,
-      maxTokens: args.maxTokens ?? 4096,
-      signal: args.signal,
-    });
+    const res = await Promise.race([
+      ctx.provider.complete({
+        model,
+        system: args.system,
+        messages: args.messages,
+        maxTokens: args.maxTokens ?? 4096,
+        signal: ctrl.signal,
+      }),
+      new Promise<null>((resolve) => {
+        timer = setTimeout(() => {
+          ctrl.abort();
+          resolve(null);
+        }, budgetMs);
+      }),
+    ]);
+
+    if (res === null) {
+      return {
+        ok: false,
+        error: `这次回答超过 ${Math.round(budgetMs / 1000)} 秒仍未完成，请稍后重试或换一个模型。`,
+        latencyMs: Date.now() - started,
+      };
+    }
 
     // 空回复必须当成错误报出来，否则界面上是一张空白气泡 —— 用户不知道发生了什么
     if (!res.text || res.text.trim() === '') {
@@ -153,6 +177,10 @@ export async function ask(
     return { ok: true, text: res.text, usage: res.usage, latencyMs: res.latencyMs };
   } catch (err) {
     return { ok: false, error: errText(err), latencyMs: Date.now() - started };
+  } finally {
+    if (timer) clearTimeout(timer);
+    args.signal?.removeEventListener('abort', onExternalAbort);
+    ctrl.abort();
   }
 }
 
