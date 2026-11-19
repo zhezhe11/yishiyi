@@ -10,7 +10,8 @@
  *   3. 全部候选失败 → 返回分组后的可能原因（Key 问题 vs 网络问题，§14.6）
  */
 
-import type { CapabilityKey, ProbeCapabilities, Protocol } from '@/lib/providers/types';
+import type { AuthStyle, CapabilityKey, ProbeCapabilities, Protocol } from '@/lib/providers/types';
+import { authHeaders, fetchWithFallback } from '@/lib/providers/http';
 
 import { buildCandidates, buildEndpoint, type ProbeCandidate } from './candidates';
 import {
@@ -39,6 +40,8 @@ export interface ProbeOptions {
   protocol: 'auto' | Protocol;
   /** 中转站额外请求头 */
   extraHeaders?: Record<string, string>;
+  /** Anthropic 官方 x-api-key，或中转站常用的 Bearer */
+  authStyle?: AuthStyle;
   /** 指定探测用模型；不填则从模型列表里挑 */
   model?: string | null;
   timeoutMs?: number;
@@ -78,28 +81,6 @@ const EMPTY_CAPS: ProbeCapabilities = {
 /* HTTP 底座                                                           */
 /* ------------------------------------------------------------------ */
 
-function authHeaders(
-  protocol: Protocol,
-  apiKey: string,
-  extra?: Record<string, string>,
-): Record<string, string> {
-  const h: Record<string, string> = {
-    'content-type': 'application/json',
-    ...(extra ?? {}),
-  };
-  if (protocol === 'anthropic') {
-    h['x-api-key'] = apiKey;
-    h['anthropic-version'] = '2023-06-01';
-    // 浏览器直连需要这个标志（§32.2）
-    if (typeof window !== 'undefined') {
-      h['anthropic-dangerous-direct-browser-access'] = 'true';
-    }
-  } else {
-    h['authorization'] = `Bearer ${apiKey}`;
-  }
-  return h;
-}
-
 async function withTimeout<T>(
   ms: number,
   fn: (signal: AbortSignal) => Promise<T>,
@@ -129,11 +110,21 @@ async function doFetch(
   init: RequestInit,
   timeoutMs: number,
   external?: AbortSignal,
+  fallback?: {
+    protocol: Protocol;
+    apiKey: string;
+    authStyle?: AuthStyle;
+    extraHeaders?: Record<string, string>;
+    payload?: unknown;
+  },
 ): Promise<RawResult> {
   try {
     const res = await withTimeout(
       timeoutMs,
-      (signal) => fetch(url, { ...init, signal }),
+      (signal) =>
+        fallback
+          ? fetchWithFallback(url, { ...init, signal }, fallback)
+          : fetch(url, { ...init, signal }),
       external,
     );
     let body: unknown;
@@ -163,9 +154,15 @@ async function listModels(
   const url = buildEndpoint(candidate.baseUrl, '/models');
   const res = await doFetch(
     url,
-    { method: 'GET', headers: authHeaders(candidate.protocol, opts.apiKey, opts.extraHeaders) },
+    { method: 'GET', headers: authHeaders(candidate.protocol, opts.apiKey, opts.extraHeaders, opts.authStyle) },
     opts.timeoutMs ?? 20_000,
     opts.signal,
+    {
+      protocol: candidate.protocol,
+      apiKey: opts.apiKey,
+      authStyle: opts.authStyle,
+      extraHeaders: opts.extraHeaders,
+    },
   );
 
   if (res.ok) {
@@ -281,12 +278,22 @@ async function probeStream(
     const res = await withTimeout(
       opts.timeoutMs ?? 20_000,
       (signal) =>
-        fetch(url, {
-          method: 'POST',
-          headers: authHeaders(candidate.protocol, opts.apiKey, opts.extraHeaders),
-          body: JSON.stringify(body),
-          signal,
-        }),
+        fetchWithFallback(
+          url,
+          {
+            method: 'POST',
+            headers: authHeaders(candidate.protocol, opts.apiKey, opts.extraHeaders, opts.authStyle),
+            body: JSON.stringify(body),
+            signal,
+          },
+          {
+            protocol: candidate.protocol,
+            apiKey: opts.apiKey,
+            authStyle: opts.authStyle,
+            extraHeaders: opts.extraHeaders,
+            payload: body,
+          },
+        ),
       opts.signal,
     );
     if (!res.ok) {
@@ -376,11 +383,18 @@ async function callCompletion(
     url,
     {
       method: 'POST',
-      headers: authHeaders(candidate.protocol, opts.apiKey, opts.extraHeaders),
+      headers: authHeaders(candidate.protocol, opts.apiKey, opts.extraHeaders, opts.authStyle),
       body: JSON.stringify(buildBody(candidate.protocol, model, prompt, tool)),
     },
     opts.timeoutMs ?? 30_000,
     opts.signal,
+    {
+      protocol: candidate.protocol,
+      apiKey: opts.apiKey,
+      authStyle: opts.authStyle,
+      extraHeaders: opts.extraHeaders,
+      payload: buildBody(candidate.protocol, model, prompt, tool),
+    },
   );
 
   if (res.ok) return { ok: true, body: res.body };

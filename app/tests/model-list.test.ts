@@ -72,10 +72,10 @@ describe('拉模型列表', () => {
       baseUrl: 'https://relay.example.com',
       apiKey: 'k',
       protocol: 'openai',
-      extraHeaders: { 'X-Title': '我的记录' },
+      extraHeaders: { 'X-Title': 'growth-app' },
     });
 
-    expect(calls[0].headers['X-Title']).toBe('我的记录');
+    expect(calls[0].headers['X-Title']).toBe('growth-app');
   });
 
   it('地址通但不让跨域 —— 说清楚是 CORS，而不是「地址写错了」', async () => {

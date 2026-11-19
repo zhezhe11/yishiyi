@@ -177,6 +177,7 @@ function ProvidersTab({
         customBaseUrl: row.base_url,
         protocol: row.protocol,
         extraHeaders: row.headers ?? {},
+        authStyle: (row.auth_style as 'x-api-key' | 'bearer') ?? 'x-api-key',
         timeoutMs: row.timeout_ms,
       });
       if (result.ok) {
@@ -303,9 +304,9 @@ function ProvidersTab({
         并在鉴权方式里改成 <code>Authorization: Bearer</code> —— 它们大多不认官方的 x-api-key。
         有的站还要额外的分组头，填在「自定义请求头」里。
         <br />
-        仍然可能失败在跨域上（CORS）：这是对方服务器没允许浏览器直接访问，本地改不了。
-        判断方法是在浏览器里打开 Base URL —— 打不开就是地址或网络问题；打得开但程序报
-        network / cors，就是它不允许跨域，换一个支持 CORS 的中转地址。
+        Web 版如果直连被跨域拦截，会自动尝试本项目的服务端转发；这不需要中转站开放 CORS。
+        纯静态导出的桌面 / 安卓包没有服务端，仍只能直连。判断方法是在浏览器里打开 Base URL
+        —— 打不开就是地址或网络问题；打得开但转发仍失败，再检查协议、鉴权方式和模型名。
       </div>
     </>
   );
@@ -509,11 +510,11 @@ function ProviderEditor({
           rows={3}
           value={headerText}
           onChange={(e) => setHeaderText(e.target.value)}
-          placeholder="每行一个，如 X-Title: 我的记录"
+          placeholder="每行一个，如 X-Title: growth-app"
           style={{ resize: 'vertical', fontFamily: 'var(--mono)', fontSize: 12 }}
         />
         <div style={{ fontSize: 11, color: 'var(--txt-3)', marginTop: 4 }}>
-          每行一个「名字: 值」。有些中转站靠这几个头做分组或计费，官方地址留空即可。
+          每行一个「名字: 值」，值请用英文或拼音（HTTP 头不支持中文）。有些中转站靠这几个头做分组或计费，官方地址留空即可。
         </div>
       </div>
 

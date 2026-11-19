@@ -3,6 +3,9 @@
  */
 
 import { ProviderError, isRetryable, llmErrorFromStatus, llmErrorFromThrown } from './errors';
+
+/** 浏览器直连失败时，经本项目 Next.js 服务端转发的接口 */
+export const PROXY_PATH = '/api/llm/proxy';
 import type { AuthStyle, Protocol, Usage } from './types';
 
 export interface HttpOptions {
@@ -74,6 +77,53 @@ export interface HttpResponse {
   latencyMs: number;
 }
 
+/** 浏览器里跨域直连失败 → 尝试同源服务端转发；静态导出没有该接口则保留原错误 */
+export async function fetchWithFallback(
+  url: string,
+  init: RequestInit,
+  opts: {
+    protocol: Protocol;
+    apiKey: string;
+    authStyle?: AuthStyle;
+    extraHeaders?: Record<string, string>;
+    payload?: unknown;
+  },
+): Promise<Response> {
+  try {
+    return await fetch(url, init);
+  } catch (err) {
+    // 用户主动取消或超时，不要换一条路再发一遍
+    if (err instanceof Error && (err.name === 'AbortError' || /abort/i.test(err.message))) {
+      throw err;
+    }
+    if (typeof window === 'undefined') throw err;
+
+    try {
+      const proxied = await fetch(PROXY_PATH, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          url,
+          method: init.method ?? 'GET',
+          protocol: opts.protocol,
+          apiKey: opts.apiKey,
+          authStyle: opts.authStyle,
+          headers: opts.extraHeaders ?? {},
+          payload: opts.payload,
+        }),
+        signal: init.signal,
+      });
+      // 静态导出版本没有 /api 路由，返回的是 HTML 404，不应把它当成上游响应
+      if ((proxied.headers.get('content-type') ?? '').includes('text/html')) {
+        throw err;
+      }
+      return proxied;
+    } catch {
+      throw err;
+    }
+  }
+}
+
 /**
  * 发一个 JSON 请求。非 2xx 抛 ProviderError。
  * 超时用 AbortController + 外部 signal 组合。
@@ -93,12 +143,16 @@ export async function postJson(
 
   let res: Response;
   try {
-    res = await fetch(url, {
-      method: 'POST',
-      headers: authHeaders(protocol, apiKey, opts.extraHeaders, opts.authStyle),
-      body: JSON.stringify(payload),
-      signal: ctrl.signal,
-    });
+    res = await fetchWithFallback(
+      url,
+      {
+        method: 'POST',
+        headers: authHeaders(protocol, apiKey, opts.extraHeaders, opts.authStyle),
+        body: JSON.stringify(payload),
+        signal: ctrl.signal,
+      },
+      { protocol, apiKey, authStyle: opts.authStyle, extraHeaders: opts.extraHeaders, payload },
+    );
   } catch (err) {
     throw new ProviderError(llmErrorFromThrown(err));
   } finally {
@@ -135,11 +189,15 @@ export async function getJson(
 
   let res: Response;
   try {
-    res = await fetch(url, {
-      method: 'GET',
-      headers: authHeaders(protocol, apiKey, opts.extraHeaders, opts.authStyle),
-      signal: ctrl.signal,
-    });
+    res = await fetchWithFallback(
+      url,
+      {
+        method: 'GET',
+        headers: authHeaders(protocol, apiKey, opts.extraHeaders, opts.authStyle),
+        signal: ctrl.signal,
+      },
+      { protocol, apiKey, authStyle: opts.authStyle, extraHeaders: opts.extraHeaders },
+    );
   } catch (err) {
     throw new ProviderError(llmErrorFromThrown(err));
   } finally {
@@ -173,12 +231,16 @@ export async function postStream(
   opts.signal?.addEventListener('abort', onAbort);
 
   try {
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: authHeaders(protocol, apiKey, opts.extraHeaders, opts.authStyle),
-      body: JSON.stringify(payload),
-      signal: ctrl.signal,
-    });
+    const res = await fetchWithFallback(
+      url,
+      {
+        method: 'POST',
+        headers: authHeaders(protocol, apiKey, opts.extraHeaders, opts.authStyle),
+        body: JSON.stringify(payload),
+        signal: ctrl.signal,
+      },
+      { protocol, apiKey, authStyle: opts.authStyle, extraHeaders: opts.extraHeaders, payload },
+    );
 
     if (!res.ok) {
       const text = await res.text();
