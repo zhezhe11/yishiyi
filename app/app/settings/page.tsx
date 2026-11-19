@@ -367,6 +367,9 @@ function ProviderEditor({
         baseUrl: baseUrl.trim() || (protocol === 'anthropic' ? 'https://api.anthropic.com' : 'https://api.openai.com'),
         apiKey: key,
         protocol,
+        // 拉模型列表和真的发对话走同一套鉴权与请求头 —— 否则中转站能聊天却拉不到模型
+        authStyle,
+        extraHeaders: parseHeaderLines(headerText),
       });
       if (!res.ok) {
         setModelError(explainModelError(res.error?.code, res.error?.message));
@@ -890,14 +893,13 @@ function categoryLabel(c: RedactTermRow['category']): string {
 function explainModelError(code?: string, message?: string): string {
   switch (code) {
     case 'cors':
-      // 浏览器里 DNS 打不通和跨域被拦都是 TypeError，分不开 —— 两种可能都提
-      return '拉不到模型列表：可能是 Base URL 填错了，也可能是该服务商不允许浏览器直连（CORS）。手填模型名不受影响。';
+      return '地址是通的，但它不允许浏览器跨域调用。这个改不了 —— 换一个开了 CORS 的中转地址，或者直接手填模型名（不影响使用）。';
     case 'auth':
       return '鉴权失败 —— Key 不对或已过期。';
     case 'not_found':
       return '该地址没有 /v1/models 接口 —— 手填模型名即可，不影响使用。';
     case 'network':
-      return '连不上这个地址 —— 检查网络或 Base URL。';
+      return '这个地址根本连不上 —— Base URL 写错了、域名解析不了，或者网络不通。';
     case 'timeout':
       return '请求超时 —— 服务商响应太慢。';
     default:

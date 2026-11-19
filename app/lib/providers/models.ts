@@ -7,8 +7,8 @@
 
 import { buildEndpoint } from './endpoint';
 import { ProviderError, llmErrorFromThrown } from './errors';
-import { getJson } from './http';
-import type { LLMError, Protocol } from './types';
+import { getJson, probeReachable } from './http';
+import type { AuthStyle, LLMError, Protocol } from './types';
 
 export interface ModelListResult {
   ok: boolean;
@@ -21,6 +21,8 @@ export interface FetchModelsOptions {
   apiKey: string;
   protocol: Protocol;
   extraHeaders?: Record<string, string>;
+  /** 中转站常用 Bearer；不传按官方 x-api-key */
+  authStyle?: AuthStyle;
   timeoutMs?: number;
   signal?: AbortSignal;
 }
@@ -52,6 +54,7 @@ export async function fetchModels(
         timeoutMs: opts.timeoutMs ?? 20_000,
         signal: opts.signal,
         extraHeaders: opts.extraHeaders,
+        authStyle: opts.authStyle,
       },
     );
 
@@ -67,8 +70,30 @@ export async function fetchModels(
 
     return { ok: true, models };
   } catch (err) {
-    const error =
-      err instanceof ProviderError ? err.error : llmErrorFromThrown(err);
+    // getJson 已经把它包成 ProviderError 了，两种来源统一取 error 再判断
+    const error = err instanceof ProviderError ? err.error : llmErrorFromThrown(err);
+    // 没有 HTTP 状态码 = 请求根本没发出去（TypeError）。浏览器管这个叫 cors，
+    // Node 里叫 network —— 两边都探一下，才能说清是「地址不通」还是「不让跨域」
+    const transport = !error.status && (error.code === 'cors' || error.code === 'network');
+    if (transport) {
+      // 分清楚是「地址不通」还是「通了但不让跨域」—— 用户能做的事完全不同
+      const reachable = await probeReachable(opts.baseUrl);
+      return {
+        ok: false,
+        models: [],
+        error: reachable
+          ? {
+              code: 'cors',
+              message: '地址能打开，但它不允许浏览器跨域调用',
+              retryable: false,
+            }
+          : {
+              code: 'network',
+              message: '这个地址连不上（地址写错、DNS 或网络不通）',
+              retryable: false,
+            },
+      };
+    }
     return { ok: false, models: [], error };
   }
 }

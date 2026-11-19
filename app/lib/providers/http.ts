@@ -279,3 +279,26 @@ export function normalizeUsage(body: unknown): Usage | undefined {
     outputTokens: typeof output === 'number' ? output : undefined,
   };
 }
+/**
+ * 地址到底通不通。
+ *
+ * 浏览器的 fetch 失败时只会给一个 TypeError —— DNS 打不通、端口被禁、对方没在跑、
+ * 跨域被拦，长得一模一样。这里用 `mode: 'no-cors'` 再敲一次：这个模式下不检查跨域，
+ * 只要域名能解析、连接能建立就会返回一个不透明响应。
+ *
+ * 于是能分开两种失败：
+ *   探得通 + 正常请求失败 → 地址是好的，是它不允许跨域
+ *   探不通               → 地址或网络本身有问题
+ */
+export async function probeReachable(url: string, timeoutMs = 8000): Promise<boolean> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    await fetch(url, { mode: 'no-cors', signal: ctrl.signal, cache: 'no-store' });
+    return true;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
