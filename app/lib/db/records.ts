@@ -391,7 +391,7 @@ export async function batchUpdateSensitivity(
   return rows.length;
 }
 
-/** 待确认队列（§16.2 的低置信条目落这里） */
+/** 低置信记录（needs_review）查询 */
 export async function listPending(
   db: DbClient,
   args: { userId: string; limit?: number },

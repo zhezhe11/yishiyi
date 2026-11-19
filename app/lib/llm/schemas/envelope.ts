@@ -207,7 +207,7 @@ export const ENVELOPE_SCHEMA: JSONSchema = {
 /**
  * 每个域的 fields schema。
  * additionalProperties 一律为 false —— 未声明的字段会被校验拒绝，
- * 落到「待确认队列」而不是被静默写入（§16.4）。
+ * 返回明确错误而不是被静默写入（§16.4）。
  */
 export const DOMAIN_FIELD_SCHEMAS: Record<Domain, JSONSchema> = {
   state: {

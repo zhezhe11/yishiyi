@@ -106,7 +106,7 @@ export async function runDegradation<T>(
     }
   }
 
-  // 第 5 级：交给待确认队列
+  // 第 5 级：返回解析错误，由界面直接提示
   return {
     value: null,
     level: 'review',

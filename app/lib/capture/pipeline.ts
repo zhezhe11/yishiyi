@@ -10,7 +10,6 @@ import { evaluate, TIER_CEILING } from '@/lib/sensitivity/evaluate';
 import { POLICY_VERSION } from '@/lib/sensitivity/policy';
 import { parseNarration, type RejectedRecord } from '@/lib/llm/parse';
 import { appendAudit } from '@/lib/db/audit';
-import { enqueueCapture, type QueueReason } from '@/lib/db/capture-queue';
 import { insertRecord } from '@/lib/db/records';
 import { indexRecord } from '@/lib/db/record-entities';
 import { appendChange } from '@/lib/db/sync';
@@ -72,7 +71,6 @@ export type CaptureResult =
       /** 返回映射表，调用方可按接入点持久化（§26.6） */
       placeholderMap: PlaceholderMap;
     }
-  | { status: 'queued'; queueId: string; reason: QueueReason; detail?: string }
   | { status: 'needs_trusted_provider'; currentTier: TrustTier }
   | { status: 'not_a_record'; intent: string }
   | { status: 'error'; error: LLMError };
@@ -98,20 +96,9 @@ export async function capture(input: CaptureInput): Promise<CaptureResult> {
     userTerms: input.userTerms,
   });
 
-  /* ② 能不能发文本？不能就直接进队列，不调模型 */
+  /* ② 能不能发文本？不能就不调模型，直接告诉调用方 */
   if (TIER_CEILING[input.providerTier] !== 'masked') {
-    const queued = await enqueueCapture(db, {
-      userId,
-      text: input.text,
-      reason: 'no_text_capability',
-      detail: '当前接入点只允许发送数值，自然语言记录需要把接入点设为「我信这个服务商」',
-      providerName: provider.config.name,
-    });
-    return {
-      status: 'queued',
-      queueId: queued.id,
-      reason: 'no_text_capability',
-    };
+    return { status: 'needs_trusted_provider', currentTier: input.providerTier };
   }
 
   /* ③ 解析 */
@@ -162,21 +149,15 @@ export async function capture(input: CaptureInput): Promise<CaptureResult> {
     errorCode: parsed.error?.code ?? null,
   }).catch(() => undefined); // 审计写失败不阻断主流程
 
-  /* ⑤ 解析失败 → 进队列 */
+  /* ⑤ 解析失败：把具体原因交给界面，原文仍留在用户的对话里 */
   if (!parsed.ok || !parsed.envelope) {
-    const queued = await enqueueCapture(db, {
-      userId,
-      text: input.text,
-      reason: 'parse_failed',
-      detail: parsed.error?.message ?? '未能解析出结构化结果',
-      degradeLevel: parsed.degrade,
-      providerName: provider.config.name,
-    });
     return {
-      status: 'queued',
-      queueId: queued.id,
-      reason: 'parse_failed',
-      detail: parsed.error?.message,
+      status: 'error',
+      error: parsed.error ?? {
+        code: 'parse_failed',
+        message: '模型没有返回可用的结构化记录，请换一句更具体的话再试。',
+        retryable: false,
+      },
     };
   }
 
@@ -189,38 +170,32 @@ export async function capture(input: CaptureInput): Promise<CaptureResult> {
 
   /* ⑦ 没有任何可用记录 */
   if (envelope.records.length === 0) {
-    const queued = await enqueueCapture(db, {
-      userId,
-      text: input.text,
-      reason: parsed.rejected.length > 0 ? 'rejected_records' : 'no_records',
-      detail:
-        parsed.rejected.length > 0
-          ? parsed.rejected.map((r) => r.reason).slice(0, 3).join('；')
-          : '没有识别出可记录的条目',
-      degradeLevel: parsed.degrade,
-      providerName: provider.config.name,
-    });
     return {
-      status: 'queued',
-      queueId: queued.id,
-      reason: parsed.rejected.length > 0 ? 'rejected_records' : 'no_records',
+      status: 'error',
+      error: {
+        code: 'parse_failed',
+        message:
+          parsed.rejected.length > 0
+            ? `识别出的内容没有通过校验：${parsed.rejected.map((r) => r.reason).slice(0, 3).join('；')}`
+            : '没有识别出可记录的条目，请补充时间、事项或数量。',
+        retryable: false,
+      },
     };
   }
 
-  // 每条记录可以有自己的域；一条都判不出来才进队列
+  // 每条记录可以有自己的域；一条都判不出来就不写入错误板块
   const hasDomain = envelope.records.some(
     (r) => (r.domain ?? envelope.domain) !== 'unknown',
   );
   if (!hasDomain) {
-    const queued = await enqueueCapture(db, {
-      userId,
-      text: input.text,
-      reason: 'unknown_domain',
-      detail: '无法判断这属于哪个领域',
-      degradeLevel: parsed.degrade,
-      providerName: provider.config.name,
-    });
-    return { status: 'queued', queueId: queued.id, reason: 'unknown_domain' };
+    return {
+      status: 'error',
+      error: {
+        code: 'parse_failed',
+        message: '无法判断这段话属于哪个板块，请说明是训练、学习、阅读还是其他事项。',
+        retryable: false,
+      },
+    };
   }
 
   /* ⑧ 逐条落库 */

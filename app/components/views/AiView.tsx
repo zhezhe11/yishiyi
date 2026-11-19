@@ -97,7 +97,7 @@ export default function AiView() {
   const recRef = useRef<Recognizer | null>(null);
   const [prefs] = usePrefs();
 
-  // 从「待确认」队列跳过来时带着原文
+  // 外部带着原文跳进来时，直接填进输入框
   useEffect(() => {
     const q = new URLSearchParams(window.location.search).get('text');
     // eslint-disable-next-line react-hooks/set-state-in-effect -- 挂载时读一次 URL
@@ -203,10 +203,6 @@ export default function AiView() {
       return true;
     }
 
-    if (res.status === 'queued') {
-      await fail('这句没能拆成结构化记录，已经放进「待确认」。');
-      return true;
-    }
     if (res.status === 'needs_trusted_provider') {
       await fail(
         '这个接入点的信任等级是「' +

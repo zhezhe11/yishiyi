@@ -273,7 +273,7 @@ describe('主路径：说一句 → 落库', () => {
 });
 
 describe('隐私闸门', () => {
-  it('第三方接入点不调模型，直接进队列', async () => {
+  it('第三方接入点不调模型，直接说明需要可信接入点', async () => {
     const provider = makeProvider(okWith(envelope()));
 
     const result = await capture({
@@ -285,19 +285,14 @@ describe('隐私闸门', () => {
       model: 'm',
     });
 
-    expect(result.status).toBe('queued');
-    if (result.status === 'queued') {
-      expect(result.reason).toBe('no_text_capability');
-    }
+    expect(result.status).toBe('needs_trusted_provider');
     expect(provider.calls).toBe(0);
 
-    const queue = await db.query<{ reason: string; text: string }>(
-      'select reason, text from capture_queue where user_id = $1',
+    const queue = await db.query<{ n: string }>(
+      'select count(*)::text as n from capture_queue where user_id = $1',
       [userId],
     );
-    expect(queue[0].reason).toBe('no_text_capability');
-    // 原文保留在本地队列，没有丢
-    expect(queue[0].text).toBe('今天跑了5公里');
+    expect(queue[0].n).toBe('0');
   });
 
   it('untrusted 同样不调模型', async () => {
@@ -310,7 +305,7 @@ describe('隐私闸门', () => {
       providerTier: 'untrusted',
       model: 'm',
     });
-    expect(result.status).toBe('queued');
+    expect(result.status).toBe('needs_trusted_provider');
     expect(provider.calls).toBe(0);
   });
 
@@ -347,8 +342,8 @@ describe('隐私闸门', () => {
   });
 });
 
-describe('失败路径：永不静默丢弃', () => {
-  it('解析失败进队列，保留原文', async () => {
+describe('失败路径：直接给出原因', () => {
+  it('解析失败返回具体错误，不写入待确认队列', async () => {
     const provider = makeProvider(async () => ({
       value: null,
       level: 'review',
@@ -366,18 +361,17 @@ describe('失败路径：永不静默丢弃', () => {
       model: 'm',
     });
 
-    expect(result.status).toBe('queued');
-    if (result.status === 'queued') expect(result.reason).toBe('parse_failed');
+    expect(result.status).toBe('error');
+    if (result.status === 'error') expect(result.error.message).toBe('没能解析');
 
-    const queue = await db.query<{ text: string; degrade_level: string }>(
-      'select text, degrade_level from capture_queue where user_id = $1',
+    const queue = await db.query<{ n: string }>(
+      'select count(*)::text as n from capture_queue where user_id = $1',
       [userId],
     );
-    expect(queue[0].text).toBe('今天状态不错');
-    expect(queue[0].degrade_level).toBe('review');
+    expect(queue[0].n).toBe('0');
   });
 
-  it('域无法确定时进队列', async () => {
+  it('域无法确定时返回明确原因', async () => {
     const provider = makeProvider(
       okWith(envelope({ domain: 'unknown' })),
     );
@@ -389,11 +383,11 @@ describe('失败路径：永不静默丢弃', () => {
       providerTier: 'trusted',
       model: 'm',
     });
-    expect(result.status).toBe('queued');
-    if (result.status === 'queued') expect(result.reason).toBe('unknown_domain');
+    expect(result.status).toBe('error');
+    if (result.status === 'error') expect(result.error.message).toContain('哪个板块');
   });
 
-  it('记录全被 schema 拒掉时进队列，并说明原因', async () => {
+  it('记录全被 schema 拒掉时返回原因', async () => {
     const provider = makeProvider(
       okWith(
         envelope({
@@ -416,8 +410,8 @@ describe('失败路径：永不静默丢弃', () => {
       providerTier: 'trusted',
       model: 'm',
     });
-    expect(result.status).toBe('queued');
-    if (result.status === 'queued') expect(result.reason).toBe('rejected_records');
+    expect(result.status).toBe('error');
+    if (result.status === 'error') expect(result.error.message).toContain('未知的 kind');
   });
 
   it('不是记录意图时不落库', async () => {

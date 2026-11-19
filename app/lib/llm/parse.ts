@@ -3,7 +3,7 @@
  *
  * 输入已经脱敏过的文本，输出解析信封。
  * 域内字段不符合 schema 的记录不会被静默丢弃 —— 它们进 rejected，
- * 由上层决定是放进待确认队列还是提示用户。
+ * 由上层直接把具体原因提示给用户。
  */
 
 import { DOMAIN_FIELD_SCHEMAS, ENVELOPE_SCHEMA, buildExtractionSchema } from './schemas/envelope';
@@ -46,7 +46,7 @@ export interface ParseOutcome {
   usage?: Usage;
   latencyMs: number;
   error?: LLMError;
-  /** 原始响应，供待确认队列展示 */
+  /** 原始响应，供错误排查使用 */
   raw: string;
 }
 
