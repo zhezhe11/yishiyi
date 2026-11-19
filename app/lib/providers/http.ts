@@ -3,34 +3,69 @@
  */
 
 import { ProviderError, isRetryable, llmErrorFromStatus, llmErrorFromThrown } from './errors';
-import type { Protocol, Usage } from './types';
+import type { AuthStyle, Protocol, Usage } from './types';
 
 export interface HttpOptions {
   timeoutMs?: number;
   signal?: AbortSignal;
   extraHeaders?: Record<string, string>;
+  /** 怎么带 Key。中转站常常只认 Authorization: Bearer */
+  authStyle?: AuthStyle;
 }
 
 export function authHeaders(
   protocol: Protocol,
   apiKey: string,
   extra?: Record<string, string>,
+  authStyle: AuthStyle = 'x-api-key',
 ): Record<string, string> {
   const h: Record<string, string> = {
     'content-type': 'application/json',
     ...(extra ?? {}),
   };
+
   if (protocol === 'anthropic') {
-    h['x-api-key'] = apiKey;
+    // 官方用 x-api-key；不少中转站只认 Authorization: Bearer
+    if (authStyle === 'bearer') {
+      if (!h['authorization']) h['authorization'] = `Bearer ${apiKey}`;
+    } else {
+      if (!h['x-api-key']) h['x-api-key'] = apiKey;
+    }
     // 允许覆盖，中转站可能要求别的版本头
     if (!h['anthropic-version']) h['anthropic-version'] = '2023-06-01';
     if (typeof window !== 'undefined') {
       h['anthropic-dangerous-direct-browser-access'] = 'true';
     }
   } else {
-    h['authorization'] = `Bearer ${apiKey}`;
+    if (!h['authorization']) h['authorization'] = `Bearer ${apiKey}`;
   }
   return h;
+}
+
+/**
+ * 把「自定义请求头」文本框解析成对象。
+ * 每行一个 `名字: 值`，# 开头是注释。写错的整行忽略，不让一个错行把整个接入点弄坏。
+ */
+export function parseHeaderLines(text: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const raw of text.split('\n')) {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) continue;
+    const i = line.indexOf(':');
+    if (i <= 0) continue;
+    const name = line.slice(0, i).trim();
+    const value = line.slice(i + 1).trim();
+    if (!name || !value) continue;
+    out[name] = value;
+  }
+  return out;
+}
+
+/** 反向：对象 → 每行一个，编辑框回显用 */
+export function formatHeaderLines(headers: Record<string, string>): string {
+  return Object.entries(headers)
+    .map(([k, v]) => `${k}: ${v}`)
+    .join('\n');
 }
 
 export interface HttpResponse {
@@ -60,7 +95,7 @@ export async function postJson(
   try {
     res = await fetch(url, {
       method: 'POST',
-      headers: authHeaders(protocol, apiKey, opts.extraHeaders),
+      headers: authHeaders(protocol, apiKey, opts.extraHeaders, opts.authStyle),
       body: JSON.stringify(payload),
       signal: ctrl.signal,
     });
@@ -102,7 +137,7 @@ export async function getJson(
   try {
     res = await fetch(url, {
       method: 'GET',
-      headers: authHeaders(protocol, apiKey, opts.extraHeaders),
+      headers: authHeaders(protocol, apiKey, opts.extraHeaders, opts.authStyle),
       signal: ctrl.signal,
     });
   } catch (err) {
@@ -140,7 +175,7 @@ export async function postStream(
   try {
     const res = await fetch(url, {
       method: 'POST',
-      headers: authHeaders(protocol, apiKey, opts.extraHeaders),
+      headers: authHeaders(protocol, apiKey, opts.extraHeaders, opts.authStyle),
       body: JSON.stringify(payload),
       signal: ctrl.signal,
     });

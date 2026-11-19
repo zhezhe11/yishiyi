@@ -16,6 +16,8 @@ export interface ProviderRow {
   /** base64(iv + ciphertext)；null 表示没填 Key */
   api_key_enc: string | null;
   headers: Record<string, string>;
+  /** 怎么带 Key：官方 x-api-key，中转站多为 bearer */
+  auth_style: string;
   models: Partial<Record<LLMPurpose, string>>;
   tier: TrustTier;
   channel: 'direct' | 'proxy';
@@ -38,6 +40,8 @@ export interface ProviderInput {
   tier: TrustTier;
   channel: 'direct' | 'proxy';
   headers?: Record<string, string>;
+  /** 'x-api-key'（官方）或 'bearer'（多数中转站） */
+  authStyle?: 'x-api-key' | 'bearer';
   isDefault?: boolean;
 }
 
@@ -63,7 +67,7 @@ export async function saveProvider(
          name = $3, protocol = $4, base_url = $5,
          api_key_enc = coalesce($6, api_key_enc),
          models = $7, tier = $8, channel = $9, headers = $10,
-         is_default = $11, updated_at = now()
+         is_default = $11, auth_style = $12, updated_at = now()
        where id = $2 and user_id = $1`,
       [
         userId,
@@ -77,6 +81,7 @@ export async function saveProvider(
         input.channel,
         JSON.stringify(input.headers ?? {}),
         input.isDefault ?? false,
+        input.authStyle ?? 'x-api-key',
       ],
     );
     return { id: input.id };
@@ -84,8 +89,8 @@ export async function saveProvider(
 
   const rows = await db.query<{ id: string }>(
     `insert into provider_config
-       (user_id, name, protocol, base_url, api_key_enc, models, tier, channel, headers, is_default)
-     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+       (user_id, name, protocol, base_url, api_key_enc, models, tier, channel, headers, is_default, auth_style)
+     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
      returning id`,
     [
       userId,
@@ -98,6 +103,7 @@ export async function saveProvider(
       input.channel,
       JSON.stringify(input.headers ?? {}),
       input.isDefault ?? false,
+      input.authStyle ?? 'x-api-key',
     ],
   );
   return { id: rows[0].id };

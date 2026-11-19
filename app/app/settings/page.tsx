@@ -30,7 +30,8 @@ import {
 } from '@/lib/local/presentation';
 import { useTabParam } from '@/lib/local/use-tab';
 import { useAi } from '@/components/compare/CompareContext';
-import type { CapabilityKey, Protocol, TrustTier } from '@/lib/providers/types';
+import type { AuthStyle, CapabilityKey, Protocol, TrustTier } from '@/lib/providers/types';
+import { formatHeaderLines, parseHeaderLines } from '@/lib/providers/http';
 
 type Tab = 'providers' | 'privacy' | 'terms';
 
@@ -296,11 +297,15 @@ function ProvidersTab({
       </div>
 
       <div className="card pad" style={{ marginTop: 16, fontSize: 12, color: 'var(--txt-3)', lineHeight: 1.8 }}>
-        <b style={{ color: 'var(--txt-2)' }}>关于直连的说明</b>
+        <b style={{ color: 'var(--txt-2)' }}>关于第三方中转站</b>
         <br />
-        浏览器直接请求大多数第三方中转站会被跨域拦截（CORS）。如果测试连接失败，浏览器只会给一个笼统的报错，
-        分不清是跨域、地址写错还是对方没在跑 —— 先用浏览器打开 Base URL 确认地址本身是通的。
-        协议只有 Anthropic 兼容与 OpenAI 兼容两种。
+        中转站按它给的协议选：多数是「OpenAI 兼容」，少数转 Anthropic 的选「Anthropic 兼容」，
+        并在鉴权方式里改成 <code>Authorization: Bearer</code> —— 它们大多不认官方的 x-api-key。
+        有的站还要额外的分组头，填在「自定义请求头」里。
+        <br />
+        仍然可能失败在跨域上（CORS）：这是对方服务器没允许浏览器直接访问，本地改不了。
+        判断方法是在浏览器里打开 Base URL —— 打不开就是地址或网络问题；打得开但程序报
+        network / cors，就是它不允许跨域，换一个支持 CORS 的中转地址。
       </div>
     </>
   );
@@ -333,6 +338,10 @@ function ProviderEditor({
   const [analyze, setAnalyze] = useState(initial?.models?.analyze ?? 'claude-sonnet-5-5');
   const [deep, setDeep] = useState(initial?.models?.deep ?? 'claude-opus-5-5');
   const [tier, setTier] = useState<TrustTier>(initial?.tier ?? 'semi');
+  const [authStyle, setAuthStyle] = useState<AuthStyle>(
+    (initial?.auth_style as AuthStyle) ?? 'x-api-key',
+  );
+  const [headerText, setHeaderText] = useState(formatHeaderLines(initial?.headers ?? {}));
   const [busy, setBusy] = useState(false);
   const [modelOptions, setModelOptions] = useState<string[]>([]);
   const [fetchingModels, setFetchingModels] = useState(false);
@@ -390,6 +399,8 @@ function ProviderEditor({
         baseUrl: baseUrl.trim(),
         apiKeyEnc: apiKeyEnc ?? null,
         models: { parse, analyze, deep },
+        headers: parseHeaderLines(headerText),
+        authStyle,
         tier,
         channel,
         isDefault: initial?.is_default ?? false,
@@ -450,7 +461,8 @@ function ProviderEditor({
         <div className="field-l">Base URL</div>
         <input className="input" value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} />
         <div style={{ fontSize: 11, color: 'var(--txt-3)', marginTop: 4 }}>
-          留空即用官方地址。中转站填它给你的地址，程序会自动补 /v1。
+          留空即用官方地址。中转站填它给你的地址，程序会自动补 /v1（已经带 /v1 的不重复补）。
+          必须以 https:// 开头 —— 浏览器会拦下 http 的跨站请求。
         </div>
       </div>
 
@@ -468,6 +480,38 @@ function ProviderEditor({
           placeholder="sk-…"
           onChange={(e) => setApiKey(e.target.value)}
         />
+      </div>
+
+      {protocol === 'anthropic' ? (
+        <div>
+          <div className="field-l">鉴权方式</div>
+          <select
+            className="input"
+            value={authStyle}
+            onChange={(e) => setAuthStyle(e.target.value as AuthStyle)}
+          >
+            <option value="x-api-key">x-api-key（Anthropic 官方）</option>
+            <option value="bearer">Authorization: Bearer（多数中转站）</option>
+          </select>
+          <div style={{ fontSize: 11, color: 'var(--txt-3)', marginTop: 4 }}>
+            中转站报 401 先换这里试试 —— 它们大多不认 x-api-key。
+          </div>
+        </div>
+      ) : null}
+
+      <div>
+        <div className="field-l">自定义请求头（可选）</div>
+        <textarea
+          className="input"
+          rows={3}
+          value={headerText}
+          onChange={(e) => setHeaderText(e.target.value)}
+          placeholder="每行一个，如 X-Title: 我的记录"
+          style={{ resize: 'vertical', fontFamily: 'var(--mono)', fontSize: 12 }}
+        />
+        <div style={{ fontSize: 11, color: 'var(--txt-3)', marginTop: 4 }}>
+          每行一个「名字: 值」。有些中转站靠这几个头做分组或计费，官方地址留空即可。
+        </div>
       </div>
 
       <div

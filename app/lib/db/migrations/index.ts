@@ -22,6 +22,7 @@ import * as m014 from './014_note_node';
 import * as m015 from './015_learning_map';
 import * as m016 from './016_todo_domain';
 import * as m017 from './017_journal';
+import * as m018 from './018_provider_auth';
 
 export interface Migration {
   version: string;
@@ -47,4 +48,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: '015', name: 'learning_map', up: m015.up },
   { version: '016', name: 'todo_domain', up: m016.up },
   { version: '017', name: 'journal', up: m017.up },
+  { version: '018', name: 'provider_auth', up: m018.up },
 ];

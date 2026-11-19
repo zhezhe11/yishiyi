@@ -70,6 +70,7 @@ export class AnthropicProvider implements LLMProvider {
       timeoutMs: this.config.timeoutMs,
       signal: req?.signal,
       extraHeaders: { ...this.config.headers, ...(req?.extraHeaders ?? {}) },
+      authStyle: this.config.authStyle,
     };
   }
 

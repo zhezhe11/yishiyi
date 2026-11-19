@@ -74,6 +74,7 @@ export async function loadAiContext(
     baseUrl: row.base_url,
     apiKey,
     headers: row.headers ?? {},
+    authStyle: (row.auth_style as 'x-api-key' | 'bearer') ?? 'x-api-key',
     models: row.models ?? {},
     timeoutMs: row.timeout_ms,
     maxRetries: row.max_retries,

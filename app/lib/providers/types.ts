@@ -10,6 +10,13 @@
 /** 协议：Anthropic 原生 (/v1/messages) 或 OpenAI 兼容 (/v1/chat/completions) */
 export type Protocol = 'anthropic' | 'openai';
 
+/**
+ * Key 怎么带出去。
+ * 官方 Anthropic 用 x-api-key；第三方中转站多半只认 Authorization: Bearer。
+ * OpenAI 协议一律 Bearer，这个字段对它是摆设。
+ */
+export type AuthStyle = 'x-api-key' | 'bearer';
+
 /** 调用通道：直连服务商，或经我们的服务器转发（§32.2） */
 export type CallChannel = 'direct' | 'proxy';
 
@@ -200,6 +207,8 @@ export interface ProviderConfig {
   apiKey: string;
   /** 中转站额外请求头 */
   headers: Record<string, string>;
+  /** 怎么带 Key（默认 x-api-key） */
+  authStyle?: AuthStyle;
   /** 按任务分派的模型 ID，完全手填、原样发出、绝不校验 */
   models: Partial<Record<LLMPurpose, string>>;
   timeoutMs: number;
