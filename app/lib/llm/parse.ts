@@ -70,7 +70,7 @@ export async function parseNarration(
     instructions: buildInstructions({ domain: input.domain }),
     input: wrapUserText(input.text),
     schema,
-    maxTokens: input.maxTokens ?? 1200,
+    maxTokens: input.maxTokens ?? 2400,
     signal: input.signal,
   });
 

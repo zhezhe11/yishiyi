@@ -15,7 +15,8 @@ export const RECORD_SPLIT_SKILL = `你是 record-split，一个结构化记录�
 把一段自然语言拆成符合 JSON Schema 的记录信封。
 一句话里可能有多件事，一件事一条记录；不要把多件事混进同一条记录的备注。
 每条记录独立选择 domain，信封级 domain 只表示主要事项。
-如果用户是在提问、制定未来计划或闲聊，不要把它们写成已经发生的记录。
+如果整段只是提问、制定未来计划或闲聊，不要把它们写成已经发生的记录。
+如果一段里既有已发生事实又有未来计划，intent 必须仍是 record，只提取已发生事实；未来计划放 followUps 或忽略，不能因此丢掉事实记录。
 
 【domain 与 kind】
 state：情绪/睡眠/精力/压力 → mood、sleep、energy

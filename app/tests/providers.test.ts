@@ -278,6 +278,24 @@ describe('OpenAI 兼容适配器', () => {
     expect(r.level).toBe('json_schema');
   });
 
+  it('json_schema 不支持时退回 json_object', async () => {
+    const formats: unknown[] = [];
+    handlers.push((_url, body) => {
+      if (body.tools) return json({ error: 'tools not supported' }, 400);
+      if (body.response_format) {
+        formats.push(body.response_format);
+        const type = (body.response_format as { type?: string }).type;
+        if (type === 'json_schema') return json({ error: 'schema not supported' }, 400);
+        return json({ choices: [{ message: { content: '{"ok":true}' } }] });
+      }
+      return json({ choices: [{ message: { content: '{"ok":true}' } }] });
+    });
+    const p = new OpenAICompatibleProvider(cfg({ protocol: 'openai' }));
+    const r = await p.parseStructured({ model: 'm', instructions: 'x', input: 'y', schema });
+    expect(r.value).toEqual({ ok: true });
+    expect(formats).toContainEqual({ type: 'json_object' });
+  });
+
   it('坏 JSON 靠修补器救回 → level = repair', async () => {
     handlers.push((_url, body) => {
       if (body.tools) return json({ error: 'nope' }, 400);

@@ -227,7 +227,25 @@ export class OpenAICompatibleProvider implements LLMProvider {
       },
     };
 
-    /* 第 3 级：提示约束 */
+    /* 第 3 级：json_object —— 很多中转站不支持 json_schema，但支持这个 */
+    const jsonObjectAttempt: StructuredAttempt = {
+      level: 'json_schema',
+      run: async () => {
+        const { body, usage } = await this.post(
+          {
+            ...base,
+            messages: this.messages(req.instructions, [
+              { role: 'user', content: req.input },
+            ]),
+            response_format: { type: 'json_object' },
+          },
+          req.signal,
+        );
+        return { raw: this.textOf(body), usage };
+      },
+    };
+
+    /* 第 4 级：提示约束 */
     const promptAttempt: StructuredAttempt = {
       level: 'prompt',
       run: async () => {
@@ -246,7 +264,7 @@ export class OpenAICompatibleProvider implements LLMProvider {
     };
 
     return runDegradation<T>(
-      [toolAttempt, schemaAttempt, promptAttempt],
+      [toolAttempt, schemaAttempt, jsonObjectAttempt, promptAttempt],
       req.schema,
     );
   }
