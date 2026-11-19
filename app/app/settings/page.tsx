@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 
 import { Icon } from '@/components/ui/Icon';
 import { Modal } from '@/components/ui/Modal';
@@ -8,7 +8,6 @@ import { useToast } from '@/components/ui/toast';
 import { useStore } from '@/lib/local/store';
 import { usePrefs } from '@/lib/local/prefs';
 import { useAsyncData } from '@/lib/local/use-async';
-import { buildExport, downloadText, toMarkdown } from '@/lib/local/export';
 import {
   deleteProvider,
   listProviders,
@@ -31,26 +30,22 @@ import {
 } from '@/lib/local/presentation';
 import { useTabParam } from '@/lib/local/use-tab';
 import { useAi } from '@/components/compare/CompareContext';
-import ImportView from '@/components/views/ImportView';
-import InboxView from '@/components/views/InboxView';
 import type { CapabilityKey, Protocol, TrustTier } from '@/lib/providers/types';
 
-type Tab = 'providers' | 'privacy' | 'terms' | 'data' | 'import' | 'inbox';
+type Tab = 'providers' | 'privacy' | 'terms';
 
 const TABS: Array<{ key: Tab; label: string }> = [
   { key: 'providers', label: 'AI 连接' },
   { key: 'privacy', label: '隐私' },
   { key: 'terms', label: '敏感词典' },
-  { key: 'data', label: '数据' },
-  { key: 'import', label: '导入' },
-  { key: 'inbox', label: '待确认' },
 ];
 
 export default function SettingsPage() {
-  const { status, db, userId, records, clearAll } = useStore();
+  const { status, db, userId } = useStore();
   const toast = useToast();
   const [tabRaw, setTab] = useTabParam('providers');
-  const tab = tabRaw as Tab;
+  // 旧链接可能是已经去掉的标签（?tab=data / import / inbox），回退到第一个
+  const tab: Tab = TABS.some((t) => t.key === tabRaw) ? (tabRaw as Tab) : 'providers';
   const [editing, setEditing] = useState<ProviderRow | 'new' | null>(null);
 
   const { data, reload } = useAsyncData(
@@ -91,7 +86,7 @@ export default function SettingsPage() {
       <div className="page-head">
         <div>
           <h1>设置</h1>
-          <p>接入点、隐私、词典与数据</p>
+          <p>接入点、隐私与敏感词典</p>
         </div>
       </div>
 
@@ -129,19 +124,6 @@ export default function SettingsPage() {
           toast={toast.show}
         />
       ) : null}
-
-      {tab === 'data' ? (
-        <DataTab
-          db={db}
-          userId={userId}
-          recordCount={records.length}
-          onClear={clearAll}
-          toast={toast.show}
-        />
-      ) : null}
-
-      {tab === 'import' ? <ImportView /> : null}
-      {tab === 'inbox' ? <InboxView /> : null}
 
       {editing ? (
         <ProviderEditor
@@ -880,107 +862,3 @@ function explainModelError(code?: string, message?: string): string {
 }
 
 /* ════════════════════════════════ 数据 ════════════════════════════════ */
-
-function DataTab({
-  db,
-  userId,
-  recordCount,
-  onClear,
-  toast,
-}: {
-  db: NonNullable<ReturnType<typeof useStore>['db']>;
-  userId: string;
-  recordCount: number;
-  onClear: () => Promise<void>;
-  toast: (s: string) => void;
-}) {
-  const [busy, setBusy] = useState(false);
-  // 同上：window.confirm 在嵌入式浏览器里不弹，会变成"点了没反应"
-  const [confirmClear, setConfirmClear] = useState(false);
-
-  async function exportJson() {
-    setBusy(true);
-    try {
-      const bundle = await buildExport(db, userId);
-      downloadText(
-        `yishiyi-${new Date().toISOString().slice(0, 10)}.json`,
-        JSON.stringify(bundle, null, 2),
-        'application/json',
-      );
-      toast(`已导出 ${bundle.counts.records} 条记录`);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function exportMd() {
-    setBusy(true);
-    try {
-      const bundle = await buildExport(db, userId);
-      downloadText(
-        `yishiyi-${new Date().toISOString().slice(0, 10)}.md`,
-        toMarkdown(bundle),
-        'text/markdown',
-      );
-      toast('已导出可读版');
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const size = useMemo(() => `${recordCount} 条记录`, [recordCount]);
-
-  return (
-    <>
-      <div className="section-title">数据</div>
-
-      <div className="card pad">
-        <div className="card-h">
-          <h3>导出</h3>
-        </div>
-        <p style={{ fontSize: 13, color: 'var(--txt-3)', lineHeight: 1.7 }}>
-          导出是你唯一的手工备份。浏览器清一次缓存、或者 iOS 清理长期不用的 PWA，数据就没了。
-        </p>
-        <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
-          <button className="btn btn-primary" onClick={exportJson} disabled={busy}>
-            <Icon name="download" strokeWidth={1.8} />
-            导出 JSON（完整）
-          </button>
-          <button className="btn" onClick={exportMd} disabled={busy}>
-            导出 Markdown（可读）
-          </button>
-        </div>
-        <div style={{ fontSize: 12, color: 'var(--txt-3)', marginTop: 10 }}>
-          当前 {size}。API Key 在 JSON 里是密文，换设备解不开。
-        </div>
-      </div>
-
-      <div className="card pad" style={{ marginTop: 16 }}>
-        <div className="card-h">
-          <h3>危险操作</h3>
-          <span className="sub">不可撤销</span>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 8 }}>
-          <div style={{ flex: 1, fontSize: 13, color: 'var(--txt-3)' }}>
-            清空所有记录（含示例数据）。接入点、词典、审计不受影响。
-          </div>
-          <button
-            className="btn"
-            style={{ color: 'var(--red)', borderColor: 'rgba(180,72,60,.35)' }}
-            onClick={async () => {
-              if (!confirmClear) {
-                setConfirmClear(true);
-                return;
-              }
-              setConfirmClear(false);
-              await onClear();
-              toast('已清空');
-            }}
-          >
-            {confirmClear ? '确认清空？导出过备份了吗' : '清空记录'}
-          </button>
-        </div>
-      </div>
-    </>
-  );
-}
