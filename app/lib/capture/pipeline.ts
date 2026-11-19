@@ -70,7 +70,10 @@ export type CaptureResult =
       hlc: HLC;
       /** 返回映射表，调用方可按接入点持久化（§26.6） */
       placeholderMap: PlaceholderMap;
+      /** 同一段里提到的未来动作，由调用方加入待办 */
+      plans: string[];
     }
+  | { status: 'planned'; plans: string[] }
   | { status: 'needs_trusted_provider'; currentTier: TrustTier }
   | { status: 'not_a_record'; intent: string }
   | { status: 'error'; error: LLMError };
@@ -163,7 +166,16 @@ export async function capture(input: CaptureInput): Promise<CaptureResult> {
 
   const envelope = parsed.envelope;
 
-  /* ⑥ 不是记录意图 */
+  /* ⑥ 计划：未来动作不写成历史记录，交给待办 */
+  const plans = (envelope.followUps ?? [])
+    .filter((x): x is string => typeof x === 'string')
+    .map((x) => x.trim())
+    .filter((x) => x.length > 0);
+  if (envelope.intent === 'plan') {
+    return plans.length > 0
+      ? { status: 'planned', plans }
+      : { status: 'not_a_record', intent: envelope.intent };
+  }
   if (envelope.intent !== 'record') {
     return { status: 'not_a_record', intent: envelope.intent };
   }
@@ -302,6 +314,7 @@ export async function capture(input: CaptureInput): Promise<CaptureResult> {
     rejected: parsed.rejected,
     hlc: currentHlc,
     placeholderMap: map,
+    plans,
   };
 }
 

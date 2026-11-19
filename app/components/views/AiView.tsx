@@ -12,6 +12,7 @@ import { usePrefs } from '@/lib/local/prefs';
 import { appendAudit } from '@/lib/db/audit';
 import { TERMS } from '@/lib/terms';
 import { useStore } from '@/lib/local/store';
+import { addPlannedTodos } from '@/lib/local/planned-todos';
 import { useAsyncData } from '@/lib/local/use-async';
 import { relativeTime } from '@/lib/local/derive';
 import { capture } from '@/lib/capture/pipeline';
@@ -147,6 +148,7 @@ export default function AiView() {
   }
 
   /** 把一段话拆成记录。返回 true 表示已经处理完（成功，或已给出原因） */
+  /* eslint-disable react-hooks/purity -- 这里的时间戳都在用户发送事件里生成 */
   async function runRecord(
     q: string,
     withUser: ChatMessage[],
@@ -185,7 +187,25 @@ export default function AiView() {
     // 模型判定这不是一件事 —— 交给下面的对话流程，不用用户自己再切一次
     if (res.status === 'not_a_record') return false;
 
+    if (res.status === 'planned') {
+      const planned = await addPlannedTodos(db, { userId, plans: res.plans });
+      const next: ChatMessage[] = [
+        ...withUser,
+        {
+          role: 'ai',
+          text: planned.length > 0
+            ? `已把 ${planned.length} 件未来要做的事加入待办：${planned.map((t) => t.title).join('、')}`
+            : '这些事项已经在待办里了。',
+          at: Date.now(),
+        },
+      ];
+      setMessages(next);
+      await persist(next, sessionId);
+      return true;
+    }
+
     if (res.status === 'stored') {
+      const planned = await addPlannedTodos(db, { userId, plans: res.plans });
       const refs: ChatRecordRef[] = res.records.map((r) => ({
         id: r.id,
         title: r.title,
@@ -194,8 +214,14 @@ export default function AiView() {
       }));
       const next: ChatMessage[] = [
         ...withUser,
-        // eslint-disable-next-line react-hooks/purity -- 事件处理里取时间，不在渲染路径上
-        { role: 'record', text: `记下 ${refs.length} 条`, records: refs, at: Date.now() },
+        {
+          role: 'record',
+          text: planned.length > 0
+            ? `记下 ${refs.length} 条，另加入 ${planned.length} 件待办`
+            : `记下 ${refs.length} 条`,
+          records: refs,
+          at: Date.now(),
+        },
       ];
       setMessages(next);
       await persist(next, sessionId);
@@ -215,6 +241,7 @@ export default function AiView() {
     await fail(res.error.message);
     return true;
   }
+  /* eslint-enable react-hooks/purity */
 
   async function undoRecord(id: string) {
     if (!db || !userId) return;
@@ -251,7 +278,7 @@ export default function AiView() {
 
       const withUser: ChatMessage[] = [
         ...messages,
-        // eslint-disable-next-line react-hooks/purity -- 事件处理里取时间，不在渲染路径上
+        // eslint-disable-next-line react-hooks/purity -- 发送事件里生成时间
         { role: 'user', text: q, at: Date.now() },
       ];
       setMessages(withUser);
@@ -311,7 +338,7 @@ export default function AiView() {
         maskedCounts: scope?.maskedCounts ?? undefined,
       }).catch(() => undefined);
 
-      // eslint-disable-next-line react-hooks/purity -- 事件处理里取时间，不在渲染路径上
+      // eslint-disable-next-line react-hooks/purity -- 发送事件里生成时间
       const at = Date.now();
       const answer: ChatMessage = res.ok
         ? { role: 'ai', text: res.text, at }

@@ -16,7 +16,7 @@ export const RECORD_SPLIT_SKILL = `你是 record-split，一个结构化记录�
 一句话里可能有多件事，一件事一条记录；不要把多件事混进同一条记录的备注。
 每条记录独立选择 domain，信封级 domain 只表示主要事项。
 如果整段只是提问、制定未来计划或闲聊，不要把它们写成已经发生的记录。
-如果一段里既有已发生事实又有未来计划，intent 必须仍是 record，只提取已发生事实；未来计划放 followUps 或忽略，不能因此丢掉事实记录。
+如果一段里既有已发生事实又有未来计划，intent 必须仍是 record，只提取已发生事实；未来计划放 followUps 或忽略，不能因此丢掉事实记录。followUps 只写具体可执行的未来动作（例如「复习多元分析」），不要写解释或提问；应用会把它们加入待办。
 
 【domain 与 kind】
 state：情绪/睡眠/精力/压力 → mood、sleep、energy
@@ -51,4 +51,4 @@ occurredAt 必须是带时区的 ISO 8601，不要编造用户没有说的过去
 只输出 JSON 对象，不要 Markdown、代码围栏、解释或分析过程。
 顶层 intent 只能是 record、query、plan、meta。
 每条记录至少有 kind、occurredAt、fields、confidence；多事项时还要填写自己的 domain。
-query/plan/meta 的 records 应为空数组。`;
+query/plan/meta 的 records 应为空数组；plan 的具体未来动作放 followUps，由应用加入待办。`;

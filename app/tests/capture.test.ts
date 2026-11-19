@@ -414,6 +414,26 @@ describe('失败路径：直接给出原因', () => {
     if (result.status === 'error') expect(result.error.message).toContain('未知的 kind');
   });
 
+  it('纯计划返回待办计划，不写历史记录', async () => {
+    const provider = makeProvider(
+      okWith(envelope({ intent: 'plan', records: [], followUps: ['复习多元分析'] })),
+    );
+    const result = await capture({
+      db,
+      userId,
+      text: '我将要去复习多元分析',
+      provider,
+      providerTier: 'trusted',
+      model: 'm',
+    });
+    expect(result).toEqual({ status: 'planned', plans: ['复习多元分析'] });
+    const rows = await db.query<{ n: string }>(
+      'select count(*)::text as n from record where user_id = $1',
+      [userId],
+    );
+    expect(rows[0].n).toBe('0');
+  });
+
   it('不是记录意图时不落库', async () => {
     const provider = makeProvider(okWith(envelope({ intent: 'query' })));
     const result = await capture({
