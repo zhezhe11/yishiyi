@@ -547,7 +547,7 @@ function ProviderEditor({
 
       {modelOptions.length > 0 ? (
         <div style={{ fontSize: 12, color: 'var(--txt-3)', marginBottom: 8 }}>
-          已获取 {modelOptions.length} 个模型 —— 输入框里点一下可以选，也可以照旧手填。
+          已获取 {modelOptions.length} 个模型 —— 直接从下拉框选择；列表里没有的，选「手填模型名…」。
         </div>
       ) : null}
 
@@ -557,39 +557,26 @@ function ProviderEditor({
         </div>
       ) : null}
 
-      <datalist id="provider-models">
-        {modelOptions.map((m) => (
-          <option key={m} value={m} />
-        ))}
-      </datalist>
-
       <div className="row-2">
-        <div>
-          <div className="field-l">解析模型</div>
-          <input
-            className="input"
-            list="provider-models"
-            value={parse}
-            onChange={(e) => setParse(e.target.value)}
-          />
-        </div>
-        <div>
-          <div className="field-l">分析模型</div>
-          <input
-            className="input"
-            list="provider-models"
-            value={analyze}
-            onChange={(e) => setAnalyze(e.target.value)}
-          />
-        </div>
+        <ModelField
+          label="解析模型"
+          value={parse}
+          options={modelOptions}
+          onChange={setParse}
+        />
+        <ModelField
+          label="分析模型"
+          value={analyze}
+          options={modelOptions}
+          onChange={setAnalyze}
+        />
       </div>
       <div>
-        <div className="field-l">深度模型</div>
-        <input
-          className="input"
-          list="provider-models"
+        <ModelField
+          label="深度模型"
           value={deep}
-          onChange={(e) => setDeep(e.target.value)}
+          options={modelOptions}
+          onChange={setDeep}
         />
         <div style={{ fontSize: 11, color: 'var(--txt-3)', marginTop: 4 }}>
           模型名原样发出，程序不校验 —— 中转站的别名、自定义名字都能用。
@@ -891,6 +878,55 @@ function categoryLabel(c: RedactTermRow['category']): string {
 }
 
 /** 拉模型失败时给一句能照着做的提示 */
+/**
+ * 模型选择：有上游列表时用真正的 select，避免 datalist 在部分浏览器里
+ * 不展开、必须输入字符才显示候选。中转站模型不在列表里时仍可手填。
+ */
+function ModelField({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  options: string[];
+  onChange: (value: string) => void;
+}) {
+  const custom = options.length > 0 && !options.includes(value);
+
+  return (
+    <div>
+      <div className="field-l">{label}</div>
+      {options.length > 0 ? (
+        <select
+          className="input"
+          value={custom ? '__custom__' : value}
+          onChange={(e) => onChange(e.target.value === '__custom__' ? '' : e.target.value)}
+          aria-label={label}
+        >
+          {options.map((model) => (
+            <option key={model} value={model}>
+              {model}
+            </option>
+          ))}
+          <option value="__custom__">手填模型名…</option>
+        </select>
+      ) : null}
+      {options.length === 0 || custom ? (
+        <input
+          className="input"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder="输入模型 ID"
+          aria-label={`${label}（手填）`}
+          style={options.length > 0 ? { marginTop: 6 } : undefined}
+        />
+      ) : null}
+    </div>
+  );
+}
+
 function explainModelError(code?: string, message?: string): string {
   switch (code) {
     case 'cors':
