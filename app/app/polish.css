@@ -324,3 +324,20 @@ button.act:hover {
   background: rgba(95, 199, 167, 0.05);
   border-radius: 0 6px 6px 0;
 }
+
+/* AI 回答里提到的实体：点了能跳过去 */
+.ai-entity-link {
+  display: inline;
+  padding: 0 1px;
+  font: inherit;
+  color: var(--blue);
+  border-bottom: 1px solid rgba(95, 199, 167, 0.35);
+  cursor: pointer;
+}
+.ai-entity-link:hover {
+  border-bottom-color: var(--blue);
+}
+.ai-entity-link.t-place {
+  color: var(--amber);
+  border-bottom-color: rgba(201, 164, 100, 0.4);
+}

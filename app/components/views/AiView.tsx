@@ -1,16 +1,20 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
 import { Icon } from '@/components/ui/Icon';
 import { useToast } from '@/components/ui/toast';
 import { useAi } from '@/components/compare/CompareContext';
 import { useStore } from '@/lib/local/store';
+import { useAsyncData } from '@/lib/local/use-async';
+import { listEntitiesWithCounts } from '@/lib/db/record-entities';
+import { entityHref } from '@/lib/local/entity-route';
 import { usePrefs } from '@/lib/local/prefs';
 import { useAiConversation } from '@/components/ai/useAiConversation';
 import { AiSessionList } from '@/components/ai/AiSessionList';
-import { AiMessageList } from '@/components/ai/AiMessageList';
+import { AiMessageList, type MentionEntity } from '@/components/ai/AiMessageList';
 import { AiComposer } from '@/components/ai/AiComposer';
 import type { InputMode } from '@/lib/ai/respond';
 
@@ -38,6 +42,21 @@ export default function AiView() {
   const [withData, setWithData] = useState(true);
 
   const conv = useAiConversation({ db, userId, ai, records, prefs, refresh });
+  const router = useRouter();
+
+  // 回答里提到的地点、书、人 —— 让它们可点
+  const { data: entities } = useAsyncData<MentionEntity[]>(
+    `ai-entities:${userId ?? ''}`,
+    async () => {
+      if (!db || !userId) return [];
+      const rows = await listEntitiesWithCounts(db, { userId });
+      return rows.map((e) => ({ id: e.id, name: e.name, type: e.type }));
+    },
+  );
+
+  function openEntity(entity: MentionEntity) {
+    router.push(entityHref(entity));
+  }
 
   // 外部带原文跳进来（如日报「收进趋势」）
   useEffect(() => {
@@ -93,6 +112,8 @@ export default function AiView() {
           status={conv.status}
           busy={conv.busy}
           undoing={conv.undoing}
+          entities={entities ?? []}
+          onOpenEntity={openEntity}
           onUndo={(id) => void conv.undoRecord(id).catch((e) => toast.show(e.message))}
           empty={
             <div className="ai-empty">

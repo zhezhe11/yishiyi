@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import { Icon } from '@/components/ui/Icon';
 import { Modal } from '@/components/ui/Modal';
@@ -58,6 +58,13 @@ export default function CitiesView() {
   const { open } = useRecordDetail();
   const [adding, setAdding] = useState(false);
   const [detailName, setDetailName] = useState<string | null>(null);
+
+  // 从别处跳进来时带着城市名：/journey?tab=cities&city=泉州 直接把那座城市打开
+  useEffect(() => {
+    const city = new URLSearchParams(window.location.search).get('city');
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 挂载时读一次 URL
+    if (city) setDetailName(city);
+  }, []);
   const [album, setAlbum] = useState<{ id: string; title: string } | null>(null);
   const [photoRev, setPhotoRev] = useState(0);
 

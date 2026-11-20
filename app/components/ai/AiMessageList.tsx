@@ -7,7 +7,14 @@ import { DOMAIN_META } from '@/lib/local/presentation';
 import { kindLabel } from '@/lib/domain/kind-labels';
 import type { ChatMessage } from '@/lib/db/ai-sessions';
 import type { Domain } from '@/lib/domain/types';
+import { splitMentions } from '@/lib/journal/mentions';
 import type { ConvStatus } from './useAiConversation';
+
+export interface MentionEntity {
+  id: string;
+  name: string;
+  type: string;
+}
 
 const STAGE_HINT: Partial<Record<ConvStatus, string>> = {
   creating: '正在准备…',
@@ -43,14 +50,19 @@ export function AiMessageList({
   status,
   busy,
   undoing,
+  entities,
   onUndo,
+  onOpenEntity,
   empty,
 }: {
   messages: ChatMessage[];
+  entities: MentionEntity[];
   status: ConvStatus;
   busy: boolean;
   undoing: string | null;
   onUndo: (recordId: string) => void;
+  /** 回答里提到的实体：点一下跳到它的页面 */
+  onOpenEntity: (entity: MentionEntity) => void;
   /** 空会话时的占位内容（建议问题、未配置提示等） */
   empty: React.ReactNode;
 }) {
@@ -70,12 +82,19 @@ export function AiMessageList({
               m.role === 'record' ? (
                 <RecordMessage key={i} message={m} undoing={undoing} onUndo={onUndo} />
               ) : (
-                <div key={i} className={`ai-msg ${m.role === 'user' ? 'me' : ''}`} style={{ whiteSpace: 'pre-wrap' }}>
+                <div key={i} className={`ai-msg ${m.role === 'user' ? 'me' : ''}`}>
                   <div className={`ai-av ${m.role === 'user' ? 'me' : ''}`}>
                     {m.role === 'user' ? '我' : 'AI'}
                   </div>
-                  <div className="ai-text" style={m.error ? { color: 'var(--red)' } : undefined}>
-                    {m.text}
+                  <div
+                    className="ai-text"
+                    style={{ whiteSpace: 'pre-wrap', ...(m.error ? { color: 'var(--red)' } : {}) }}
+                  >
+                    {m.role === 'ai' && !m.error ? (
+                      <MentionText text={m.text} entities={entities} onOpen={onOpenEntity} />
+                    ) : (
+                      m.text
+                    )}
                   </div>
                 </div>
               ),
@@ -125,5 +144,45 @@ function RecordMessage({
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * 回答里提到的已知实体变成可点 —— 和日记里 [[词]] 的处理是同一套。
+ * 城市跳到足迹的城市详情，其他实体跳到关联页。
+ */
+function MentionText({
+  text,
+  entities,
+  onOpen,
+}: {
+  text: string;
+  entities: MentionEntity[];
+  onOpen: (entity: MentionEntity) => void;
+}) {
+  if (entities.length === 0) return <>{text}</>;
+
+  const parts = splitMentions(text, entities);
+  if (parts.every((p) => !p.id)) return <>{text}</>;
+
+  return (
+    <>
+      {parts.map((part, i) => {
+        if (!part.id) return <span key={i}>{part.text}</span>;
+        const hit = entities.find((e) => e.id === part.id);
+        const label = hit?.type === 'place' ? `打开「${part.text}」` : `查看「${part.text}」`;
+        return (
+          <button
+            key={i}
+            type="button"
+            className={`ai-entity-link t-${hit?.type ?? 'other'}`}
+            title={label}
+            onClick={() => hit && onOpen(hit)}
+          >
+            {part.text}
+          </button>
+        );
+      })}
+    </>
   );
 }
