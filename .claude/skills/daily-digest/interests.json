@@ -1,5 +1,12 @@
 {
-  "_说明": "这是示例配置，按自己的领域改。每个领域：name 名称、keywords 关键词、dot 颜色、feeds 订阅源。订阅源支持 RSS / Atom —— 博客有、YouTube 频道有（feeds/videos.xml?channel_id=）、播客有。",
+  "_说明": "按自己的方向改。limit 是每天总数（默认 10）；ranking 是四维权重，合计不必等于 1。每个领域：name、keywords、dot 颜色、feeds 订阅源（RSS/Atom）。没有 feeds 也能用 —— skill 会自己搜索。",
+  "limit": 10,
+  "ranking": {
+    "policy": 0.3,
+    "interest": 0.3,
+    "relevance": 0.25,
+    "popularity": 0.15
+  },
   "interests": [
     {
       "name": "Rust 与系统",
@@ -26,6 +33,12 @@
       "feeds": [
         { "title": "Hacker News 首页", "url": "https://hnrss.org/frontpage" }
       ]
+    },
+    {
+      "name": "政策与监管",
+      "keywords": ["政策", "监管", "数据合规", "人工智能", "行业规范"],
+      "dot": "#C9A464",
+      "feeds": []
     }
   ]
 }

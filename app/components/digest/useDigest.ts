@@ -82,10 +82,18 @@ export function useDigest() {
     }
   }, [db, userId, data?.feeds, reload]);
 
+  // 上次成功抓取的时间 —— 自动更新按它判断今天拉过没有
+  const lastFetchedAt = (data?.feeds ?? []).reduce<number | null>((max, f) => {
+    if (!f.last_fetched_at) return max;
+    const t = new Date(f.last_fetched_at).getTime();
+    return max === null || t > max ? t : max;
+  }, null);
+
   return {
     interests: data?.interests ?? [],
     feeds: data?.feeds ?? [],
     items: data?.items ?? [],
+    lastFetchedAt,
     busy,
     note,
     error,

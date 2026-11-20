@@ -1,8 +1,11 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { CollectionView } from './CollectionView';
+import { pickDaily, shouldAutoRefresh } from '@/lib/local/digest-view';
+import { usePrefs } from '@/lib/local/prefs';
+import { useAsyncData } from '@/lib/local/use-async';
 
 import { Icon } from '@/components/ui/Icon';
 import { Modal } from '@/components/ui/Modal';
@@ -36,7 +39,8 @@ const DOTS = [
 
 export function DigestView() {
   const { db, userId, add } = useStore();
-  const { interests, feeds, items, busy, note, error, refresh, reload } = useDigest();
+  const { interests, feeds, items, lastFetchedAt, busy, note, error, refresh, reload } = useDigest();
+  const [prefs, setPrefs] = usePrefs();
 
   /** 内容 / 收藏 —— 收藏单独一处，不混进学习记录 */
   const [view, setView] = useState<'feed' | 'collection'>('feed');
@@ -61,18 +65,40 @@ export function DigestView() {
   const [relevance, setRelevance] = useState(3);
   const [collectBusy, setCollectBusy] = useState(false);
 
-  const itemsByInterest = useMemo(() => {
+  // 「现在」在挂载后取 —— 预渲染阶段读当前时间会被 Next 拦下
+  const { data: nowMs } = useAsyncData('digest-now', async () => Date.now());
+
+  // 打开就更新 / 到点更新：只在本页挂载后判断一次
+  const autoRef = useRef(false);
+  useEffect(() => {
+    if (autoRef.current || busy || feeds.length === 0 || nowMs === null) return;
+    autoRef.current = true;
+    if (shouldAutoRefresh(prefs.digestRefreshHour, lastFetchedAt, new Date(nowMs))) void refresh();
+  }, [busy, feeds.length, lastFetchedAt, nowMs, prefs.digestRefreshHour, refresh]);
+
+  // 「今天」视图：按领域轮转取到用户设定的条数
+  const today = useMemo(() => {
+    if (nowMs === null) return { items: [], fallback: false };
     const feedToInterest = new Map(feeds.map((f) => [f.id, f.interest_id]));
-    const map = new Map<string, FeedItemRow[]>();
-    for (const it of items) {
-      const iid = feedToInterest.get(it.feed_id);
-      if (!iid) continue;
-      const list = map.get(iid) ?? [];
-      list.push(it);
-      map.set(iid, list);
+    return pickDaily(
+      items,
+      (feedId) => feedToInterest.get(feedId) ?? '',
+      prefs.digestLimit,
+      new Date(nowMs),
+    );
+  }, [items, feeds, prefs.digestLimit, nowMs]);
+
+  const dailyByInterest = useMemo(() => {
+    const feedToInterest = new Map(feeds.map((f) => [f.id, f.interest_id]));
+    const m = new Map<string, FeedItemRow[]>();
+    for (const item of today.items) {
+      const key = feedToInterest.get(item.feed_id) ?? '';
+      const list = m.get(key) ?? [];
+      list.push(item);
+      m.set(key, list);
     }
-    return map;
-  }, [items, feeds]);
+    return m;
+  }, [today.items, feeds]);
 
   const feedTitleOf = useMemo(
     () => new Map(feeds.map((f) => [f.id, f.title])),
@@ -263,6 +289,48 @@ export function DigestView() {
         </div>
       ) : null}
 
+      {view === 'feed' ? (
+        <div className="digest-settings">
+          <label>
+            每天显示
+            <select
+              className="input"
+              value={String(prefs.digestLimit)}
+              onChange={(e) => setPrefs({ digestLimit: Number(e.target.value) })}
+            >
+              <option value="5">5 条</option>
+              <option value="10">10 条</option>
+              <option value="20">20 条</option>
+              <option value="999">全部</option>
+            </select>
+          </label>
+
+          <label style={{ marginLeft: 'auto' }}>
+            自动更新
+            <select
+              className="input"
+              value={prefs.digestRefreshHour === null ? 'open' : String(prefs.digestRefreshHour)}
+              onChange={(e) =>
+                setPrefs({
+                  digestRefreshHour: e.target.value === 'open' ? null : Number(e.target.value),
+                })
+              }
+            >
+              <option value="open">打开时</option>
+              {[7, 8, 12, 18, 20, 22].map((h) => (
+                <option key={h} value={h}>
+                  每天 {String(h).padStart(2, '0')}:00
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <span className="digest-settings-hint">
+            {today.fallback ? '今天还没有新内容，先看最近的' : `今天 ${today.items.length} 条`}
+          </span>
+        </div>
+      ) : null}
+
       {view === 'collection' ? (
         <CollectionView onGoFeed={() => setView('feed')} />
       ) : interests.length === 0 ? (
@@ -278,8 +346,10 @@ export function DigestView() {
         </div>
       ) : (
         interests.map((it) => {
-          const list = itemsByInterest.get(it.id) ?? [];
+          const list = dailyByInterest.get(it.id) ?? [];
           const feedsOf = feeds.filter((f) => f.interest_id === it.id);
+          // 今天视图里这个领域没有内容就不占位置 —— 名额让给了别的领域
+          if (view === 'feed' && list.length === 0) return null;
           const unread = list.filter((i) => !i.read_at).length;
 
           return (
@@ -323,11 +393,11 @@ export function DigestView() {
 
               {list.length === 0 ? (
                 <p style={{ fontSize: 12, color: 'var(--txt-3)', marginBottom: 10 }}>
-                  还没有内容。挂个 RSS 源，然后点右上角「刷新」。
+                  今天这个领域没有新内容。挂更多 RSS 源，或把「每天显示」调大一点。
                 </p>
               ) : (
                 <div className="acts" style={{ margin: '0 -6px 12px' }}>
-                  {list.slice(0, 12).map((item) => (
+                  {list.map((item) => (
                     <div className="rec" key={item.id}>
                       <div className="rec-body">
                         <div className="rec-title">

@@ -281,3 +281,34 @@ button.act:hover {
 .digest-note-btn:hover {
   color: var(--blue) !important;
 }
+
+/* 日报：每天条数与自动更新时间 */
+.digest-settings {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--line);
+  background: var(--surf-1);
+  font-size: 12px;
+  color: var(--txt-3);
+}
+.digest-settings label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.digest-settings select {
+  height: 28px;
+  padding: 0 8px;
+  font-size: 12px;
+  width: auto;
+  min-width: 96px;
+}
+.digest-settings-hint {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
