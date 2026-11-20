@@ -1002,3 +1002,14 @@ a {
   font-size: 11px;
   color: var(--txt-3);
 }
+
+/* 待办列表的「展开更多」 */
+.todo-more {
+  align-self: flex-start;
+  margin: 8px 0 2px;
+  font-size: 11.5px;
+  color: var(--txt-3);
+}
+.todo-more:hover {
+  color: var(--blue);
+}

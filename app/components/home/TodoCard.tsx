@@ -27,6 +27,9 @@ import { kindLabel } from '@/lib/domain/kind-labels';
  */
 
 const COMMIT = 72;
+/** 首页只露这么多，剩下的收起来 —— 待办攒多了不该把整页往下推 */
+const OPEN_LIMIT = 8;
+const DONE_LIMIT = 3;
 
 const MODULE_OPTIONS = (Object.keys(DOMAIN_META) as Domain[]).map((d) => ({
   key: d,
@@ -54,6 +57,8 @@ export function TodoCard() {
   const [kind, setKind] = useState('');
   const [prefill, setPrefill] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const [showAllOpen, setShowAllOpen] = useState(false);
+  const [showAllDone, setShowAllDone] = useState(false);
 
   const { data: todos } = useAsyncData<TodoRow[]>(
     `todos:${userId ?? ''}:${rev}`,
@@ -89,8 +94,17 @@ export function TodoCard() {
 
   // 未完成按模块分组；没归模块的放最后
   const groups = useMemo(() => {
-    const open = list.filter((t) => !t.done_at);
-    const done = list.filter((t) => t.done_at);
+    const openAll = list.filter((t) => !t.done_at);
+    const doneAll = list.filter((t) => t.done_at);
+    const open = showAllOpen ? openAll : openAll.slice(0, OPEN_LIMIT);
+    const done = showAllDone ? doneAll : doneAll.slice(0, DONE_LIMIT);
+
+    // 分组头部要显示这个模块的真实条数，而不是被截断后的条数
+    const totalByDomain = new Map<string, number>();
+    for (const t of openAll) {
+      const key = t.domain ?? '';
+      totalByDomain.set(key, (totalByDomain.get(key) ?? 0) + 1);
+    }
 
     const byDomain = new Map<string, TodoRow[]>();
     for (const t of open) {
@@ -106,8 +120,14 @@ export function TodoCard() {
       return 0;
     });
 
-    return { ordered, done };
-  }, [list]);
+    return {
+      ordered,
+      done,
+      totalByDomain,
+      openTotal: openAll.length,
+      doneTotal: doneAll.length,
+    };
+  }, [list, showAllOpen, showAllDone]);
 
   async function create() {
     if (!db || !userId || !draft.trim()) return;
@@ -295,7 +315,7 @@ export function TodoCard() {
                 <div className="todo-group-h">
                   <i style={{ background: meta?.dot ?? 'var(--txt-3)' }} />
                   {meta?.label ?? '其他'}
-                  <span>{rows.length}</span>
+                  <span>{groups.totalByDomain.get(domainKey) ?? rows.length}</span>
                 </div>
                 {rows.map((t) => (
                   <TodoRow
@@ -309,6 +329,15 @@ export function TodoCard() {
               </div>
             );
           })}
+
+          {!showAllOpen && groups.openTotal > OPEN_LIMIT ? (
+            <button
+              className="btn btn-sm todo-more"
+              onClick={() => setShowAllOpen(true)}
+            >
+              还有 {groups.openTotal - OPEN_LIMIT} 条未完成，展开
+            </button>
+          ) : null}
 
           {groups.done.length > 0 ? (
             <div className="todo-group">
@@ -326,6 +355,14 @@ export function TodoCard() {
                   onRemove={() => void remove(t)}
                 />
               ))}
+              {!showAllDone && groups.doneTotal > DONE_LIMIT ? (
+                <button
+                  className="btn btn-sm todo-more"
+                  onClick={() => setShowAllDone(true)}
+                >
+                  还有 {groups.doneTotal - DONE_LIMIT} 条已完成
+                </button>
+              ) : null}
             </div>
           ) : null}
         </div>
