@@ -467,6 +467,12 @@ export function BookDetail({
           onChange={changeTree}
           selectedPath={selectedPath}
           onSelect={setSelectedPath}
+          notesOf={(name) =>
+            notes
+              .filter((n) => n.node_name === name && (!mapId || n.map_id === mapId || !n.map_id))
+              .map((n) => ({ id: n.id, title: firstLine(n.body) }))
+          }
+          onOpenNote={scrollToNote}
           emptyText="点「新建导图」或从 Markdown 导入"
         />
 

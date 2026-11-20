@@ -17,6 +17,7 @@ import {
   type Path,
 } from '@/lib/mindmap/tree';
 import { fitView, zoomAt, zoomTo, type View } from '@/lib/mindmap/view';
+import { noteLabel, type NodeNote } from '@/lib/mindmap/note-label';
 
 /**
  * 可编辑的思维导图。
@@ -42,6 +43,8 @@ export function MindMapEditor({
   selectedPath,
   onSelect,
   emptyText = '还没有内容',
+  notesOf,
+  onOpenNote,
 }: {
   root: TreeNode | null;
   onChange: (next: TreeNode) => void;
@@ -49,6 +52,9 @@ export function MindMapEditor({
   selectedPath?: Path | null;
   onSelect?: (path: Path | null) => void;
   emptyText?: string;
+  /** 这个节点下挂着的笔记 —— 节点下面显示标题，点了跳到那条笔记 */
+  notesOf?: (nodeName: string) => NodeNote[];
+  onOpenNote?: (id: string) => void;
 }) {
   const [innerSelected, setInnerSelected] = useState<Path | null>(null);
   const selected = selectedPath !== undefined ? selectedPath : innerSelected;
@@ -491,6 +497,28 @@ export function MindMapEditor({
                         {n.name}
                       </text>
                     )}
+
+                    {(() => {
+                      const notes = notesOf?.(n.name) ?? [];
+                      if (notes.length === 0 || isEditing) return null;
+                      return (
+                        <text
+                          x={n.x + n.w / 2}
+                          y={n.y + n.h / 2 + 12}
+                          textAnchor="middle"
+                          fontSize={9}
+                          fill="#5FB8E8"
+                          style={{ cursor: 'pointer', userSelect: 'none' }}
+                          onPointerDown={(e) => e.stopPropagation()}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onOpenNote?.(notes[0].id);
+                          }}
+                        >
+                          {noteLabel(notes)}
+                        </text>
+                      );
+                    })()}
                   </g>
                 );
               })}
