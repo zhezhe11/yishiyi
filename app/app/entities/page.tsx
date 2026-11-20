@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import { Graph3D } from '@/components/graph/Graph3D';
 import { Journal } from '@/components/graph/Journal';
@@ -15,9 +15,7 @@ import { useAsyncData } from '@/lib/local/use-async';
 import { useRecordDetail } from '@/components/record/RecordDetail';
 import {
   getEntityById,
-  listEntitiesWithCounts,
   recordsForEntity,
-  type EntityWithCount,
 } from '@/lib/db/record-entities';
 import { relatedEntities } from '@/lib/db/entities';
 import { listCorrelations, type CorrelationRow } from '@/lib/db/correlations';
@@ -36,8 +34,6 @@ const REL_LABEL: Record<string, string> = {
   located_in: '位于',
   related: '相关',
 };
-
-const TYPE_ORDER: EntityType[] = ['place', 'person', 'book', 'skill', 'project', 'company', 'school', 'topic'];
 
 /** 指标键 → 中文。对比台存的键形如 state.sleep / sport.duration_min */
 const METRIC_TEXT: Record<string, string> = {
@@ -125,23 +121,6 @@ export default function EntitiesPage() {
     if (q) setId(q);
   }, []);
 
-  const { data: all } = useAsyncData<EntityWithCount[]>(
-    `entities:${userId ?? ''}`,
-    async () => {
-      if (!db || !userId) return [];
-      return listEntitiesWithCounts(db, { userId });
-    },
-  );
-
-  // 分组要在提前 return 之前算 —— 否则 id 变化时 hook 顺序会错位
-  const groups = useMemo(() => {
-    const list = all ?? [];
-    return TYPE_ORDER.map((type) => ({
-      type,
-      items: list.filter((e) => e.type === type),
-    })).filter((g) => g.items.length > 0);
-  }, [all]);
-
   const { data: corr } = useAsyncData<CorrelationRow[]>(
     `correlations:${userId ?? ''}`,
     async () => {
@@ -211,25 +190,6 @@ export default function EntitiesPage() {
         onChanged={bump}
         onOpenEntity={openEntityFromJournal}
       />
-
-      {(all ?? []).length === 0 ? null : (
-        groups.map((g) => (
-          <div key={g.type} style={{ marginBottom: 18 }}>
-            <div className="section-title">
-              {ENTITY_LABEL[g.type]}
-              <span className="link">{g.items.length}</span>
-            </div>
-            <div className="entity-grid">
-              {g.items.map((e) => (
-                <button key={e.id} className="entity-card" onClick={() => setId(e.id)}>
-                  <b>{e.name}</b>
-                  <span>{e.records} 条记录</span>
-                </button>
-              ))}
-            </div>
-          </div>
-        ))
-      )}
 
       {(corr ?? []).length > 0 ? (
         <div style={{ marginTop: 10 }}>
