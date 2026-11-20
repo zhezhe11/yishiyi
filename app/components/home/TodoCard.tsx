@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { Icon } from '@/components/ui/Icon';
 import { useToast } from '@/components/ui/toast';
@@ -30,6 +30,8 @@ const COMMIT = 72;
 /** 首页只露这么多，剩下的收起来 —— 待办攒多了不该把整页往下推 */
 const OPEN_LIMIT = 8;
 const DONE_LIMIT = 3;
+/** 已完成的待办只在首页留最近这些天 —— 更早的还在库里，只是不占位置 */
+const DONE_KEEP_DAYS = 7;
 
 const MODULE_OPTIONS = (Object.keys(DOMAIN_META) as Domain[]).map((d) => ({
   key: d,
@@ -59,6 +61,13 @@ export function TodoCard() {
   const [busy, setBusy] = useState(false);
   const [showAllOpen, setShowAllOpen] = useState(false);
   const [showAllDone, setShowAllDone] = useState(false);
+
+  // 渲染期读当前时间会被 Next 的预渲染拦下，挂载后再算截止点
+  const [doneSince, setDoneSince] = useState<number | null>(null);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 挂载后才取「现在」，避免 SSR 与客户端不一致
+    setDoneSince(Date.now() - DONE_KEEP_DAYS * 86_400_000);
+  }, []);
 
   const { data: todos } = useAsyncData<TodoRow[]>(
     `todos:${userId ?? ''}:${rev}`,
@@ -95,7 +104,12 @@ export function TodoCard() {
   // 未完成按模块分组；没归模块的放最后
   const groups = useMemo(() => {
     const openAll = list.filter((t) => !t.done_at);
-    const doneAll = list.filter((t) => t.done_at);
+    const allDone = list.filter((t) => t.done_at);
+    // 只留最近 7 天完成的；更早的收进「历史」，首页不显示
+    const doneAll =
+      doneSince === null
+        ? []
+        : allDone.filter((t) => t.done_at && new Date(t.done_at).getTime() >= doneSince);
     const open = showAllOpen ? openAll : openAll.slice(0, OPEN_LIMIT);
     const done = showAllDone ? doneAll : doneAll.slice(0, DONE_LIMIT);
 
@@ -126,8 +140,9 @@ export function TodoCard() {
       totalByDomain,
       openTotal: openAll.length,
       doneTotal: doneAll.length,
+      doneArchive: allDone.length - doneAll.length,
     };
-  }, [list, showAllOpen, showAllDone]);
+  }, [list, showAllOpen, showAllDone, doneSince]);
 
   async function create() {
     if (!db || !userId || !draft.trim()) return;
@@ -364,6 +379,12 @@ export function TodoCard() {
                 </button>
               ) : null}
             </div>
+          ) : null}
+
+          {groups.doneArchive > 0 ? (
+            <p className="todo-archive">
+              更早完成的 {groups.doneArchive} 条不在首页显示（记录还在）
+            </p>
           ) : null}
         </div>
       )}

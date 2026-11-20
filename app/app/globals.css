@@ -1013,3 +1013,9 @@ a {
 .todo-more:hover {
   color: var(--blue);
 }
+
+.todo-archive {
+  margin: 8px 0 0;
+  font-size: 11px;
+  color: var(--txt-3);
+}
