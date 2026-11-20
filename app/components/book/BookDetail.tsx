@@ -297,6 +297,19 @@ export function BookDetail({
     }
   }
 
+  /** 目录里点一条笔记：滚到它，闪一下 */
+  function scrollToNote(id: string) {
+    const el = document.getElementById(`book-note-${id}`);
+    if (!el) return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    el.classList.add('flash');
+    window.setTimeout(() => el.classList.remove('flash'), 1200);
+  }
+
+  function scrollToComposer() {
+    document.getElementById('book-note-composer')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
   async function removeNote(id: string) {
     if (!db || !userId) return;
     await deleteNote(db, { userId, id });
@@ -338,30 +351,64 @@ export function BookDetail({
         </>
       }
     >
+      <div className="book-layout">
+        {/* ── 目录：这本书的导图与笔记都从这里管 ── */}
+        <aside className="book-toc">
+          <div className="book-toc-h">
+            思维导图 <span>{maps.length}</span>
+          </div>
+          <div className="book-toc-list">
+            {maps.map((m) => (
+              <button
+                key={m.id}
+                className={`book-toc-item${m.id === mapId ? ' on' : ''}`}
+                onClick={() => selectMap(m.id)}
+                title={`${countNodes(m.root)} 个节点`}
+              >
+                <Icon name="timeline" size={12} strokeWidth={1.8} />
+                <span>{m.title}</span>
+              </button>
+            ))}
+            {!mapId && tree ? (
+              <div className="book-toc-item on">
+                <Icon name="timeline" size={12} strokeWidth={1.8} />
+                <span>未保存的新导图</span>
+              </div>
+            ) : null}
+            <button className="book-toc-add" onClick={newMap}>
+              ＋ 新建导图
+            </button>
+          </div>
+
+          <div className="book-toc-h">
+            笔记 <span>{notes.length}</span>
+          </div>
+          <div className="book-toc-list">
+            {notes.slice(0, 40).map((n) => (
+              <button
+                key={n.id}
+                className="book-toc-item note"
+                onClick={() => scrollToNote(n.id)}
+                title={n.body}
+              >
+                <span>{firstLine(n.body)}</span>
+              </button>
+            ))}
+            {notes.length === 0 ? (
+              <div className="book-toc-empty">还没有笔记</div>
+            ) : null}
+            <button className="book-toc-add" onClick={() => scrollToComposer()}>
+              ＋ 写笔记
+            </button>
+          </div>
+        </aside>
+
+        <div className="book-main">
       {/* ── 思维导图 ── */}
       <div>
         <div className="card-h" style={{ marginBottom: 10 }}>
           <h3>思维导图</h3>
-          <span className="sub">{maps.length} 张</span>
-          <div className="right">
-            <select
-              className="input"
-              style={{ height: 26, fontSize: 12, width: 'auto', minWidth: 120 }}
-              value={mapId ?? '__new__'}
-              onChange={(e) => {
-                if (e.target.value === '__new__') newMap();
-                else selectMap(e.target.value);
-              }}
-              aria-label="切换导图"
-            >
-              {maps.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.title}
-                </option>
-              ))}
-              <option value="__new__">{mapId ? '＋ 新建导图…' : '（新导图，未保存）'}</option>
-            </select>
-          </div>
+          <span className="sub">{mapId ? mapTitle : '未保存'}</span>
         </div>
 
         <div className="mm-toolbar" style={{ marginBottom: 8 }}>
@@ -466,6 +513,7 @@ export function BookDetail({
         ) : null}
 
         <textarea
+          id="book-note-composer"
           className="input"
           rows={2}
           value={draft}
@@ -500,6 +548,7 @@ export function BookDetail({
             {visibleNotes.map((n) => (
               <div
                 key={n.id}
+                id={`book-note-${n.id}`}
                 style={{
                   display: 'flex',
                   gap: 10,
@@ -582,6 +631,8 @@ export function BookDetail({
           </div>
         )}
       </div>
+        </div>
+      </div>
     </Modal>
 
     <Modal
@@ -660,6 +711,13 @@ export function BookDetail({
     </Modal>
     </>
   );
+}
+
+/** 目录里显示的笔记首行 */
+function firstLine(body: string): string {
+  const line = body.split('\n').find((l) => l.trim()) ?? body;
+  const t = line.trim();
+  return t.length > 16 ? `${t.slice(0, 16)}…` : t;
 }
 
 function stamp(created: string, updated: string): string {

@@ -341,3 +341,114 @@ button.act:hover {
   color: var(--amber);
   border-bottom-color: rgba(201, 164, 100, 0.4);
 }
+
+/* 书本详情：左边目录、右边内容 */
+.book-layout {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+}
+.book-toc {
+  flex: 0 0 168px;
+  position: sticky;
+  top: 0;
+  max-height: 62vh;
+  overflow-y: auto;
+  border-right: 1px solid var(--line);
+  padding-right: 10px;
+}
+.book-toc-h {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--txt-3);
+  margin: 10px 0 6px;
+  letter-spacing: 0;
+}
+.book-toc-h:first-child {
+  margin-top: 0;
+}
+.book-toc-h span {
+  margin-left: auto;
+  font-family: var(--mono);
+  font-size: 9.5px;
+}
+.book-toc-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.book-toc-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 5px 7px;
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--txt-2);
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+}
+.book-toc-item span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.book-toc-item:hover {
+  background: var(--surf-2);
+}
+.book-toc-item.on {
+  background: rgba(95, 199, 167, 0.1);
+  color: var(--txt);
+}
+.book-toc-item.note {
+  color: var(--txt-3);
+}
+.book-toc-add {
+  padding: 5px 7px;
+  font-size: 11.5px;
+  color: var(--txt-3);
+  text-align: left;
+  cursor: pointer;
+  border-radius: 6px;
+}
+.book-toc-add:hover {
+  color: var(--blue);
+  background: var(--surf-2);
+}
+.book-toc-empty {
+  padding: 4px 7px;
+  font-size: 11.5px;
+  color: var(--txt-3);
+}
+.book-main {
+  flex: 1;
+  min-width: 0;
+}
+
+/* 目录跳过来时闪一下 */
+#book-note-composer,
+[id^='book-note-'] {
+  transition: background-color 0.6s var(--ease);
+}
+[id^='book-note-'].flash {
+  background: rgba(95, 199, 167, 0.1);
+  border-radius: 8px;
+}
+
+@media (max-width: 720px) {
+  .book-layout {
+    flex-direction: column;
+  }
+  .book-toc {
+    flex: none;
+    width: 100%;
+    max-height: none;
+    border-right: none;
+    border-bottom: 1px solid var(--line);
+    padding: 0 0 8px;
+  }
+}
