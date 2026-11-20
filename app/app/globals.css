@@ -1019,3 +1019,13 @@ a {
   font-size: 11px;
   color: var(--txt-3);
 }
+
+/* 待办：搁置提示 */
+.todo-idle {
+  flex: 0 0 auto;
+  font-size: 10.5px;
+  color: var(--txt-3);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 0 5px;
+}

@@ -13,6 +13,7 @@ import {
   type TodoRow,
 } from '@/lib/db/todos';
 import { completeTodo, undoTodo, recordTargetFor } from '@/lib/local/todo-actions';
+import { idleDays as daysSince, splitByAge } from '@/lib/local/todo-age';
 import { DOMAIN_KINDS, type Domain } from '@/lib/domain/types';
 import { DOMAIN_META, labelOf } from '@/lib/local/presentation';
 import { policyOf } from '@/lib/sensitivity/policy';
@@ -32,6 +33,10 @@ const OPEN_LIMIT = 8;
 const DONE_LIMIT = 3;
 /** 已完成的待办只在首页留最近这些天 —— 更早的还在库里，只是不占位置 */
 const DONE_KEEP_DAYS = 7;
+/** 超过这么多天没动的未完成待办，标「搁置」 */
+const IDLE_DAYS = 7;
+/** 超过这么多天没动，收进「更早」那组 */
+const STALE_DAYS = 30;
 
 const MODULE_OPTIONS = (Object.keys(DOMAIN_META) as Domain[]).map((d) => ({
   key: d,
@@ -61,12 +66,13 @@ export function TodoCard() {
   const [busy, setBusy] = useState(false);
   const [showAllOpen, setShowAllOpen] = useState(false);
   const [showAllDone, setShowAllDone] = useState(false);
+  const [staleOpen, setStaleOpen] = useState(false);
 
-  // 渲染期读当前时间会被 Next 的预渲染拦下，挂载后再算截止点
-  const [doneSince, setDoneSince] = useState<number | null>(null);
+  // 渲染期读当前时间会被 Next 的预渲染拦下，挂载后再算「现在」
+  const [nowMs, setNowMs] = useState<number | null>(null);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- 挂载后才取「现在」，避免 SSR 与客户端不一致
-    setDoneSince(Date.now() - DONE_KEEP_DAYS * 86_400_000);
+    setNowMs(Date.now());
   }, []);
 
   const { data: todos } = useAsyncData<TodoRow[]>(
@@ -103,8 +109,21 @@ export function TodoCard() {
 
   // 未完成按模块分组；没归模块的放最后
   const groups = useMemo(() => {
-    const openAll = list.filter((t) => !t.done_at);
+    const DAY = 86_400_000;
+    const doneSince = nowMs === null ? null : nowMs - DONE_KEEP_DAYS * DAY;
+    const staleBefore = nowMs === null ? null : nowMs - STALE_DAYS * DAY;
+
+    const everyOpen = list.filter((t) => !t.done_at);
     const allDone = list.filter((t) => t.done_at);
+
+    // 很久没动的未完成不进主列表，单独收在「更早」里
+    const ageSplit =
+      staleBefore === null
+        ? { active: [] as TodoRow[], stale: [] as TodoRow[] }
+        : splitByAge(everyOpen, nowMs!, STALE_DAYS);
+    const openAll = ageSplit.active;
+    const staleAll = ageSplit.stale;
+
     // 只留最近 7 天完成的；更早的收进「历史」，首页不显示
     const doneAll =
       doneSince === null
@@ -115,7 +134,7 @@ export function TodoCard() {
 
     // 分组头部要显示这个模块的真实条数，而不是被截断后的条数
     const totalByDomain = new Map<string, number>();
-    for (const t of openAll) {
+    for (const t of everyOpen) {
       const key = t.domain ?? '';
       totalByDomain.set(key, (totalByDomain.get(key) ?? 0) + 1);
     }
@@ -137,12 +156,13 @@ export function TodoCard() {
     return {
       ordered,
       done,
+      staleAll,
       totalByDomain,
-      openTotal: openAll.length,
+      openTotal: everyOpen.length,
       doneTotal: doneAll.length,
       doneArchive: allDone.length - doneAll.length,
     };
-  }, [list, showAllOpen, showAllDone, doneSince]);
+  }, [list, showAllOpen, showAllDone, nowMs]);
 
   async function create() {
     if (!db || !userId || !draft.trim()) return;
@@ -243,7 +263,7 @@ export function TodoCard() {
         <h3>待办</h3>
         <div className="right" style={{ display: 'flex', gap: 8 }}>
           <span className="badge b-gray">
-            未完成 {list.filter((t) => !t.done_at).length}
+            未完成 {groups.openTotal - groups.staleAll.length}
           </span>
           {groups.done.length > 0 ? (
             <span className="badge b-green">已完成 {groups.done.length}</span>
@@ -336,6 +356,7 @@ export function TodoCard() {
                   <TodoRow
                     key={t.id}
                     todo={t}
+                    idleDays={idleDaysOf(t, nowMs)}
                     onComplete={() => void toggle(t)}
                     onUndo={() => void toggle(t)}
                     onRemove={() => void remove(t)}
@@ -345,12 +366,39 @@ export function TodoCard() {
             );
           })}
 
+          {groups.staleAll.length > 0 ? (
+            <div className="todo-group">
+              <div className="todo-group-h">
+                <i style={{ background: 'var(--txt-3)' }} />
+                搁置超过 {STALE_DAYS} 天
+                <span>{groups.staleAll.length}</span>
+              </div>
+              {staleOpen
+                ? groups.staleAll.map((t) => (
+                    <TodoRow
+                      key={t.id}
+                      todo={t}
+                      idleDays={idleDaysOf(t, nowMs)}
+                      onComplete={() => void toggle(t)}
+                      onUndo={() => void toggle(t)}
+                      onRemove={() => void remove(t)}
+                    />
+                  ))
+                : null}
+              <button className="btn btn-sm todo-more" onClick={() => setStaleOpen((v) => !v)}>
+                {staleOpen ? '收起' : `展开 ${groups.staleAll.length} 条`}
+              </button>
+            </div>
+          ) : null}
+
           {!showAllOpen && groups.openTotal > OPEN_LIMIT ? (
             <button
               className="btn btn-sm todo-more"
               onClick={() => setShowAllOpen(true)}
             >
-              还有 {groups.openTotal - OPEN_LIMIT} 条未完成，展开
+              还有{' '}
+              {Math.max(0, groups.openTotal - groups.staleAll.length - OPEN_LIMIT)}{' '}
+              条未完成，展开
             </button>
           ) : null}
 
@@ -403,11 +451,14 @@ export function TodoCard() {
 
 function TodoRow({
   todo,
+  idleDays,
   onComplete,
   onUndo,
   onRemove,
 }: {
   todo: TodoRow;
+  /** 加了多少天还没动 —— 超过阈值才显示 */
+  idleDays?: number;
   onComplete: () => void;
   onUndo: () => void;
   onRemove: () => void;
@@ -496,6 +547,10 @@ function TodoRow({
           </span>
         ) : null}
 
+        {!done && idleDays !== undefined && idleDays >= IDLE_DAYS ? (
+          <span className="todo-idle">搁置 {idleDays} 天</span>
+        ) : null}
+
         {todo.done_at ? <span className="todo-time">{clock(todo.done_at)}</span> : null}
 
         <button className="todo-del" aria-label="删除待办" onClick={onRemove}>
@@ -504,6 +559,11 @@ function TodoRow({
       </div>
     </div>
   );
+}
+
+/** 加了多久还没动 */
+function idleDaysOf(todo: TodoRow, nowMs: number | null): number | undefined {
+  return nowMs === null ? undefined : daysSince(todo.created_at, nowMs);
 }
 
 function clock(iso: string): string {
