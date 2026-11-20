@@ -25,6 +25,7 @@ import * as m017 from './017_journal';
 import * as m018 from './018_provider_auth';
 import * as m019 from './019_feed_collection';
 import * as m020 from './020_digest_ai';
+import * as m021 from './021_book_maps';
 
 export interface Migration {
   version: string;
@@ -53,4 +54,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: '018', name: 'provider_auth', up: m018.up },
   { version: '019', name: 'feed_collection', up: m019.up },
   { version: '020', name: 'digest_ai', up: m020.up },
+  { version: '021', name: 'book_maps', up: m021.up },
 ];

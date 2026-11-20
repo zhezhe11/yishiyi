@@ -13,7 +13,8 @@ export interface BookNote {
   book_key: string;
   body: string;
   page: number | null;
-  /** 挂在导图的哪个节点上（按名字）。空 = 不挂 */
+  /** 挂在哪个节点的哪个位置：哪张导图 + 节点名。空 = 不挂 */
+  map_id: string | null;
   node_name: string | null;
   created_at: string;
   updated_at: string;
@@ -24,7 +25,7 @@ export async function listNotes(
   args: { userId: string; bookKey: string },
 ): Promise<BookNote[]> {
   return db.query<BookNote>(
-    `select id, book_key, body, page, node_name, created_at, updated_at
+    `select id, book_key, body, page, map_id, node_name, created_at, updated_at
        from book_note
       where user_id = $1 and book_key = $2
       order by created_at desc`,
@@ -39,7 +40,8 @@ export async function addNote(
     bookKey: string;
     body: string;
     page?: number | null;
-    /** 挂到导图的某个节点 */
+    /** 挂到哪张导图的哪个节点 */
+    mapId?: string | null;
     nodeName?: string | null;
   },
 ): Promise<{ id: string }> {
@@ -47,10 +49,17 @@ export async function addNote(
   if (!body) throw new Error('笔记不能为空');
 
   const rows = await db.query<{ id: string }>(
-    `insert into book_note (user_id, book_key, body, page, node_name)
-     values ($1, $2, $3, $4, $5)
+    `insert into book_note (user_id, book_key, body, page, map_id, node_name)
+     values ($1, $2, $3, $4, $5, $6)
      returning id`,
-    [args.userId, args.bookKey, body, args.page ?? null, args.nodeName ?? null],
+    [
+      args.userId,
+      args.bookKey,
+      body,
+      args.page ?? null,
+      args.mapId ?? null,
+      args.nodeName ?? null,
+    ],
   );
 
   const id = rows[0]?.id;
@@ -68,37 +77,73 @@ export async function deleteNote(
   ]);
 }
 
-export async function getBookMap(
+export interface BookMapRow {
+  id: string;
+  book_key: string;
+  title: string;
+  root: TreeNode;
+  created_at: string;
+  updated_at: string;
+}
+
+/** 一本书的所有导图，按创建顺序 —— 界面上下拉切换 */
+export async function listBookMaps(
   db: DbClient,
   args: { userId: string; bookKey: string },
-): Promise<TreeNode | null> {
-  const rows = await db.query<{ root: TreeNode }>(
-    'select root from book_map where user_id = $1 and book_key = $2',
+): Promise<BookMapRow[]> {
+  return db.query<BookMapRow>(
+    `select id, book_key, title, root, created_at, updated_at
+       from book_map
+      where user_id = $1 and book_key = $2
+      order by created_at`,
     [args.userId, args.bookKey],
   );
-  return rows[0]?.root ?? null;
+}
+
+export async function createBookMap(
+  db: DbClient,
+  args: { userId: string; bookKey: string; title: string; root: TreeNode },
+): Promise<{ id: string }> {
+  const rows = await db.query<{ id: string }>(
+    `insert into book_map (user_id, book_key, title, root)
+     values ($1, $2, $3, $4)
+     returning id`,
+    [args.userId, args.bookKey, args.title.trim() || '导图', JSON.stringify(args.root)],
+  );
+  const id = rows[0]?.id;
+  if (!id) throw new Error('导图创建失败');
+  return { id };
 }
 
 export async function saveBookMap(
   db: DbClient,
-  args: { userId: string; bookKey: string; root: TreeNode },
+  args: { userId: string; mapId: string; root: TreeNode },
 ): Promise<void> {
   await db.query(
-    `insert into book_map (user_id, book_key, root)
-     values ($1, $2, $3)
-     on conflict (user_id, book_key)
-       do update set root = excluded.root, updated_at = now()`,
-    [args.userId, args.bookKey, JSON.stringify(args.root)],
+    `update book_map set root = $3, updated_at = now()
+      where user_id = $1 and id = $2`,
+    [args.userId, args.mapId, JSON.stringify(args.root)],
   );
 }
 
-export async function clearBookMap(
+export async function renameBookMap(
   db: DbClient,
-  args: { userId: string; bookKey: string },
+  args: { userId: string; mapId: string; title: string },
 ): Promise<void> {
-  await db.query('delete from book_map where user_id = $1 and book_key = $2', [
+  await db.query(
+    'update book_map set title = $3, updated_at = now() where user_id = $1 and id = $2',
+    [args.userId, args.mapId, args.title.trim() || '导图'],
+  );
+}
+
+/** 删导图时，笔记不跟着删，只把节点关联断开（map_id 置空由外键 set null 完成） */
+export async function deleteBookMap(
+  db: DbClient,
+  args: { userId: string; mapId: string },
+): Promise<void> {
+  await db.query('delete from book_map where user_id = $1 and id = $2', [
     args.userId,
-    args.bookKey,
+    args.mapId,
   ]);
 }
 

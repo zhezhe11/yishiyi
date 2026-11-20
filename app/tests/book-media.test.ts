@@ -16,9 +16,11 @@ import {
 import {
   addNote,
   bookExtras,
-  clearBookMap,
   deleteNote,
-  getBookMap,
+  createBookMap,
+  deleteBookMap,
+  listBookMaps,
+  renameBookMap,
   listNotes,
   saveBookMap,
 } from '@/lib/db/book-notes';
@@ -257,7 +259,7 @@ describe('书本笔记', () => {
 
   it('书架角标：笔记数与有没有导图', async () => {
     await addNote(db, { userId, bookKey: key, body: '一条' });
-    await saveBookMap(db, { userId, bookKey: key, root: { name: '深度工作' } });
+    await createBookMap(db, { userId, bookKey: key, title: '主线', root: { name: '深度工作' } });
     await addNote(db, { userId, bookKey: '另一本::某人', body: '两条中的一条' });
     await addNote(db, { userId, bookKey: '另一本::某人', body: '两条中的第二条' });
 
@@ -270,32 +272,62 @@ describe('书本笔记', () => {
 describe('思维导图', () => {
   const key = '深度工作::卡尔·纽波特';
 
-  it('没存过返回 null', async () => {
-    expect(await getBookMap(db, { userId, bookKey: key })).toBeNull();
+  it('没建过时列表为空', async () => {
+    expect(await listBookMaps(db, { userId, bookKey: key })).toEqual([]);
   });
 
-  it('保存后能读回树', async () => {
-    const root = {
-      name: '深度工作',
-      children: [
-        { name: '专注' },
-        { name: '时间块', children: [{ name: '上午两小时' }] },
-      ],
-    };
-    await saveBookMap(db, { userId, bookKey: key, root });
-    expect(await getBookMap(db, { userId, bookKey: key })).toEqual(root);
+  it('一本书可以有多张导图', async () => {
+    const a = await createBookMap(db, {
+      userId,
+      bookKey: key,
+      title: '主线',
+      root: { name: '深度工作', children: [{ name: '专注' }] },
+    });
+    const b = await createBookMap(db, {
+      userId,
+      bookKey: key,
+      title: '人物关系',
+      root: { name: '纽波特' },
+    });
+
+    const maps = await listBookMaps(db, { userId, bookKey: key });
+    expect(maps.map((m) => m.title)).toEqual(['主线', '人物关系']);
+    expect(maps.map((m) => m.id)).toEqual([a.id, b.id]);
   });
 
-  it('同一本书再存是覆盖不是新增', async () => {
-    await saveBookMap(db, { userId, bookKey: key, root: { name: '第一版' } });
-    await saveBookMap(db, { userId, bookKey: key, root: { name: '第二版' } });
-    const map = await getBookMap(db, { userId, bookKey: key });
-    expect(map?.name).toBe('第二版');
+  it('改一张不影响另一张', async () => {
+    const a = await createBookMap(db, { userId, bookKey: key, title: 'A', root: { name: '一' } });
+    await createBookMap(db, { userId, bookKey: key, title: 'B', root: { name: '二' } });
+
+    await saveBookMap(db, { userId, mapId: a.id, root: { name: '一改' } });
+    const maps = await listBookMaps(db, { userId, bookKey: key });
+    expect(maps.find((m) => m.title === 'A')?.root.name).toBe('一改');
+    expect(maps.find((m) => m.title === 'B')?.root.name).toBe('二');
   });
 
-  it('清空', async () => {
-    await saveBookMap(db, { userId, bookKey: key, root: { name: '要清掉' } });
-    await clearBookMap(db, { userId, bookKey: key });
-    expect(await getBookMap(db, { userId, bookKey: key })).toBeNull();
+  it('改名', async () => {
+    const { id } = await createBookMap(db, { userId, bookKey: key, title: '旧名', root: { name: 'x' } });
+    await renameBookMap(db, { userId, mapId: id, title: '新名' });
+    const maps = await listBookMaps(db, { userId, bookKey: key });
+    expect(maps[0].title).toBe('新名');
+  });
+
+  it('删一张，别的还在', async () => {
+    const a = await createBookMap(db, { userId, bookKey: key, title: 'A', root: { name: 'a' } });
+    await createBookMap(db, { userId, bookKey: key, title: 'B', root: { name: 'b' } });
+    await deleteBookMap(db, { userId, mapId: a.id });
+    const maps = await listBookMaps(db, { userId, bookKey: key });
+    expect(maps.map((m) => m.title)).toEqual(['B']);
+  });
+
+  it('删导图不删笔记，只断开节点关联', async () => {
+    const { id } = await createBookMap(db, { userId, bookKey: key, title: 'A', root: { name: 'a' } });
+    await addNote(db, { userId, bookKey: key, body: '挂在节点上', mapId: id, nodeName: '专注' });
+
+    await deleteBookMap(db, { userId, mapId: id });
+    const notes = await listNotes(db, { userId, bookKey: key });
+    const note = notes.find((n) => n.body === '挂在节点上');
+    expect(note).toBeTruthy();
+    expect(note?.map_id).toBeNull();
   });
 });

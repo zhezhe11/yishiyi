@@ -12,11 +12,14 @@ import { findPathByName, nodeAt, type Path } from '@/lib/mindmap/tree';
 import { countNodes, parseMarkdownTree, treeToMarkdown } from '@/lib/mindmap/markdown';
 import {
   addNote,
-  clearBookMap,
+  createBookMap,
+  deleteBookMap,
   deleteNote,
-  getBookMap,
+  listBookMaps,
   listNotes,
+  renameBookMap,
   saveBookMap,
+  type BookMapRow,
   type BookNote,
 } from '@/lib/db/book-notes';
 
@@ -49,6 +52,11 @@ export function BookDetail({
   const toast = useToast();
 
   const [notes, setNotes] = useState<BookNote[]>([]);
+  // 一本书可以有多张导图：maps 是清单，mapId 是当前这张
+  const [maps, setMaps] = useState<BookMapRow[]>([]);
+  const [mapId, setMapId] = useState<string | null>(null);
+  const [mapTitle, setMapTitle] = useState('');
+  const [renaming, setRenaming] = useState<string | null>(null);
   const [tree, setTree] = useState<TreeNode | null>(null);
   const [saved, setSaved] = useState(false);
   const [draft, setDraft] = useState('');
@@ -69,13 +77,17 @@ export function BookDetail({
     let alive = true;
 
     void (async () => {
-      const [rows, map] = await Promise.all([
+      const [rows, mapRows] = await Promise.all([
         listNotes(db, { userId, bookKey }),
-        getBookMap(db, { userId, bookKey }),
+        listBookMaps(db, { userId, bookKey }),
       ]);
       if (!alive) return;
+      const first = mapRows[0] ?? null;
       setNotes(rows);
-      setTree((map as TreeNode | null) ?? null);
+      setMaps(mapRows);
+      setMapId(first?.id ?? null);
+      setMapTitle(first?.title ?? '');
+      setTree(first?.root ?? null);
       setDraft('');
       setConfirming(null);
       setSaved(false);
@@ -156,7 +168,19 @@ export function BookDetail({
     }
     setBusy(true);
     try {
-      await saveBookMap(db, { userId, bookKey, root: tree });
+      if (mapId) {
+        await saveBookMap(db, { userId, mapId, root: tree });
+        if (mapTitle.trim()) await renameBookMap(db, { userId, mapId, title: mapTitle });
+      } else {
+        const { id } = await createBookMap(db, {
+          userId,
+          bookKey,
+          title: mapTitle.trim() || '导图',
+          root: tree,
+        });
+        setMapId(id);
+      }
+      setMaps(await listBookMaps(db, { userId, bookKey }));
       setSaved(true);
       toast.show('导图已保存');
     } catch (err) {
@@ -166,12 +190,49 @@ export function BookDetail({
     }
   }
 
+  /** 切到另一张导图 —— 未保存的改动不保留，切之前提示过 */
+  function selectMap(id: string) {
+    const row = maps.find((m) => m.id === id);
+    if (!row) return;
+    setMapId(row.id);
+    setMapTitle(row.title);
+    setTree(row.root);
+    setPast([]);
+    setFuture([]);
+    setSelectedPath(null);
+    setOnlyNode(false);
+    setSaved(true);
+    setMapRev((n) => n + 1);
+  }
+
+  /** 新建一张空白导图（还没落库，保存后才写） */
+  function newMap() {
+    setMapId(null);
+    setMapTitle(`导图 ${maps.length + 1}`);
+    setTree({ name: title || '这本书' });
+    setPast([]);
+    setFuture([]);
+    setSelectedPath(null);
+    setSaved(false);
+    setMapRev((n) => n + 1);
+  }
+
   async function removeMap() {
     if (!db || !userId || !bookKey) return;
-    await clearBookMap(db, { userId, bookKey });
-    setTree(null);
+    if (mapId) await deleteBookMap(db, { userId, mapId });
+    const rows = await listBookMaps(db, { userId, bookKey });
+    const first = rows[0] ?? null;
+    setMaps(rows);
+    setMapId(first?.id ?? null);
+    setMapTitle(first?.title ?? '');
+    setTree(first?.root ?? null);
+    setPast([]);
+    setFuture([]);
+    setSelectedPath(null);
+    setOnlyNode(false);
     setSaved(false);
-    toast.show('导图已清空');
+    setMapRev((n) => n + 1);
+    toast.show(mapId ? '导图已删除' : '已清空');
   }
 
   function useTopics() {
@@ -219,7 +280,13 @@ export function BookDetail({
     setBusy(true);
     try {
       // 选中了导图节点，这条笔记就挂在它下面
-      await addNote(db, { userId, bookKey, body, nodeName: selectedName });
+      await addNote(db, {
+        userId,
+        bookKey,
+        body,
+        mapId: selectedName ? mapId : null,
+        nodeName: selectedName,
+      });
       setNotes(await listNotes(db, { userId, bookKey }));
       setDraft('');
       toast.show(selectedName ? `已记到「${selectedName}」` : '笔记已记下');
@@ -275,6 +342,26 @@ export function BookDetail({
       <div>
         <div className="card-h" style={{ marginBottom: 10 }}>
           <h3>思维导图</h3>
+          <span className="sub">{maps.length} 张</span>
+          <div className="right">
+            <select
+              className="input"
+              style={{ height: 26, fontSize: 12, width: 'auto', minWidth: 120 }}
+              value={mapId ?? '__new__'}
+              onChange={(e) => {
+                if (e.target.value === '__new__') newMap();
+                else selectMap(e.target.value);
+              }}
+              aria-label="切换导图"
+            >
+              {maps.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.title}
+                </option>
+              ))}
+              <option value="__new__">{mapId ? '＋ 新建导图…' : '（新导图，未保存）'}</option>
+            </select>
+          </div>
         </div>
 
         <div className="mm-toolbar" style={{ marginBottom: 8 }}>
@@ -305,9 +392,16 @@ export function BookDetail({
             <button className="btn btn-sm" onClick={useTopics}>
               用主题生成
             </button>
+            <button
+              className="btn btn-sm"
+              onClick={() => setRenaming(mapTitle || '导图')}
+              disabled={!tree}
+            >
+              改名
+            </button>
             {dirty ? (
               <button className="btn btn-sm" onClick={() => void removeMap()} disabled={busy}>
-                清空
+                {mapId ? '删除导图' : '清空'}
               </button>
             ) : null}
             <button
@@ -431,9 +525,22 @@ export function BookDetail({
                     {n.node_name ? (
                       <button
                         className="note-node-chip"
+                        title={
+                          maps.length > 1
+                            ? `在「${maps.find((m) => m.id === n.map_id)?.title ?? '导图'}」里`
+                            : '在导图里定位这个节点'
+                        }
                         onClick={() => {
-                          if (!tree) return;
-                          const p = findPathByName(tree, n.node_name!);
+                          // 笔记可能挂在这本书的另一张导图上 —— 先切过去再找节点
+                          const targetMap = n.map_id ? maps.find((m) => m.id === n.map_id) : null;
+                          const treeToUse = targetMap ? targetMap.root : tree;
+                          if (!treeToUse) {
+                            toast.show('导图里已经找不到这个节点了');
+                            return;
+                          }
+                          if (targetMap && targetMap.id !== mapId) selectMap(targetMap.id);
+
+                          const p = findPathByName(treeToUse, n.node_name!);
                           if (p) {
                             setSelectedPath(p);
                             setOnlyNode(false);
@@ -442,7 +549,11 @@ export function BookDetail({
                           }
                         }}
                       >
-                        ↳ {n.node_name}
+                        ↳{' '}
+                        {maps.length > 1 && n.map_id
+                          ? `${maps.find((m) => m.id === n.map_id)?.title ?? '导图'} / `
+                          : ''}
+                        {n.node_name}
                       </button>
                     ) : null}
                     <span>{stamp(n.created_at, n.updated_at)}</span>
@@ -471,6 +582,44 @@ export function BookDetail({
           </div>
         )}
       </div>
+    </Modal>
+
+    <Modal
+      open={renaming !== null}
+      title="给导图起个名字"
+      width={420}
+      onClose={() => setRenaming(null)}
+      footer={
+        <>
+          <span className="hint">保存后生效</span>
+          <div className="right">
+            <button className="btn btn-sm" onClick={() => setRenaming(null)}>
+              取消
+            </button>
+            <button
+              className="btn btn-sm btn-primary"
+              onClick={() => {
+                const next = (renaming ?? '').trim() || '导图';
+                setMapTitle(next);
+                if (db && userId && mapId) void renameBookMap(db, { userId, mapId, title: next }).then(async () => {
+                  if (bookKey) setMaps(await listBookMaps(db, { userId, bookKey }));
+                });
+                setRenaming(null);
+                toast.show('已改名');
+              }}
+            >
+              确定
+            </button>
+          </div>
+        </>
+      }
+    >
+      <input
+        className="input"
+        value={renaming ?? ''}
+        onChange={(e) => setRenaming(e.target.value)}
+        placeholder="比如：主线、人物关系、概念图"
+      />
     </Modal>
 
     <Modal
