@@ -39,7 +39,7 @@ export default function GrowthPage() {
       : tab === 'work' ? <WorkView />
       : null}
 
-      <ModuleTodos domains={['skill', 'work']} label="成长" />
+      <ModuleTodos activeDomain={tab === 'learning' ? 'skill' : 'work'} domains={['skill', 'work']} label="成长" />
     </>
   );
 }

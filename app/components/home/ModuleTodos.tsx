@@ -20,10 +20,13 @@ import { kindLabel } from '@/lib/domain/kind-labels';
  */
 export function ModuleTodos({
   domains,
+  activeDomain,
   label,
 }: {
   /** 这一页对应哪几个域（合并页会有多个） */
   domains: Domain[];
+  /** 当前标签页对应的域 —— 新建待办时用它的类型，不跟着第一个域走 */
+  activeDomain?: Domain;
   label: string;
 }) {
   const { db, userId, add, refresh } = useStore();
@@ -31,7 +34,14 @@ export function ModuleTodos({
 
   const [rev, setRev] = useState(0);
   const [draft, setDraft] = useState('');
-  const [kind, setKind] = useState(DOMAIN_KINDS[domains[0]][0]);
+  /** 当前标签对应的域：切标签时类型选项要跟着变 */
+  const active = activeDomain ?? domains[0];
+  const [kind, setKind] = useState(DOMAIN_KINDS[active][0]);
+  const [kindFor, setKindFor] = useState(active);
+  if (kindFor !== active) {
+    setKindFor(active);
+    setKind(DOMAIN_KINDS[active][0]);
+  }
   const [busy, setBusy] = useState(false);
 
   const { data } = useAsyncData<TodoRow[]>(
@@ -63,7 +73,7 @@ export function ModuleTodos({
 
   async function create() {
     if (!db || !userId || !draft.trim()) return;
-    const domain = domains[0];
+    const domain = active;
     setBusy(true);
     try {
       await addTodo(db, { userId, title: draft, domain, kind });
@@ -143,7 +153,7 @@ export function ModuleTodos({
           onChange={(e) => setKind(e.target.value)}
           style={{ flex: '0 0 108px' }}
         >
-          {DOMAIN_KINDS[domains[0]].map((k) => (
+          {DOMAIN_KINDS[active].map((k) => (
             <option key={k} value={k}>
               {kindLabel(k)}
             </option>

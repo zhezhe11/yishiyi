@@ -38,7 +38,7 @@ export default function TimelinePage() {
       : tab === 'trends' ? <TrendsView />
       : null}
 
-      <ModuleTodos domains={['stage', 'trend']} label="时间线" />
+      <ModuleTodos activeDomain={tab === 'events' ? 'stage' : 'trend'} domains={['stage', 'trend']} label="时间线" />
     </>
   );
 }

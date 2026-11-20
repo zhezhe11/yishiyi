@@ -38,7 +38,7 @@ export default function BodyPage() {
       : tab === 'state' ? <StateView />
       : null}
 
-      <ModuleTodos domains={['sport', 'body', 'state']} label="身体" />
+      <ModuleTodos activeDomain={tab === 'training' ? 'sport' : 'state'} domains={['sport', 'body', 'state']} label="身体" />
     </>
   );
 }

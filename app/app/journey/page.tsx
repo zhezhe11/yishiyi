@@ -38,7 +38,7 @@ export default function JourneyPage() {
       : tab === 'books' ? <BooksView />
       : null}
 
-      <ModuleTodos domains={['geo', 'reading']} label="足迹" />
+      <ModuleTodos activeDomain={tab === 'cities' ? 'geo' : 'reading'} domains={['geo', 'reading']} label="足迹" />
     </>
   );
 }

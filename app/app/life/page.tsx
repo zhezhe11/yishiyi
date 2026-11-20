@@ -41,7 +41,7 @@ export default function LifePage() {
       : tab === 'goal' ? <GoalView />
       : null}
 
-      <ModuleTodos domains={['finance', 'social', 'goal']} label="生活" />
+      <ModuleTodos activeDomain={tab === 'finance' ? 'finance' : tab === 'social' ? 'social' : 'goal'} domains={['finance', 'social', 'goal']} label="生活" />
     </>
   );
 }
