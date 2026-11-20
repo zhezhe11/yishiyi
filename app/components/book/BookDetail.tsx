@@ -21,6 +21,7 @@ import {
   saveBookMap,
   type BookMapRow,
   type BookNote,
+  type SubjectKind,
 } from '@/lib/db/book-notes';
 
 /**
@@ -38,6 +39,7 @@ export function BookDetail({
   topics,
   recordId,
   onOpenRecord,
+  kind = 'book',
 }: {
   open: boolean;
   onClose: () => void;
@@ -47,6 +49,8 @@ export function BookDetail({
   topics: string[];
   recordId: string | null;
   onOpenRecord: (id: string) => void;
+  /** 挂在哪类对象上：书（默认）还是技能 */
+  kind?: SubjectKind;
 }) {
   const { db, userId } = useStore();
   const toast = useToast();
@@ -78,8 +82,8 @@ export function BookDetail({
 
     void (async () => {
       const [rows, mapRows] = await Promise.all([
-        listNotes(db, { userId, bookKey }),
-        listBookMaps(db, { userId, bookKey }),
+        listNotes(db, { userId, bookKey, kind }),
+        listBookMaps(db, { userId, bookKey, kind }),
       ]);
       if (!alive) return;
       const first = mapRows[0] ?? null;
@@ -103,7 +107,7 @@ export function BookDetail({
     return () => {
       alive = false;
     };
-  }, [open, db, userId, bookKey]);
+  }, [open, db, userId, bookKey, kind]);
 
   const dirty = tree !== null;
 
@@ -175,12 +179,13 @@ export function BookDetail({
         const { id } = await createBookMap(db, {
           userId,
           bookKey,
+          kind,
           title: mapTitle.trim() || '导图',
           root: tree,
         });
         setMapId(id);
       }
-      setMaps(await listBookMaps(db, { userId, bookKey }));
+      setMaps(await listBookMaps(db, { userId, bookKey, kind }));
       setSaved(true);
       toast.show('导图已保存');
     } catch (err) {
@@ -220,7 +225,7 @@ export function BookDetail({
   async function removeMap() {
     if (!db || !userId || !bookKey) return;
     if (mapId) await deleteBookMap(db, { userId, mapId });
-    const rows = await listBookMaps(db, { userId, bookKey });
+    const rows = await listBookMaps(db, { userId, bookKey, kind });
     const first = rows[0] ?? null;
     setMaps(rows);
     setMapId(first?.id ?? null);
@@ -283,11 +288,12 @@ export function BookDetail({
       await addNote(db, {
         userId,
         bookKey,
+        kind,
         body,
         mapId: selectedName ? mapId : null,
         nodeName: selectedName,
       });
-      setNotes(await listNotes(db, { userId, bookKey }));
+      setNotes(await listNotes(db, { userId, bookKey, kind }));
       setDraft('');
       toast.show(selectedName ? `已记到「${selectedName}」` : '笔记已记下');
     } catch (err) {
@@ -436,9 +442,11 @@ export function BookDetail({
             <button className="btn btn-sm" onClick={() => void exportMarkdown()} disabled={!tree}>
               导出 Markdown
             </button>
-            <button className="btn btn-sm" onClick={useTopics}>
-              用主题生成
-            </button>
+            {kind === 'book' ? (
+              <button className="btn btn-sm" onClick={useTopics}>
+                用主题生成
+              </button>
+            ) : null}
             <button
               className="btn btn-sm"
               onClick={() => setRenaming(mapTitle || '导图')}
@@ -659,7 +667,7 @@ export function BookDetail({
                 const next = (renaming ?? '').trim() || '导图';
                 setMapTitle(next);
                 if (db && userId && mapId) void renameBookMap(db, { userId, mapId, title: next }).then(async () => {
-                  if (bookKey) setMaps(await listBookMaps(db, { userId, bookKey }));
+                  if (bookKey) setMaps(await listBookMaps(db, { userId, bookKey, kind }));
                 });
                 setRenaming(null);
                 toast.show('已改名');

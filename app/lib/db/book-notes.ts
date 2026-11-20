@@ -8,9 +8,14 @@
 import type { DbClient } from './client';
 import type { TreeNode } from '@/lib/mindmap/layout';
 
+/** 导图与笔记挂在哪种对象上：书 或 技能 */
+export type SubjectKind = 'book' | 'skill';
+
 export interface BookNote {
   id: string;
+  /** 对象键：书是「书名::作者」，技能是技能名 */
   book_key: string;
+  kind: SubjectKind;
   body: string;
   page: number | null;
   /** 挂在哪个节点的哪个位置：哪张导图 + 节点名。空 = 不挂 */
@@ -22,14 +27,14 @@ export interface BookNote {
 
 export async function listNotes(
   db: DbClient,
-  args: { userId: string; bookKey: string },
+  args: { userId: string; bookKey: string; kind?: SubjectKind },
 ): Promise<BookNote[]> {
   return db.query<BookNote>(
-    `select id, book_key, body, page, map_id, node_name, created_at, updated_at
+    `select id, book_key, kind, body, page, map_id, node_name, created_at, updated_at
        from book_note
-      where user_id = $1 and book_key = $2
+      where user_id = $1 and book_key = $2 and kind = $3
       order by created_at desc`,
-    [args.userId, args.bookKey],
+    [args.userId, args.bookKey, args.kind ?? 'book'],
   );
 }
 
@@ -38,6 +43,7 @@ export async function addNote(
   args: {
     userId: string;
     bookKey: string;
+    kind?: SubjectKind;
     body: string;
     page?: number | null;
     /** 挂到哪张导图的哪个节点 */
@@ -49,12 +55,13 @@ export async function addNote(
   if (!body) throw new Error('笔记不能为空');
 
   const rows = await db.query<{ id: string }>(
-    `insert into book_note (user_id, book_key, body, page, map_id, node_name)
-     values ($1, $2, $3, $4, $5, $6)
+    `insert into book_note (user_id, book_key, kind, body, page, map_id, node_name)
+     values ($1, $2, $3, $4, $5, $6, $7)
      returning id`,
     [
       args.userId,
       args.bookKey,
+      args.kind ?? 'book',
       body,
       args.page ?? null,
       args.mapId ?? null,
@@ -89,26 +96,38 @@ export interface BookMapRow {
 /** 一本书的所有导图，按创建顺序 —— 界面上下拉切换 */
 export async function listBookMaps(
   db: DbClient,
-  args: { userId: string; bookKey: string },
+  args: { userId: string; bookKey: string; kind?: SubjectKind },
 ): Promise<BookMapRow[]> {
   return db.query<BookMapRow>(
     `select id, book_key, title, root, created_at, updated_at
        from book_map
-      where user_id = $1 and book_key = $2
+      where user_id = $1 and book_key = $2 and kind = $3
       order by created_at`,
-    [args.userId, args.bookKey],
+    [args.userId, args.bookKey, args.kind ?? 'book'],
   );
 }
 
 export async function createBookMap(
   db: DbClient,
-  args: { userId: string; bookKey: string; title: string; root: TreeNode },
+  args: {
+    userId: string;
+    bookKey: string;
+    kind?: SubjectKind;
+    title: string;
+    root: TreeNode;
+  },
 ): Promise<{ id: string }> {
   const rows = await db.query<{ id: string }>(
-    `insert into book_map (user_id, book_key, title, root)
-     values ($1, $2, $3, $4)
+    `insert into book_map (user_id, book_key, kind, title, root)
+     values ($1, $2, $3, $4, $5)
      returning id`,
-    [args.userId, args.bookKey, args.title.trim() || '导图', JSON.stringify(args.root)],
+    [
+      args.userId,
+      args.bookKey,
+      args.kind ?? 'book',
+      args.title.trim() || '导图',
+      JSON.stringify(args.root),
+    ],
   );
   const id = rows[0]?.id;
   if (!id) throw new Error('导图创建失败');
@@ -161,12 +180,12 @@ export async function bookExtras(
     db.query<{ book_key: string; n: string }>(
       `select book_key, count(*)::text as n
          from book_note
-        where user_id = $1
+        where user_id = $1 and kind = 'book'
         group by book_key`,
       [args.userId],
     ),
     db.query<{ book_key: string }>(
-      'select book_key from book_map where user_id = $1',
+      "select book_key from book_map where user_id = $1 and kind = 'book'",
       [args.userId],
     ),
   ]);

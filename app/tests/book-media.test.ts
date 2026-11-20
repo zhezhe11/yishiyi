@@ -331,3 +331,48 @@ describe('思维导图', () => {
     expect(note?.map_id).toBeNull();
   });
 });
+
+describe('技能也有自己的导图和笔记', () => {
+  const skill = 'Rust 所有权';
+
+  it('技能的导图与书互不干扰', async () => {
+    await createBookMap(db, {
+      userId,
+      bookKey: skill,
+      kind: 'skill',
+      title: '概念图',
+      root: { name: '所有权' },
+    });
+    await createBookMap(db, {
+      userId,
+      bookKey: skill,
+      title: '同名的书',
+      root: { name: '一本书' },
+    });
+
+    const skillMaps = await listBookMaps(db, { userId, bookKey: skill, kind: 'skill' });
+    const bookMaps = await listBookMaps(db, { userId, bookKey: skill, kind: 'book' });
+    expect(skillMaps.map((m) => m.title)).toEqual(['概念图']);
+    expect(bookMaps.map((m) => m.title)).toEqual(['同名的书']);
+  });
+
+  it('技能的笔记与书互不干扰', async () => {
+    await addNote(db, { userId, bookKey: skill, kind: 'skill', body: '借用检查是别名分析' });
+    await addNote(db, { userId, bookKey: skill, body: '书的笔记' });
+
+    const skillNotes = await listNotes(db, { userId, bookKey: skill, kind: 'skill' });
+    const bookNotes = await listNotes(db, { userId, bookKey: skill, kind: 'book' });
+    expect(skillNotes.map((n) => n.body)).toEqual(['借用检查是别名分析']);
+    expect(bookNotes.map((n) => n.body)).toEqual(['书的笔记']);
+  });
+
+  it('书架的角标只数书', async () => {
+    await addNote(db, { userId, bookKey: '一本真书::某人', body: '书笔记' });
+    await addNote(db, { userId, bookKey: 'Rust', kind: 'skill', body: '技能笔记' });
+    await createBookMap(db, { userId, bookKey: 'Rust', kind: 'skill', title: '图', root: { name: 'x' } });
+
+    const extras = await bookExtras(db, { userId });
+    expect(extras.get('Rust')).toBeUndefined();
+    expect(extras.get('一本真书::某人')?.notes).toBe(1);
+  });
+});

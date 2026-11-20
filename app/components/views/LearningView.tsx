@@ -1,17 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import { Icon } from '@/components/ui/Icon';
-import { Modal } from '@/components/ui/Modal';
-import { MindMapEditor } from '@/components/ui/MindMapEditor';
-import { parseMarkdownTree, treeToMarkdown } from '@/lib/mindmap/markdown';
-import type { TreeNode } from '@/lib/mindmap/layout';
-import { getLearningMap, saveLearningMap } from '@/lib/db/learning-map';
-import { useAsyncData } from '@/lib/local/use-async';
+import { BookDetail } from '@/components/book/BookDetail';
 import { SkillNetwork, type SkillEdge, type SkillNode } from '@/components/charts/SkillNetwork';
 import { QuickAdd } from '@/components/ui/QuickAdd';
-import { useToast } from '@/components/ui/toast';
 import { useStore } from '@/lib/local/store';
 import { useRecordDetail } from '@/components/record/RecordDetail';
 import {
@@ -30,33 +24,13 @@ import type { RecordRow } from '@/lib/db/records';
 type Tab = 'records' | 'skills';
 
 export default function LearningView() {
-  const { records, status, db, userId } = useStore();
+  const { records, status } = useStore();
   const { open } = useRecordDetail();
-  const toast = useToast();
   const [tab, setTab] = useState<Tab>('records');
   const [adding, setAdding] = useState(false);
 
-  // 学习导图：和书本一样是可编辑画布，存库
-  const [tree, setTree] = useState<TreeNode | null>(null);
-  const [past, setPast] = useState<TreeNode[]>([]);
-  const [future, setFuture] = useState<TreeNode[]>([]);
-  const [saved, setSaved] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const [mdOpen, setMdOpen] = useState(false);
-  const [mdText, setMdText] = useState('');
-
-  const { data: stored } = useAsyncData<{ map: TreeNode | null } | null>(
-    `learning-map:${userId ?? ''}`,
-    async () => (db && userId ? { map: await getLearningMap(db, { userId }) } : null),
-  );
-
-  const [seeded, setSeeded] = useState(false);
-  useEffect(() => {
-    if (!stored || seeded) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- 从 IndexedDB 读回上次存的导图
-    setTree(stored.map);
-    setSeeded(true);
-  }, [stored, seeded]);
+  /** 打开某个技能的导图与笔记 */
+  const [skillOpen, setSkillOpen] = useState<string | null>(null);
 
   // 总览页的「我的技能」卡片带 ?tab=skills 进来，挂载时读一次
   useEffect(() => {
@@ -70,97 +44,7 @@ export default function LearningView() {
     [records, status],
   );
 
-  const undo = useCallback(() => {
-    if (past.length === 0) return;
-    setFuture((f) => (tree ? [tree, ...f].slice(0, 50) : f));
-    setTree(past[past.length - 1]);
-    setPast((p) => p.slice(0, -1));
-    setSaved(false);
-  }, [past, tree]);
-
-  const redo = useCallback(() => {
-    if (future.length === 0) return;
-    setPast((p) => (tree ? [...p.slice(-49), tree] : p));
-    setTree(future[0]);
-    setFuture((f) => f.slice(1));
-    setSaved(false);
-  }, [future, tree]);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement | null;
-      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) {
-        return;
-      }
-      if (!(e.metaKey || e.ctrlKey)) return;
-      const k = e.key.toLowerCase();
-      if (k === 'z') {
-        e.preventDefault();
-        if (e.shiftKey) redo();
-        else undo();
-      } else if (k === 'y') {
-        e.preventDefault();
-        redo();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [undo, redo]);
-
   if (!view) return <Loading />;
-
-  function changeTree(next: TreeNode) {
-    setPast((p) => (tree ? [...p.slice(-49), tree] : p));
-    setFuture([]);
-    setTree(next);
-    setSaved(false);
-  }
-
-  async function saveMap() {
-    if (!db || !userId || !tree) return;
-    setBusy(true);
-    try {
-      await saveLearningMap(db, { userId, root: tree });
-      setSaved(true);
-      toast.show('导图已保存');
-    } catch (err) {
-      toast.show(err instanceof Error ? err.message : '导图保存失败');
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  /** 从学习记录的 topicPath 拼出一棵树，塞进编辑器当起点 */
-  function generateFromRecords() {
-    if (!view) return;
-    changeTree(view.topicRoot);
-    toast.show('已从学习记录生成，可以接着改');
-  }
-
-  function importMarkdown() {
-    const parsed = parseMarkdownTree(mdText);
-    if (!parsed) {
-      toast.show('没解析出内容 —— 需要标题或列表');
-      return;
-    }
-    changeTree(parsed);
-    setMdOpen(false);
-    setMdText('');
-    toast.show('已导入');
-  }
-
-  async function exportMarkdown() {
-    const text = treeToMarkdown(tree);
-    if (!text) return;
-    try {
-      await navigator.clipboard.writeText(text);
-      toast.show('Markdown 已复制，可直接发给 AI');
-    } catch {
-      setMdText(text);
-      setMdOpen(true);
-      toast.show('复制不了，已把内容放到编辑框里');
-    }
-  }
 
   return (
     <>
@@ -191,7 +75,7 @@ export default function LearningView() {
       </div>
 
       {tab === 'records' ? (
-        <div className="cols-2">
+        <div>
           <div className="card pad" style={{ padding: '16px 20px' }}>
             <div className="card-h">
               <h3>最近记录</h3>
@@ -231,64 +115,9 @@ export default function LearningView() {
                 })
               )}
             </div>
-          </div>
-
-          <div className="card pad">
-            <div className="card-h" style={{ marginBottom: 10 }}>
-              <h3>思维导图</h3>
-            </div>
-
-            <div className="mm-toolbar" style={{ marginBottom: 8 }}>
-              <span className="mm-tip">
-                {tree ? `${countNodes(tree)} 个节点 · ` : ''}
-                {saved ? '已保存' : '有改动没保存'}
-              </span>
-              <div className="mm-actions">
-                <button className="btn btn-sm" onClick={undo} disabled={past.length === 0} title="撤销（Ctrl/Cmd + Z）">
-                  ↶
-                </button>
-                <button className="btn btn-sm" onClick={redo} disabled={future.length === 0} title="重做（Ctrl/Cmd + Shift + Z）">
-                  ↷
-                </button>
-                <button className="btn btn-sm" onClick={generateFromRecords}>
-                  从记录生成
-                </button>
-                <button className="btn btn-sm" onClick={() => setMdOpen(true)}>
-                  导入 Markdown
-                </button>
-                <button className="btn btn-sm" onClick={() => void exportMarkdown()} disabled={!tree}>
-                  导出 Markdown
-                </button>
-                <button
-                  className="btn btn-sm btn-primary"
-                  onClick={() => void saveMap()}
-                  disabled={busy || !tree}
-                >
-                  保存
-                </button>
-              </div>
-            </div>
-
-            <MindMapEditor
-              root={tree}
-              onChange={changeTree}
-              emptyText="新建一张，或从学习记录生成"
-            />
-
-            <div className="ai-bar">
-              <span className="lab">AI CHANNEL</span>
-              <button
-                className="btn btn-sm"
-                onClick={() => void exportMarkdown()}
-                disabled={!tree}
-              >
-                <Icon name="copy" strokeWidth={1.8} />
-                复制为 Markdown
-              </button>
-              <span style={{ marginLeft: 'auto', color: 'var(--txt-3)', fontSize: 11 }}>
-                {view.totalMinutes} 分钟 · 近 30 天 {view.last30Minutes}
-              </span>
-            </div>
+            <p style={{ fontSize: 11.5, color: 'var(--txt-3)', marginTop: 10 }}>
+              导图和笔记在「我的技能」里 —— 点开一个技能就能看到。
+            </p>
           </div>
 
         </div>
@@ -308,7 +137,13 @@ export default function LearningView() {
 
           <div className="cols-2b">
           {view.skills.map((s) => (
-            <div className="skill" key={s.name}>
+            <div
+              className="skill"
+              key={s.name}
+              onClick={() => setSkillOpen(s.name)}
+              style={{ cursor: 'pointer' }}
+              title="点开看这个技能的导图和笔记"
+            >
               <div className="skill-h">
                 <h4>{s.name}</h4>
                 <span className={`badge ${s.category === 'hard' ? 'b-blue' : 'b-purple'}`}>
@@ -347,6 +182,7 @@ export default function LearningView() {
                   <span className="badge b-gray">
                     {s.evidence} 条证据
                   </span>
+                  <span className="badge b-blue">导图 · 笔记</span>
                 </div>
               </div>
             </div>
@@ -393,42 +229,17 @@ export default function LearningView() {
         </>
       )}
 
-      <Modal
-        open={mdOpen}
-        title="导入 Markdown"
-        width={620}
-        onClose={() => setMdOpen(false)}
-        footer={
-          <>
-            <span className="hint">认标题与列表两种写法</span>
-            <div className="right">
-              <button className="btn btn-sm" onClick={() => setMdOpen(false)}>
-                取消
-              </button>
-              <button
-                className="btn btn-sm btn-primary"
-                onClick={importMarkdown}
-                disabled={!mdText.trim()}
-              >
-                导入
-              </button>
-            </div>
-          </>
-        }
-      >
-        <p style={{ fontSize: 12, color: 'var(--txt-3)', lineHeight: 1.8, marginBottom: 10 }}>
-          贴一段 Markdown：用标题（<code>#</code>）或列表（<code>-</code>）表示层级都行。
-          导入会替换当前导图。
-        </p>
-        <textarea
-          className="input"
-          rows={12}
-          style={{ width: '100%', resize: 'vertical', fontFamily: 'var(--mono)', fontSize: 12 }}
-          placeholder="贴一段 Markdown，例如 # 书名 / ## 章节 / - 要点"
-          value={mdText}
-          onChange={(e) => setMdText(e.target.value)}
-        />
-      </Modal>
+      <BookDetail
+        open={skillOpen !== null}
+        kind="skill"
+        bookKey={skillOpen}
+        title={skillOpen ?? ''}
+        author="技能"
+        topics={[]}
+        recordId={null}
+        onOpenRecord={() => undefined}
+        onClose={() => setSkillOpen(null)}
+      />
 
       <QuickAdd open={adding} onClose={() => setAdding(false)} initialDomain="skill" />
     </>
@@ -504,10 +315,6 @@ function buildView(records: RecordRow[]) {
     }
   }
 
-  const topicRoot = buildTopicTree(practices);
-  const topicText = (topicRoot.children?.length ?? 0) > 0 ? treeToMarkdown(topicRoot) : '';
-  const topicNodes = countNodes(topicRoot);
-
   const last30 = practices.filter(
     (r) => occurredAt(r).getTime() > Date.now() - 30 * 86_400_000,
   );
@@ -517,9 +324,6 @@ function buildView(records: RecordRow[]) {
     skills,
     graphNodes,
     graphEdges,
-    topicRoot,
-    topicText,
-    topicNodes,
     totalMinutes: Math.round(
       sumBy(practices, (r) => num(payloadOf(r), 'durationMin')),
     ),
@@ -529,53 +333,11 @@ function buildView(records: RecordRow[]) {
   };
 }
 
-/** 把「技术 > 后端 > Rust」这类路径拼成一棵树 */
-function buildTopicTree(practices: RecordRow[]): TreeNode {
-  const root: TreeNode = { name: '我的学习', children: [] };
-
-  const insert = (segments: string[]) => {
-    let cursor = root;
-    for (const seg of segments) {
-      cursor.children ??= [];
-      let next = cursor.children.find((c) => c.name === seg);
-      if (!next) {
-        next = { name: seg, children: [] };
-        cursor.children.push(next);
-      }
-      cursor = next;
-    }
-  };
-
-  for (const r of practices) {
-    const path = str(payloadOf(r), 'topicPath');
-    const segments = (path ?? str(payloadOf(r), 'name') ?? '未分类')
-      .split(/\s*[>›/·]\s*/)
-      .map((s) => s.trim())
-      .filter(Boolean)
-      .slice(0, 4);
-    if (segments.length > 0) insert(segments);
-  }
-
-  // 去掉最后一级的空 children，让叶子看起来干净
-  const prune = (n: TreeNode) => {
-    if (!n.children || n.children.length === 0) {
-      delete n.children;
-      return;
-    }
-    n.children.forEach(prune);
-  };
-  prune(root);
-
-  return root;
-}
 
 function topSegment(parent: string): string {
   return parent.split(/s*[>›/·]s*/)[0] ?? parent;
 }
 
-function countNodes(n: TreeNode): number {
-  return 1 + (n.children ?? []).reduce((acc, c) => acc + countNodes(c), 0);
-}
 
 function Loading() {
   return (
