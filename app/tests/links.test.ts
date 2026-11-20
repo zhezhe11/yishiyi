@@ -13,7 +13,9 @@ import {
   backfillLinks,
   entitiesForRecord,
   indexRecord,
+  linkRecordEntity,
   listEntitiesWithCounts,
+  unlinkRecordEntity,
   recordsForEntity,
 } from '@/lib/db/record-entities';
 import { extractEntities } from '@/lib/links/extract';
@@ -254,5 +256,140 @@ describe('从同一条记录里推出来的关系', () => {
 
     const skillId = entityId(userId, 'skill', '设计');
     expect(await relatedEntities(db, { entityId: skillId, rel: 'evidence' })).toHaveLength(0);
+  });
+});
+
+describe('跨板块关联：一句话里同时有人和地点', () => {
+  /** 先建一条地理记录，让这个地点成为「已知实体」 */
+  async function seedPlace(name: string) {
+    await addAndIndex('geo', { place: name }, `去${name}`);
+  }
+
+  async function socialRecord(title: string, note: string) {
+    const payload = { personName: '老周', activity: 'meet' };
+    const { id } = await insertRecord(db, {
+      userId,
+      domain: 'social' as never,
+      kind: 'meet',
+      occurredAt: new Date(),
+      title,
+      note,
+      payload,
+    });
+    await indexRecord(db, { userId, recordId: id, domain: 'social', payload, title, note });
+    return id;
+  }
+
+  it('社交记录的备注里提到已知地点，地点会挂上去', async () => {
+    await seedPlace('杭州');
+    const id = await socialRecord('遇到老周', '在杭州遇到老周，他帮我解决了一个问题');
+
+    const ents = await entitiesForRecord(db, { userId, recordId: id });
+    expect(ents.map((e) => e.name).sort()).toEqual(['杭州', '老周']);
+
+    const hangzhou = ents.find((e) => e.name === '杭州');
+    expect(hangzhou?.type).toBe('place');
+    // 不是 geo 字段抽出来的，是自由文本认出来的
+    expect(hangzhou?.role).toBe('mention');
+  });
+
+  it('同一条记录里的人与地点自动连一条边', async () => {
+    await seedPlace('杭州');
+    const id = await socialRecord('遇到老周', '在杭州遇到老周');
+    const ents = await entitiesForRecord(db, { userId, recordId: id });
+    const person = ents.find((e) => e.name === '老周')!;
+    const place = ents.find((e) => e.name === '杭州')!;
+
+    const links = await db.query<{ from_id: string; to_id: string; rel: string }>(
+      `select from_id, to_id, rel from entity_link
+        where (from_id = $1 and to_id = $2) or (from_id = $2 and to_id = $1)`,
+      [person.id, place.id],
+    );
+    expect(links.some((l) => l.rel === 'related')).toBe(true);
+  });
+
+  it('点开杭州能看到这条社交记录（反链）', async () => {
+    await seedPlace('杭州');
+    const id = await socialRecord('遇到老周', '在杭州遇到老周');
+    const ents = await entitiesForRecord(db, { userId, recordId: id });
+    const place = ents.find((e) => e.name === '杭州')!;
+
+    const back = await recordsForEntity(db, { userId, entityId: place.id });
+    expect(back.map((r) => r.id)).toContain(id);
+  });
+
+  it('备注里的生词不会凭空造实体', async () => {
+    const before = await db.query<{ n: string }>(
+      'select count(*)::text as n from entity where user_id = $1',
+      [userId],
+    );
+    await socialRecord('遇到老周', '在拉萨遇到老周，后来去了日喀则');
+    const after = await db.query<{ n: string }>(
+      'select count(*)::text as n from entity where user_id = $1',
+      [userId],
+    );
+    // 只多了「老周」一个人，拉萨/日喀则不会被造出来
+    expect(Number(after[0].n) - Number(before[0].n)).toBe(1);
+  });
+});
+
+describe('手动改关联', () => {
+  it('去掉一条关联，实体本身还在', async () => {
+    const id = await addAndIndex('geo', { place: '苏州' }, '去苏州');
+    const ents = await entitiesForRecord(db, { userId, recordId: id });
+    const place = ents[0];
+
+    await unlinkRecordEntity(db, { userId, recordId: id, entityId: place.id });
+    expect(await entitiesForRecord(db, { userId, recordId: id })).toHaveLength(0);
+
+    const left = await db.query<{ n: string }>(
+      'select count(*)::text as n from entity where id = $1',
+      [place.id],
+    );
+    expect(left[0].n).toBe('1');
+  });
+
+  it('手动挂一个已有实体', async () => {
+    const a = await addAndIndex('geo', { place: '南京' }, '去南京');
+    const b = await addAndIndex('geo', { place: '扬州' }, '去扬州');
+    const place = (await entitiesForRecord(db, { userId, recordId: a }))[0];
+
+    await linkRecordEntity(db, { userId, recordId: b, entityId: place.id });
+    const ents = await entitiesForRecord(db, { userId, recordId: b });
+    expect(ents.map((e) => e.name).sort()).toEqual(['南京', '扬州']);
+    expect(ents.find((e) => e.name === '南京')?.role).toBe('manual');
+  });
+
+  it('重复挂同一条不会产生两行', async () => {
+    const id = await addAndIndex('geo', { place: '无锡' }, '去无锡');
+    const place = (await entitiesForRecord(db, { userId, recordId: id }))[0];
+    await linkRecordEntity(db, { userId, recordId: id, entityId: place.id });
+    // 原有 place 边 + 手动 manual 边各一条，不会重复
+    const ents = await entitiesForRecord(db, { userId, recordId: id });
+    expect(ents.filter((e) => e.id === place.id)).toHaveLength(2);
+  });
+});
+
+describe('模型拆出来的记录也能连上地点', () => {
+  it('地点写在 detail 字段里同样会被认出来', async () => {
+    await addAndIndex('geo', { place: '成都' }, '去成都');
+
+    const payload = {
+      personName: '老周',
+      activity: 'meet',
+      detail: '在成都遇到老周，他帮我解决了一个问题',
+    };
+    const { id } = await insertRecord(db, {
+      userId,
+      domain: 'social' as never,
+      kind: 'meet',
+      occurredAt: new Date(),
+      title: '遇到老周',
+      payload,
+    });
+    await indexRecord(db, { userId, recordId: id, domain: 'social', payload, title: '遇到老周' });
+
+    const ents = await entitiesForRecord(db, { userId, recordId: id });
+    expect(ents.map((e) => e.name).sort()).toEqual(['成都', '老周']);
   });
 });

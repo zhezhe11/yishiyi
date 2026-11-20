@@ -16,7 +16,13 @@ import { useToast } from '@/components/ui/toast';
 import { useStore } from '@/lib/local/store';
 import { useAsyncData } from '@/lib/local/use-async';
 import { getRecord, updateRecord, softDeleteRecord } from '@/lib/db/records';
-import { entitiesForRecord, type RecordEntityRow } from '@/lib/db/record-entities';
+import {
+  entitiesForRecord,
+  linkRecordEntity,
+  listEntitiesWithCounts,
+  unlinkRecordEntity,
+  type RecordEntityRow,
+} from '@/lib/db/record-entities';
 import { ENTITY_LABEL } from '@/lib/links/extract';
 import { policyOf } from '@/lib/sensitivity/policy';
 import { POLICY_VERSION } from '@/lib/sensitivity/policy';
@@ -71,7 +77,7 @@ function RecordDetail({ id, onClose }: { id: string; onClose: () => void }) {
   const toast = useToast();
 
   // 这条记录牵涉的实体（地点、人、书、技能…）
-  const { data: linkedRows } = useAsyncData<RecordEntityRow[]>(
+  const { data: linkedRows, reload: reloadLinked } = useAsyncData<RecordEntityRow[]>(
     `record-entities:${id}`,
     async () => {
       if (!db || !userId) return [];
@@ -79,6 +85,16 @@ function RecordDetail({ id, onClose }: { id: string; onClose: () => void }) {
     },
   );
   const linked = linkedRows ?? [];
+
+  // 可选实体：给「＋ 关联」用 —— 只列已经存在的，不在这里新建
+  const { data: allEntities } = useAsyncData<Array<{ id: string; name: string; type: string }>>(
+    `record-entity-picker:${userId ?? ''}`,
+    async () => {
+      if (!db || !userId) return [];
+      const rows = await listEntitiesWithCounts(db, { userId });
+      return rows.map((e) => ({ id: e.id, name: e.name, type: e.type }));
+    },
+  );
 
   const { data: record } = useAsyncData(`record:${id}`, async () => {
     if (!db || !userId) return null;
@@ -287,27 +303,56 @@ function RecordDetail({ id, onClose }: { id: string; onClose: () => void }) {
         />
       </div>
 
-      {linked.length > 0 ? (
-        <div>
-          <div className="field-l">关联</div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
-            {linked.map((e) => (
-              <Link
-                key={`${e.id}-${e.role}`}
-                href={`/entities?id=${e.id}`}
-                onClick={onClose}
-                className="link-chip"
-              >
-                <span className="k">{ENTITY_LABEL[e.type as keyof typeof ENTITY_LABEL] ?? e.type}</span>
+      <div>
+        <div className="field-l">关联</div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+          {linked.map((e) => (
+            <span key={`${e.id}-${e.role}`} className="link-chip with-x">
+              <Link href={`/entities?id=${e.id}`} onClick={onClose}>
+                <span className="k">
+                  {ENTITY_LABEL[e.type as keyof typeof ENTITY_LABEL] ?? e.type}
+                </span>
                 {e.name}
               </Link>
-            ))}
-          </div>
-          <p style={{ fontSize: 11, color: 'var(--txt-3)', marginTop: 6 }}>
-            点开看这个东西还出现在哪些记录里
-          </p>
+              <button
+                type="button"
+                aria-label={`取消关联 ${e.name}`}
+                title="取消这条关联（不会删除东西本身）"
+                onClick={async () => {
+                  if (!db || !userId || !id) return;
+                  await unlinkRecordEntity(db, { userId, recordId: id, entityId: e.id });
+                  await reloadLinked();
+                }}
+              >
+                ×
+              </button>
+            </span>
+          ))}
+
+          <select
+            className="link-add"
+            value=""
+            onChange={async (ev) => {
+              if (!db || !userId || !id || !ev.target.value) return;
+              await linkRecordEntity(db, { userId, recordId: id, entityId: ev.target.value });
+              await reloadLinked();
+            }}
+            aria-label="关联到已有对象"
+          >
+            <option value="">＋ 关联…</option>
+            {(allEntities ?? [])
+              .filter((e) => !linked.some((l) => l.id === e.id))
+              .map((e) => (
+                <option key={e.id} value={e.id}>
+                  {ENTITY_LABEL[e.type as keyof typeof ENTITY_LABEL] ?? e.type}：{e.name}
+                </option>
+              ))}
+          </select>
         </div>
-      ) : null}
+        <p style={{ fontSize: 11, color: 'var(--txt-3)', marginTop: 6 }}>
+          点名称看它出现在哪些记录里；× 只断开关联，不删除东西本身
+        </p>
+      </div>
 
       <label
         className="card pad"

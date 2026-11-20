@@ -8,6 +8,7 @@
 import type { DbClient } from './client';
 import { entityId, upsertEntity, linkEntities, type EntityRow } from './entities';
 import { extractEntities, type EntityRef } from '@/lib/links/extract';
+import { findMentions, type KnownEntity } from '@/lib/journal/mentions';
 import type { RecordRow } from './records';
 
 export interface RecordEntityRow extends EntityRow {
@@ -49,6 +50,41 @@ export async function indexRecord(
        on conflict do nothing`,
       [args.recordId, id, ref.role],
     );
+  }
+
+  /*
+   * 自由文本里提到的**已知实体**也挂上。
+   *
+   * 一条社交记录写「在杭州遇到老周」，杭州不在 social 的字段里，
+   * 但它确实是这条记录的一部分。这里拿标题和备注去比对已有实体名，
+   * 命中就挂一条 mention 边 —— 不给每个板块单独加字段。
+   *
+   * 只认**已经存在**的实体：备注里出现的新词不在这里造实体，
+   * 否则每写一条记录都会多出一堆一次性节点。
+   */
+  const plain = [args.title, args.note, ...stringValues(args.payload)]
+    .filter(Boolean)
+    .join('\n')
+    .trim();
+  if (plain) {
+    const known = await db.query<KnownEntity>(
+      'select id, name, type from entity where user_id = $1',
+      [args.userId],
+    );
+    for (const m of findMentions(plain, known)) {
+      if (!m.id) continue;
+      if (found.some((f) => f.id === m.id)) continue;
+      found.push({
+        ref: { type: m.type as EntityRef['type'], name: m.name, role: 'mention' },
+        id: m.id,
+      });
+      await db.query(
+        `insert into record_entity (record_id, entity_id, role)
+         values ($1, $2, 'mention')
+         on conflict do nothing`,
+        [args.recordId, m.id],
+      );
+    }
   }
 
   // 同一条记录里同时出现的东西，本身就是一条关系
@@ -111,6 +147,22 @@ async function deriveLinks(
         if (!text.includes(s.name)) continue;
         await linkEntities(db, { fromId: s.id, toId: project, rel: 'evidence' });
       }
+    }
+  }
+
+  /*
+   * 同一条记录里的实体两两相连 —— 「老周」和「杭州」出现在同一句话里，
+   * 关系网里就该看得见。用 related，权重低一些，避免喧宾夺主。
+   */
+  const uniq = [...new Map(args.found.map((f) => [f.id, f])).values()];
+  for (let i = 0; i < uniq.length; i++) {
+    for (let j = i + 1; j < uniq.length; j++) {
+      const a = uniq[i];
+      const b = uniq[j];
+      // 书和作者已经有 authored_by，不必再补 related
+      if (a.ref.type === 'book' && b.ref.type === 'person') continue;
+      if (a.ref.type === 'person' && b.ref.type === 'book') continue;
+      await linkEntities(db, { fromId: a.id, toId: b.id, rel: 'related', weight: 0.5 });
     }
   }
 }
@@ -231,3 +283,45 @@ export async function backfillLinks(
 
 /** 导出给「实体 id」用 —— 界面里从名字到 id */
 export { entityId };
+
+/** 手动去掉一条关联（只删边，不删实体） */
+export async function unlinkRecordEntity(
+  db: DbClient,
+  args: { userId: string; recordId: string; entityId: string },
+): Promise<void> {
+  await db.query(
+    `delete from record_entity re
+      using record r
+      where re.record_id = r.id
+        and r.user_id = $1
+        and re.record_id = $2
+        and re.entity_id = $3`,
+    [args.userId, args.recordId, args.entityId],
+  );
+}
+
+/** 手动挂一条关联 —— 用户自己指定，不是程序抽出来的 */
+export async function linkRecordEntity(
+  db: DbClient,
+  args: { userId: string; recordId: string; entityId: string },
+): Promise<void> {
+  await db.query(
+    `insert into record_entity (record_id, entity_id, role)
+     select $2, $3, 'manual'
+      where exists (select 1 from record where id = $2 and user_id = $1)
+     on conflict do nothing`,
+    [args.userId, args.recordId, args.entityId],
+  );
+}
+
+/** payload 里所有字符串值 —— 地点、人名常常写在 detail 之类的字段里 */
+function stringValues(payload: Record<string, unknown>): string[] {
+  const out: string[] = [];
+  const walk = (v: unknown) => {
+    if (typeof v === 'string') out.push(v);
+    else if (Array.isArray(v)) v.forEach(walk);
+    else if (v && typeof v === 'object') Object.values(v as Record<string, unknown>).forEach(walk);
+  };
+  walk(payload);
+  return out;
+}

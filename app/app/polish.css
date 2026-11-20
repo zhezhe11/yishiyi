@@ -481,3 +481,32 @@ select:disabled,
 select.input:disabled {
   opacity: 0.55;
 }
+
+/* 记录详情的关联：可点的芯片 + 取消关联 + 手动添加 */
+.link-chip.with-x {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding-right: 6px;
+}
+.link-chip.with-x a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.link-chip.with-x button {
+  color: var(--txt-3);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+.link-chip.with-x button:hover {
+  color: var(--red);
+}
+select.link-add {
+  height: 24px;
+  padding: 0 22px 0 9px;
+  border-radius: 99px;
+  font-size: 11.5px;
+  max-width: 180px;
+}
