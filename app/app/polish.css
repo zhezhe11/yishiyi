@@ -267,3 +267,17 @@ button.act:hover {
     align-items: start;
   }
 }
+
+/* 日报收藏：心得是一行可点的文字，点开才变成输入框 */
+.digest-note-btn {
+  display: block;
+  width: 100%;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: text;
+  font: inherit;
+}
+.digest-note-btn:hover {
+  color: var(--blue) !important;
+}

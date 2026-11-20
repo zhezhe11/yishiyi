@@ -41,6 +41,10 @@ export interface FeedItemRow {
   first_seen_at: string;
   read_at: string | null;
   starred: boolean;
+  /** 收藏时间 —— 收藏列表按它排序 */
+  starred_at: string | null;
+  /** 随手记的一句心得 */
+  note: string | null;
 }
 
 /* ── 领域 ─────────────────────────────────────────────────────── */
@@ -226,7 +230,7 @@ export async function listItems(
 ): Promise<FeedItemRow[]> {
   return db.query<FeedItemRow>(
     `select id, user_id, feed_id, guid, title, link, summary, author,
-            published_at, first_seen_at, read_at, starred
+            published_at, first_seen_at, read_at, starred, starred_at, note
        from feed_item
       where user_id = $1
       order by coalesce(published_at, first_seen_at) desc
@@ -252,7 +256,54 @@ export async function setStarred(
   args: { userId: string; id: string; starred: boolean },
 ): Promise<void> {
   await db.query(
-    'update feed_item set starred = $3 where user_id = $1 and id = $2',
+    `update feed_item
+        set starred = $3,
+            starred_at = case when $3 then coalesce(starred_at, now()) else null end
+      where user_id = $1 and id = $2`,
     [args.userId, args.id, args.starred],
+  );
+}
+
+/** 收藏时随手记一句心得 */
+export async function setItemNote(
+  db: DbClient,
+  args: { userId: string; id: string; note: string },
+): Promise<void> {
+  await db.query('update feed_item set note = $3 where user_id = $1 and id = $2', [
+    args.userId,
+    args.id,
+    args.note.trim() || null,
+  ]);
+}
+
+export interface StarredItem extends FeedItemRow {
+  feed_title: string;
+  interest_id: string;
+  interest_name: string;
+  interest_dot: string | null;
+}
+
+/**
+ * 收藏列表 —— 日报里单独的一处，不混进学习记录。
+ * 带上领域名与颜色，界面上不用再查一遍。
+ */
+export async function listStarred(
+  db: DbClient,
+  args: { userId: string; limit?: number },
+): Promise<StarredItem[]> {
+  return db.query<StarredItem>(
+    `select i.id, i.user_id, i.feed_id, i.guid, i.title, i.link, i.summary, i.author,
+            i.published_at, i.first_seen_at, i.read_at, i.starred, i.starred_at, i.note,
+            f.title as feed_title,
+            f.interest_id,
+            it.name as interest_name,
+            it.dot  as interest_dot
+       from feed_item i
+       join feed f     on f.id = i.feed_id
+       join interest it on it.id = f.interest_id
+      where i.user_id = $1 and i.starred = true
+      order by coalesce(i.starred_at, i.first_seen_at) desc
+      limit $2`,
+    [args.userId, args.limit ?? 200],
   );
 }

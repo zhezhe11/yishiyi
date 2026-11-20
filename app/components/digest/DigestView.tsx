@@ -2,6 +2,8 @@
 
 import { useMemo, useState } from 'react';
 
+import { CollectionView } from './CollectionView';
+
 import { Icon } from '@/components/ui/Icon';
 import { Modal } from '@/components/ui/Modal';
 import { useStore } from '@/lib/local/store';
@@ -36,6 +38,8 @@ export function DigestView() {
   const { db, userId, add } = useStore();
   const { interests, feeds, items, busy, note, error, refresh, reload } = useDigest();
 
+  /** 内容 / 收藏 —— 收藏单独一处，不混进学习记录 */
+  const [view, setView] = useState<'feed' | 'collection'>('feed');
   const [addingInterest, setAddingInterest] = useState(false);
   const [name, setName] = useState('');
   const [keywords, setKeywords] = useState('');
@@ -215,6 +219,8 @@ export function DigestView() {
           <p>按你关心的领域，每天一份学习内容 —— 文章、视频、播客</p>
         </div>
         <div className="actions">
+          {view === 'feed' ? (
+            <>
           <button className="btn" onClick={exportConfig} disabled={interests.length === 0}>
             <Icon name="download" strokeWidth={1.8} />
             导出订阅配置
@@ -227,7 +233,21 @@ export function DigestView() {
             <Icon name="plus" strokeWidth={2} />
             领域
           </button>
+            </>
+          ) : null}
         </div>
+      </div>
+
+      <div className="tabs">
+        <button className={view === 'feed' ? 'on' : ''} onClick={() => setView('feed')}>
+          内容 <span className="num">{items.length}</span>
+        </button>
+        <button
+          className={view === 'collection' ? 'on' : ''}
+          onClick={() => setView('collection')}
+        >
+          收藏
+        </button>
       </div>
 
       {note ? (
@@ -243,7 +263,9 @@ export function DigestView() {
         </div>
       ) : null}
 
-      {interests.length === 0 ? (
+      {view === 'collection' ? (
+        <CollectionView onGoFeed={() => setView('feed')} />
+      ) : interests.length === 0 ? (
         <div className="card pad">
           <p style={{ fontSize: 13, color: 'var(--txt-3)', lineHeight: 1.8, marginBottom: 14 }}>
             还没有领域。先定几个你真正在追的方向 —— 比如「Rust」「产品设计」「商业」，
