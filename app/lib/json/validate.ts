@@ -41,10 +41,14 @@ export function validate<T = unknown>(
   const fn = validatorFor(schema);
   if (fn(value)) return { ok: true, value: value as T };
 
-  const errors = ((fn as unknown as { errors?: Array<{ instancePath?: string; message?: string }> })
-    .errors ?? []).map(
-    (e) => `${e.instancePath || '/'} ${e.message ?? '不符合 schema'}`,
-  );
+  const errors = ((fn as unknown as {
+    errors?: Array<{ instancePath?: string; message?: string; params?: Record<string, unknown> }>;
+  }).errors ?? []).map((e) => {
+    // 多出来的字段名要带上，否则只看到一句 "must NOT have additional properties"，无从修
+    const extra = e.params?.additionalProperty;
+    const named = typeof extra === 'string' ? `（${extra}）` : '';
+    return `${e.instancePath || '/'} ${e.message ?? '不符合 schema'}${named}`;
+  });
   return { ok: false, errors };
 }
 

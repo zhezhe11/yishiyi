@@ -10,6 +10,8 @@ import { DOMAIN_FIELD_SCHEMAS, ENVELOPE_SCHEMA, buildExtractionSchema } from './
 import { buildInstructions, wrapUserText } from './prompt';
 import { validate } from '@/lib/json/validate';
 import { DOMAIN_KINDS, type Domain } from '@/lib/domain/types';
+import { DOMAIN_META, labelOf } from '@/lib/local/presentation';
+import { kindLabel } from '@/lib/domain/kind-labels';
 import type {
   DegradeLevel,
   JSONSchema,
@@ -137,20 +139,31 @@ export function normalizeEnvelope(
     }
 
     if (recDomain !== 'unknown') {
-      const checked = validate(rec.fields ?? {}, DOMAIN_FIELD_SCHEMAS[recDomain]);
+      // 模型常用同义名（duration / price）。先抢救成真实字段，再校验；
+      // 多余字段并入备注，而不是把整条记录扔掉。
+      const rescued = rescueFields(recDomain, rec.fields ?? {});
+      const checked = validate(rescued.fields, DOMAIN_FIELD_SCHEMAS[recDomain]);
       if (!checked.ok) {
         rejected.push({
           record: rec,
-          reason: `域内字段不合法：${checked.errors.slice(0, 3).join('; ')}`,
+          reason: `${DOMAIN_META[recDomain].label}·${kindLabel(rec.kind)}：${explainFieldErrors(
+            recDomain,
+            checked.errors,
+          )}`,
         });
         continue;
       }
     }
 
+    const rescuedFields =
+      recDomain === 'unknown'
+        ? { fields: rec.fields ?? {}, rescued: [], dropped: [] }
+        : rescueFields(recDomain, rec.fields ?? {});
+
     records.push({
       ...rec,
       domain: recDomain === 'unknown' ? undefined : recDomain,
-      fields: rec.fields ?? {},
+      fields: rescuedFields.fields,
       confidence: clamp01(rec.confidence),
       entities: rec.entities ?? [],
     });
@@ -178,4 +191,97 @@ function clamp01(v: unknown): number {
   const n = typeof v === 'number' ? v : Number(v);
   if (!Number.isFinite(n)) return 0;
   return Math.min(1, Math.max(0, n));
+}
+/**
+ * 把 ajv 的英文断言翻成人话。
+ *
+ * 原来直接抛 `/ must have required property 'amount'`，用户看不出是哪条、缺什么。
+ * 这里带上前面的「板块·类型」，字段名同时给中文与原始名。
+ */
+export function explainFieldErrors(domain: Domain, errors: string[]): string {
+  const parts: string[] = [];
+
+  for (const raw of errors.slice(0, 4)) {
+    const required = raw.match(/must have required property '([^']+)'/);
+    if (required) {
+      parts.push(`缺少「${labelOf(domain, required[1])}」（${required[1]}）`);
+      continue;
+    }
+
+    const extra = raw.match(/must NOT have additional properties（([^）]+)）/);
+    if (extra) {
+      parts.push(`多出不认识的字段「${extra[1]}」`);
+      continue;
+    }
+
+    const type = raw.match(/\/fields\/([^ ]+) must be (\w+)/);
+    if (type) {
+      parts.push(`「${labelOf(domain, type[1])}」应为 ${type[2]}`);
+      continue;
+    }
+
+    if (/must NOT have additional properties/.test(raw)) {
+      parts.push('有多出不认识的字段');
+      continue;
+    }
+
+    parts.push(raw.replace(/^\/\s*/, '').trim());
+  }
+
+  return parts.join('；');
+}
+
+/**
+ * 字段名抢救。
+ *
+ * 模型经常把 `durationMin` 写成 `duration`、把 `amount` 写成 `price`。
+ * 这些都是同一个事实，只是名字不对 —— 直接判整条记录非法太浪费。
+ * 这里做三件事：同义名映射、保留 schema 认识的字段、把多的并进备注。
+ */
+const FIELD_SYNONYMS: Record<string, string[]> = {
+  durationMin: ['duration', 'duration_min', 'durationMinutes', 'minutes', 'min', '时长'],
+  distanceKm: ['distance', 'distance_km', 'km', 'distanceKm', '距离'],
+  amount: ['price', 'cost', 'money', 'spent', '花费', '价格', '金额'],
+  pages: ['page', 'pagesRead', 'readPages', '页数'],
+  weightKg: ['weight', 'kg', 'weight_kg', '体重'],
+  sleepHours: ['sleep', 'sleep_hours', 'hours', '睡眠时长'],
+  rating: ['score', 'stars', '评分'],
+  note: ['notes', 'remark', '备注'],
+};
+
+const SYNONYM_OF = new Map<string, string>();
+for (const [real, names] of Object.entries(FIELD_SYNONYMS)) {
+  for (const n of names) SYNONYM_OF.set(n.toLowerCase(), real);
+}
+
+export function rescueFields(
+  domain: Domain,
+  raw: Record<string, unknown>,
+): { fields: Record<string, unknown>; rescued: string[]; dropped: string[] } {
+  const schema = DOMAIN_FIELD_SCHEMAS[domain];
+  const allowed = new Set(Object.keys(schema?.properties ?? {}));
+  const fields: Record<string, unknown> = {};
+  const rescued: string[] = [];
+  const dropped: string[] = [];
+
+  for (const [key, value] of Object.entries(raw)) {
+    const target = allowed.has(key) ? key : SYNONYM_OF.get(key.toLowerCase());
+    if (target && allowed.has(target) && fields[target] === undefined) {
+      if (target !== key) rescued.push(`${key}→${target}`);
+      fields[target] = value;
+      continue;
+    }
+    dropped.push(key);
+  }
+
+  // 多余字段不丢：并进备注，原文还在
+  if (dropped.length > 0 && allowed.has('note')) {
+    const extra = dropped
+      .map((k) => `${k}：${String(JSON.stringify(raw[k])).replace(/^"|"$/g, '')}`)
+      .join('；');
+    const base = typeof fields.note === 'string' ? fields.note : '';
+    fields.note = base ? `${base}（${extra}）` : `（${extra}）`;
+  }
+
+  return { fields, rescued, dropped };
 }

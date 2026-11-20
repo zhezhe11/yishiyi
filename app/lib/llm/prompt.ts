@@ -8,6 +8,7 @@
 
 import type { Domain } from '@/lib/domain/types';
 import { RECORD_SPLIT_SKILL } from './skills/record-split';
+import { domainFieldReference } from './schemas/envelope';
 
 export const USER_DATA_OPEN = '<user_data>';
 export const USER_DATA_CLOSE = '</user_data>';
@@ -21,8 +22,17 @@ export function buildInstructions(opts: { domain?: Domain } = {}): string {
     ? `\n本次只处理「${domainLabel(opts.domain)}」这一个域，domain 字段固定填 "${opts.domain}"。`
     : '';
 
-  // 规则集中在 record-split skill，应用与可迁移的 skill 文档共用一套语义
-  return [RECORD_SPLIT_SKILL, domainHint].filter(Boolean).join('\n');
+  // 规则集中在 record-split skill，应用与可迁移的 skill 文档共用一套语义。
+  // 字段速查直接从 schema 生成 —— 不锁板块时信封里的 fields 只是个空对象，
+  // 模型看不到真实字段名，会写 duration / price 然后被严格校验整条拒掉。
+  return [
+    RECORD_SPLIT_SKILL,
+    '【字段速查：fields 只能用下面这些名字，不要自创】',
+    domainFieldReference(),
+    domainHint,
+  ]
+    .filter(Boolean)
+    .join('\n');
 }
 
 /** 把用户原文包进数据区块 */

@@ -127,8 +127,8 @@ describe('信封归一化', () => {
     expect(rejected[0]?.reason).toContain('未知的 kind');
   });
 
-  it('域内字段不合法的记录被拒，并给出原因', () => {
-    const { rejected } = normalizeEnvelope(
+  it('只多了不认识的字段：记录保留，多余的并进备注', () => {
+    const { rejected, envelope } = normalizeEnvelope(
       base({
         records: [
           {
@@ -140,8 +140,66 @@ describe('信封归一化', () => {
         ],
       }),
     );
+    expect(rejected).toHaveLength(0);
+    expect(envelope?.records[0].fields.sport).toBe('run');
+    expect(String(envelope?.records[0].fields.note)).toContain('额外字段');
+  });
+
+  it('同义字段名映射成真实字段（duration → durationMin）', () => {
+    const { envelope } = normalizeEnvelope(
+      base({
+        records: [
+          {
+            domain: 'sport',
+            kind: 'lift',
+            occurredAt: '2026-11-20T08:00:00+08:00',
+            fields: { sport: 'lift', duration: 40 },
+            confidence: 0.9,
+          },
+        ],
+      }),
+    );
+    expect(envelope?.records[0].fields.durationMin).toBe(40);
+    expect(envelope?.records[0].fields.duration).toBeUndefined();
+  });
+
+  it('支出写成 price + item：金额救回来，商品名进备注', () => {
+    const { envelope, rejected } = normalizeEnvelope(
+      base({
+        records: [
+          {
+            domain: 'finance',
+            kind: 'expense',
+            occurredAt: '2026-11-20T08:00:00+08:00',
+            fields: { type: 'expense', item: '酸奶', price: 4 },
+            confidence: 0.9,
+          },
+        ],
+      }),
+    );
+    expect(rejected).toHaveLength(0);
+    const f = envelope?.records[0].fields;
+    expect(f?.amount).toBe(4);
+    expect(String(f?.note)).toContain('酸奶');
+  });
+
+  it('必填字段缺失仍被拒，但原因说得清是哪条、缺什么', () => {
+    const { rejected } = normalizeEnvelope(
+      base({
+        records: [
+          {
+            domain: 'finance',
+            kind: 'expense',
+            occurredAt: '2026-11-20T08:00:00+08:00',
+            fields: { type: 'expense' },
+            confidence: 0.9,
+          },
+        ],
+      }),
+    );
     expect(rejected).toHaveLength(1);
-    expect(rejected[0].reason).toContain('域内字段不合法');
+    expect(rejected[0].reason).toContain('支出');
+    expect(rejected[0].reason).toContain('amount');
   });
 
   it('置信度被夹到 0–1', () => {

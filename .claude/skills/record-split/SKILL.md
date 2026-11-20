@@ -79,6 +79,10 @@ allowed-tools:
 `reading` 必须有 `title`，`geo` 必须有 `place`，`finance` 必须有 `type` 和 `amount`，
 `social` 必须有 `personName` 和 `activity`。
 
+应用运行时会在这份规则后面自动追加一段「字段速查」—— 由
+`domainFieldReference()` 从 schema 生成，列出每个板块的字段名与必填项。
+手写规则时不用重复列举；改动字段请改 schema，速查会自动跟着变。
+
 ## 时间
 
 优先使用叙述明确的时间（「昨天下午」「上周一」），其次是「今天」，最后才用当前时间。

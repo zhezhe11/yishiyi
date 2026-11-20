@@ -494,3 +494,38 @@ export function buildExtractionSchema(domain: Domain): JSONSchema {
     },
   };
 }
+
+/* ------------------------------------------------------------------ */
+/* 字段速查（给提示词用）                                               */
+/* ------------------------------------------------------------------ */
+
+/**
+ * 把各域的字段定义压成一段紧凑文字，塞进提示词。
+ *
+ * 为什么要在提示词里重复一遍 schema：不锁定板块时，信封 schema 里的 `fields`
+ * 只是一个描述性的空对象 —— 模型看不到 `durationMin`、`amount` 这些真实字段名，
+ * 只能凭感觉写 `duration`、`price`，然后被严格校验整条拒掉。
+ *
+ * 这段文字直接从 DOMAIN_FIELD_SCHEMAS 生成，不会和校验规则漂移。
+ */
+export function domainFieldReference(): string {
+  const lines: string[] = [];
+
+  for (const [domain, schema] of Object.entries(DOMAIN_FIELD_SCHEMAS)) {
+    const props = (schema.properties ?? {}) as Record<string, JSONSchema>;
+    const required = new Set(schema.required ?? []);
+    const parts: string[] = [];
+
+    for (const [name, spec] of Object.entries(props)) {
+      const pieces: string[] = [];
+      if (required.has(name)) pieces.push('必填');
+      if (Array.isArray(spec.enum)) pieces.push(spec.enum.join('/'));
+      if (spec.type === 'number' || spec.type === 'integer') pieces.push('数字');
+      parts.push(pieces.length > 0 ? `${name}(${pieces.join('，')})` : name);
+    }
+
+    lines.push(`${domain}：${parts.join('、')}`);
+  }
+
+  return lines.join('\n');
+}
