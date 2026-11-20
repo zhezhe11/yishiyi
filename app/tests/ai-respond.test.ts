@@ -10,6 +10,7 @@ vi.mock('@/lib/local/planned-todos', () => ({ addPlannedTodos: vi.fn() }));
 vi.mock('@/lib/local/ai', () => ({
   ask: vi.fn<(ctx: unknown, args: { system?: string; messages: unknown[] }) => Promise<unknown>>(),
   modelFor: vi.fn(() => 'test-model'),
+  explainModelError: (message: string) => message,
 }));
 vi.mock('@/lib/local/scoped-context', () => ({ buildScopedContext: vi.fn() }));
 vi.mock('@/lib/db/audit', () => ({ appendAudit: vi.fn(async () => undefined) }));

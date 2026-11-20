@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { pickDaily, shouldAutoRefresh, startOfDay } from '@/lib/local/digest-view';
+import { explainModelError } from '@/lib/local/ai';
 
 const NOW = new Date(2026, 10, 20, 9, 0); // 2026-11-20 09:00 本地时间
 
@@ -81,5 +82,29 @@ describe('shouldAutoRefresh：什么时候拉', () => {
 
   it('设了 12 点，现在 9 点 → 还没到点，不拉', () => {
     expect(shouldAutoRefresh(12, null, NOW)).toBe(false);
+  });
+});
+
+// ── 模型不可用的提示 ────────────────────────────────────────────────
+
+describe('explainModelError', () => {
+  it('模型不存在时补上「现在用哪个、去哪换」', () => {
+    const raw =
+      'The model or endpoint deepseek-v4-pro-260425 does not exist or you do not have access to it.';
+    const out = explainModelError(raw, 'deepseek-v4-pro-260425');
+    expect(out).toContain('deepseek-v4-pro-260425');
+    expect(out).toContain('从上游获取');
+    expect(out).toContain('ep-');
+    expect(out).toContain('服务商原话');
+  });
+
+  it('无关错误原样返回', () => {
+    expect(explainModelError('请求超时', 'm')).toBe('请求超时');
+    expect(explainModelError('余额不足', 'm')).toBe('余额不足');
+  });
+
+  it('没有模型名时不加工', () => {
+    const raw = 'The model does not exist';
+    expect(explainModelError(raw, null)).toBe(raw);
   });
 });
