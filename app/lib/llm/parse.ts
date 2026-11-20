@@ -28,8 +28,11 @@ export interface ParseNarrationInput {
   /** 已知域时锁定 schema，能显著提高准确率 */
   domain?: Domain;
   maxTokens?: number;
-  /** 一次记录解析的总预算，避免多级降级把等待时间叠加到几分钟 */
-  timeoutMs?: number;
+  /**
+   * 外部取消（用户点「取消」、切会话、离开页面）。
+   * 这里不设总时长上限：慢模型常常 30 秒后才开始出结果，
+   * 硬截断会把本来能成的解析判死。单次请求仍有 provider 自己的 timeout_ms。
+   */
   signal?: AbortSignal;
 }
 
@@ -67,49 +70,14 @@ export async function parseNarration(
     ? buildExtractionSchema(input.domain)
     : ENVELOPE_SCHEMA;
 
-  const budgetMs = input.timeoutMs ?? 30_000;
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), budgetMs);
-  const onExternalAbort = () => ctrl.abort();
-  input.signal?.addEventListener('abort', onExternalAbort, { once: true });
-
-  let result: StructuredResult<ParseEnvelope>;
-  let raceTimer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    // AbortController 负责取消真正的网络请求；Promise.race 负责即使某个
-    // 中转站不响应取消，也不让 UI 一直停在「思考中」。
-    result = await Promise.race([
-      input.provider.parseStructured<ParseEnvelope>({
-        model: input.model,
-        instructions: buildInstructions({ domain: input.domain }),
-        input: wrapUserText(input.text),
-        schema,
-        maxTokens: input.maxTokens ?? 1600,
-        signal: ctrl.signal,
-      }),
-      new Promise<StructuredResult<ParseEnvelope>>((resolve) => {
-        raceTimer = setTimeout(() => {
-          ctrl.abort();
-          resolve({
-            value: null,
-            level: 'review',
-            raw: '',
-            latencyMs: budgetMs,
-            error: {
-              code: 'timeout',
-              message: `这次解析超过 ${Math.round(budgetMs / 1000)} 秒仍未完成，请稍后重试或换一个解析模型。`,
-              retryable: true,
-            },
-          });
-        }, budgetMs);
-      }),
-    ]);
-  } finally {
-    clearTimeout(timer);
-    if (raceTimer) clearTimeout(raceTimer);
-    input.signal?.removeEventListener('abort', onExternalAbort);
-    ctrl.abort();
-  }
+  const result: StructuredResult<ParseEnvelope> = await input.provider.parseStructured<ParseEnvelope>({
+    model: input.model,
+    instructions: buildInstructions({ domain: input.domain }),
+    input: wrapUserText(input.text),
+    schema,
+    maxTokens: input.maxTokens ?? 1600,
+    signal: input.signal,
+  });
 
   const base = {
     degrade: result.level,
