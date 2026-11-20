@@ -4,12 +4,18 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { CollectionView } from './CollectionView';
 import { pickDaily, shouldAutoRefresh } from '@/lib/local/digest-view';
+import { rankItems, type CandidateItem } from '@/lib/digest/rank';
+import { DIGEST_SKILL } from '@/lib/llm/skills/daily-digest';
+import { modelFor } from '@/lib/local/ai';
+import { useAi } from '@/components/compare/CompareContext';
+import { saveRanking } from '@/lib/db/feeds';
 import { usePrefs } from '@/lib/local/prefs';
 import { useAsyncData } from '@/lib/local/use-async';
 
 import { Icon } from '@/components/ui/Icon';
 import { Modal } from '@/components/ui/Modal';
 import { useStore } from '@/lib/local/store';
+import { useToast } from '@/components/ui/toast';
 import { useDigest } from './useDigest';
 import {
   addFeed,
@@ -41,6 +47,9 @@ export function DigestView() {
   const { db, userId, add } = useStore();
   const { interests, feeds, items, lastFetchedAt, busy, note, error, refresh, reload } = useDigest();
   const [prefs, setPrefs] = usePrefs();
+  const ai = useAi();
+  const toast = useToast();
+  const [ranking, setRanking] = useState(false);
 
   /** 内容 / 收藏 —— 收藏单独一处，不混进学习记录 */
   const [view, setView] = useState<'feed' | 'collection'>('feed');
@@ -97,6 +106,15 @@ export function DigestView() {
       list.push(item);
       m.set(key, list);
     }
+    // 精选项置顶：同领域里按分数排，没评分的按时间排在后面
+    for (const list of m.values()) {
+      list.sort((a, b) => {
+        const sa = a.ai_score ?? -1;
+        const sb = b.ai_score ?? -1;
+        if (sa !== sb) return sb - sa;
+        return new Date(b.first_seen_at).getTime() - new Date(a.first_seen_at).getTime();
+      });
+    }
     return m;
   }, [today.items, feeds]);
 
@@ -104,6 +122,60 @@ export function DigestView() {
     () => new Map(feeds.map((f) => [f.id, f.title])),
     [feeds],
   );
+
+  /** AI 精选：给今天这批候选打分并写导读（模型来自设置里的接入点） */
+  async function runAiPick() {
+    if (!db || !userId || !ai.ready || !ai.provider || ranking) return;
+    const model = modelFor(ai, 'analyze');
+    if (!model) {
+      toast.show('这个接入点没填模型 —— 去「设置 › AI 连接」配一个');
+      return;
+    }
+    if (today.items.length === 0) {
+      toast.show('今天还没有候选内容');
+      return;
+    }
+
+    setRanking(true);
+    try {
+      const interestOf = new Map(interests.map((i) => [i.id, i]));
+      const feedToInterest = new Map(feeds.map((f) => [f.id, f.interest_id]));
+      const feedTitle = new Map(feeds.map((f) => [f.id, f.title]));
+
+      const candidates: CandidateItem[] = today.items.slice(0, 40).map((item) => {
+        const it = interestOf.get(feedToInterest.get(item.feed_id) ?? '');
+        return {
+          id: item.id,
+          title: item.title,
+          summary: item.summary,
+          source: feedTitle.get(item.feed_id) ?? '',
+          publishedAt: item.published_at,
+          interest: it?.name ?? '',
+          keywords: it?.keywords ?? [],
+        };
+      });
+
+      const res = await rankItems({
+        provider: ai.provider,
+        model,
+        items: candidates,
+        instructions: DIGEST_SKILL,
+      });
+
+      if (!res.ok) {
+        toast.show(res.error ?? '精选失败，日报仍按时间显示');
+        return;
+      }
+
+      const n = await saveRanking(db, { userId, ranked: res.items });
+      await reload();
+      toast.show(`已精选 ${n} 条`);
+    } catch (err) {
+      toast.show(err instanceof Error ? err.message : '精选失败');
+    } finally {
+      setRanking(false);
+    }
+  }
 
   async function createInterest() {
     if (!db || !userId || !name.trim()) return;
@@ -325,6 +397,15 @@ export function DigestView() {
             </select>
           </label>
 
+          <button
+            className="btn btn-sm"
+            onClick={() => void runAiPick()}
+            disabled={!ai.ready || ranking || today.items.length === 0}
+            title={ai.ready ? '让模型给今天的条目打分并写导读' : '先在设置里配置接入点'}
+          >
+            {ranking ? '精选ing…' : 'AI 精选'}
+          </button>
+
           <span className="digest-settings-hint">
             {today.fallback ? '今天还没有新内容，先看最近的' : `今天 ${today.items.length} 条`}
           </span>
@@ -416,9 +497,19 @@ export function DigestView() {
                         {item.summary ? (
                           <div className="rec-note">{truncate(item.summary, 96)}</div>
                         ) : null}
+                        {item.ai_reason ? (
+                          <div className="digest-ai-reason">
+                            AI · {item.ai_reason}
+                          </div>
+                        ) : null}
                         <div className="rec-meta">
                           <span>{feedTitleOf.get(item.feed_id) ?? ''}</span>
                           <span>{when(item)}</span>
+                          {item.ai_score !== null ? (
+                            <span className="badge b-amber">
+                              {Math.round(item.ai_score * 100)}
+                            </span>
+                          ) : null}
                         </div>
                       </div>
                       <div className="rec-act">

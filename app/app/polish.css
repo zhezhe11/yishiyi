@@ -312,3 +312,15 @@ button.act:hover {
   margin-left: auto;
   font-variant-numeric: tabular-nums;
 }
+
+/* 日报：AI 精选写的导读 */
+.digest-ai-reason {
+  margin-top: 5px;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--blue);
+  padding: 4px 8px;
+  border-left: 2px solid rgba(95, 199, 167, 0.45);
+  background: rgba(95, 199, 167, 0.05);
+  border-radius: 0 6px 6px 0;
+}

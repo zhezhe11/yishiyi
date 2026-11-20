@@ -45,6 +45,10 @@ export interface FeedItemRow {
   starred_at: string | null;
   /** 随手记的一句心得 */
   note: string | null;
+  /** AI 精选：推荐度 0–1 与一句导读；没跑过为 null */
+  ai_score: number | null;
+  ai_reason: string | null;
+  ai_ranked_at: string | null;
 }
 
 /* ── 领域 ─────────────────────────────────────────────────────── */
@@ -230,7 +234,8 @@ export async function listItems(
 ): Promise<FeedItemRow[]> {
   return db.query<FeedItemRow>(
     `select id, user_id, feed_id, guid, title, link, summary, author,
-            published_at, first_seen_at, read_at, starred, starred_at, note
+            published_at, first_seen_at, read_at, starred, starred_at, note,
+            ai_score, ai_reason, ai_ranked_at
        from feed_item
       where user_id = $1
       order by coalesce(published_at, first_seen_at) desc
@@ -294,6 +299,7 @@ export async function listStarred(
   return db.query<StarredItem>(
     `select i.id, i.user_id, i.feed_id, i.guid, i.title, i.link, i.summary, i.author,
             i.published_at, i.first_seen_at, i.read_at, i.starred, i.starred_at, i.note,
+            i.ai_score, i.ai_reason, i.ai_ranked_at,
             f.title as feed_title,
             f.interest_id,
             it.name as interest_name,
@@ -306,4 +312,26 @@ export async function listStarred(
       limit $2`,
     [args.userId, args.limit ?? 200],
   );
+}
+
+/**
+ * 写入 AI 精选结果。
+ * 只更新传进来的条目 —— 没参与本次评分的保持原样，不会被打回未精选。
+ */
+export async function saveRanking(
+  db: DbClient,
+  args: { userId: string; ranked: Array<{ id: string; score: number; reason: string }> },
+): Promise<number> {
+  let n = 0;
+  for (const r of args.ranked) {
+    const rows = await db.query<{ id: string }>(
+      `update feed_item
+          set ai_score = $3, ai_reason = $4, ai_ranked_at = now()
+        where user_id = $1 and id = $2
+        returning id`,
+      [args.userId, r.id, r.score, r.reason || null],
+    );
+    n += rows.length;
+  }
+  return n;
 }

@@ -10,7 +10,9 @@ import {
   addFeed,
   addInterest,
   listStarred,
+  listItems,
   saveItems,
+  saveRanking,
   setItemNote,
   setStarred,
 } from '@/lib/db/feeds';
@@ -113,5 +115,34 @@ describe('收藏', () => {
       [userId],
     );
     expect(records[0].n).toBe('0');
+  });
+});
+
+describe('AI 精选结果落库', () => {
+  it('写入分数与导读，没参与的条目保持原样', async () => {
+    const a = await seedItem('p1', '并发模型');
+    const b = await seedItem('p2', '所有权');
+
+    const n = await saveRanking(db, {
+      userId,
+      ranked: [{ id: a, score: 0.92, reason: '和你正在学的并发有关' }],
+    });
+    expect(n).toBe(1);
+
+    const rows = await listItems(db, { userId });
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    expect(byId.get(a)?.ai_score).toBeCloseTo(0.92);
+    expect(byId.get(a)?.ai_reason).toContain('并发');
+    expect(byId.get(a)?.ai_ranked_at).toBeTruthy();
+    expect(byId.get(b)?.ai_score).toBeNull();
+  });
+
+  it('再精选会覆盖上一次的分数', async () => {
+    const a = await seedItem('p3', '异步');
+    await saveRanking(db, { userId, ranked: [{ id: a, score: 0.2, reason: '旧' }] });
+    await saveRanking(db, { userId, ranked: [{ id: a, score: 0.9, reason: '新' }] });
+    const [row] = (await listItems(db, { userId })).filter((r) => r.id === a);
+    expect(row.ai_score).toBeCloseTo(0.9);
+    expect(row.ai_reason).toBe('新');
   });
 });
