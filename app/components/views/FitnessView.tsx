@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import { Icon } from '@/components/ui/Icon';
 import { Modal } from '@/components/ui/Modal';
 import { QuickAdd } from '@/components/ui/QuickAdd';
+import { ChipSelect } from '@/components/ui/ChipSelect';
 import { Segmented } from '@/components/ui/Segmented';
 import { useToast } from '@/components/ui/toast';
 import { useStore } from '@/lib/local/store';
@@ -181,17 +182,12 @@ export default function FitnessView() {
               <div className="field-l">
                 运动类型 <span className="req">*</span>
               </div>
-              <div className="chips">
-                {SPORT_OPTIONS.map((s) => (
-                  <button
-                    key={s}
-                    className={`chip${s === sport ? ' on' : ''}`}
-                    onClick={() => setSport(s)}
-                  >
-                    {SPORT_LABEL[s]}
-                  </button>
-                ))}
-              </div>
+              <ChipSelect
+                ariaLabel="运动类型"
+                value={sport}
+                onChange={setSport}
+                options={SPORT_OPTIONS.map((s) => ({ value: s, label: SPORT_LABEL[s] }))}
+              />
             </div>
             <div className="row-2">
               <div>

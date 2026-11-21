@@ -260,10 +260,14 @@ textarea.input { background: var(--surf-2); }
 }
 .chip:hover { border-color: var(--line-2); color: var(--txt); }
 .chip.on {
-  background: rgba(95, 199, 167, 0.13);
+  background: none;
   border-color: rgba(95, 199, 167, 0.42);
   color: var(--blue-bright);
   box-shadow: none;
+}
+.chip-pill {
+  background: rgba(95, 199, 167, 0.13);
+  border-radius: inherit;
 }
 .chip.on::before { background: var(--blue); }
 .seg {

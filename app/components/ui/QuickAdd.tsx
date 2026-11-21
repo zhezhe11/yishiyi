@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { parseDate, type CalendarDate } from '@internationalized/date';
 
 import { DatePicker } from '@/components/boardui/components/base/date-picker/date-picker';
+import { ChipSelect } from './ChipSelect';
 import { Modal } from './Modal';
 import { Select } from './Select';
 import { Segmented } from './Segmented';
@@ -165,18 +166,12 @@ export function QuickAdd({
     >
       <div>
         <div className="field-l">记录到</div>
-        <div className="chips">
-          {DOMAINS.map((d) => (
-            <button
-              key={d}
-              className={`chip${d === domain ? ' on' : ''}`}
-              onClick={() => switchDomain(d)}
-              type="button"
-            >
-              {DOMAIN_META[d].label}
-            </button>
-          ))}
-        </div>
+        <ChipSelect
+          ariaLabel="记录到"
+          value={domain}
+          onChange={(v) => switchDomain(v as Domain)}
+          options={DOMAINS.map((d) => ({ value: d, label: DOMAIN_META[d].label }))}
+        />
       </div>
 
       <div className="row-2">

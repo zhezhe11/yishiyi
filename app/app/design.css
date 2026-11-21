@@ -312,13 +312,17 @@ a{color:inherit;text-decoration:none}
 .field-l .req{color:var(--blue)}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{
+  position:relative;
   height:29px;padding:0 11px;border-radius:7px;font-size:12px;color:var(--txt-2);
   border:1px solid var(--line);background:#FFFDF8;
   display:inline-flex;align-items:center;gap:5px;transition:.16s var(--ease);transition-property:var(--t-props);
 }
 .chip:hover{border-color:var(--line-2);color:var(--txt)}
-.chip.on{background:linear-gradient(135deg,rgba(31,111,92,.13),rgba(31,111,92,.05));border-color:rgba(31,111,92,.42);color:var(--blue-deep);box-shadow:0 0 0 3px rgba(31,111,92,.06)}
+.chip.on{background:none;border-color:rgba(31,111,92,.42);color:var(--blue-deep);box-shadow:none}
 .chip.on::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--blue)}
+/* 选中态的底由共享滑块提供，切换时在芯片之间滑过去 */
+.chip-pill{position:absolute;inset:0;border-radius:inherit;background:linear-gradient(135deg,rgba(31,111,92,.13),rgba(31,111,92,.05))}
+.chip-label{position:relative;z-index:1;display:inline-flex;align-items:center;gap:5px}
 .seg{position:relative;display:flex;gap:0;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#FFFDF8}
 .seg button{position:relative;display:flex;align-items:center;justify-content:center;flex:1;height:30px;font-size:12px;color:var(--txt-2);transition:.16s var(--ease);transition-property:var(--t-props);border-right:1px solid var(--line)}
 .seg button:last-child{border-right:none}

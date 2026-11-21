@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { QuickAdd } from '@/components/ui/QuickAdd';
+import { ChipSelect } from '@/components/ui/ChipSelect';
 import { Swimlane } from '@/components/charts/Swimlane';
 import { DigestCard } from '@/components/digest/DigestCard';
 import { TodoCard } from '@/components/home/TodoCard';
@@ -134,16 +135,16 @@ export default function OverviewPage() {
       <div className="section-title">
         时间轴
         <span className="link" style={{ marginLeft: 'auto' }}>
-          {[30, 90, 180, 365].map((d) => (
-            <button
-              key={d}
-              className={`chip${days === d ? ' on' : ''}`}
-              style={{ height: 22, fontSize: 11, marginLeft: 6 }}
-              onClick={() => setDays(d)}
-            >
-              {d === 365 ? '一年' : `${d} 天`}
-            </button>
-          ))}
+          <ChipSelect
+            ariaLabel="时间轴范围"
+            value={String(days)}
+            onChange={(v) => setDays(Number(v))}
+            chipStyle={{ height: 22, fontSize: 11 }}
+            options={[30, 90, 180, 365].map((d) => ({
+              value: String(d),
+              label: d === 365 ? '一年' : `${d} 天`,
+            }))}
+          />
         </span>
       </div>
       <div className="card pad">

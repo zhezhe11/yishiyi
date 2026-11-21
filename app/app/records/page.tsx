@@ -4,6 +4,7 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useStore } from '@/lib/local/store';
 import { SearchBox } from '@/components/ui/SearchBox';
+import { ChipSelect } from '@/components/ui/ChipSelect';
 import { Segmented } from '@/components/ui/Segmented';
 import { useRecordDetail } from '@/components/record/RecordDetail';
 import { useAsyncData } from '@/lib/local/use-async';
@@ -131,23 +132,16 @@ export default function RecordsPage() {
           />
         </div>
 
-        <div className="chips" style={{ marginTop: 10 }}>
-          <button
-            className={`chip${domain === 'all' ? ' on' : ''}`}
-            onClick={() => setDomain('all')}
-          >
-            全部
-          </button>
-          {DOMAINS.map((d) => (
-            <button
-              key={d}
-              className={`chip${domain === d ? ' on' : ''}`}
-              onClick={() => setDomain(d)}
-            >
-              {DOMAIN_META[d].label}
-            </button>
-          ))}
-        </div>
+        <ChipSelect
+          style={{ marginTop: 10 }}
+          ariaLabel="模块筛选"
+          value={domain}
+          onChange={(v) => setDomain(v as Domain | 'all')}
+          options={[
+            { value: 'all', label: '全部' },
+            ...DOMAINS.map((d) => ({ value: d, label: DOMAIN_META[d].label })),
+          ]}
+        />
       </div>
 
       <div className="section-title">
