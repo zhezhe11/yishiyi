@@ -1,5 +1,6 @@
 'use client';
 
+import { ProgressiveImage } from '@/components/ui/ProgressiveImage';
 import { useEffect, useRef, useState } from 'react';
 
 import { Icon } from '@/components/ui/Icon';
@@ -164,14 +165,7 @@ export function AlbumModal({
       ) : (
         <>
           <div className="album-view">
-            {current ? (
-              // eslint-disable-next-line @next/next/no-img-element -- data URL 走不了 next/image
-              <img
-                src={current.data}
-                alt={current.name || '旅程照片'}
-                style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-              />
-            ) : null}
+            {current ? <ProgressiveImage src={current.data} alt={current.name || '旅程照片'} /> : null}
 
             {photos.length > 1 ? (
               <>
@@ -204,12 +198,7 @@ export function AlbumModal({
                 key={p.id}
                 onClick={() => setIdx(i)}
               >
-                {/* eslint-disable-next-line @next/next/no-img-element -- data URL 走不了 next/image */}
-                <img
-                  src={p.data}
-                  alt={p.name || '缩略图'}
-                  style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-                />
+                <ProgressiveImage src={p.data} alt={p.name || '缩略图'} />
               </div>
             ))}
             <button

@@ -112,12 +112,8 @@ a {
 /* 系统里关掉动效的人，只留静态提示 */
 @media (prefers-reduced-motion: reduce) {
   .ai-av.thinking,
-  .ai-think-hint,
-  .ai-typing i {
+  .ai-think-hint {
     animation: none;
-  }
-  .ai-typing i {
-    opacity: 0.55;
   }
 }
 

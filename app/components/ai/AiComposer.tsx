@@ -63,7 +63,7 @@ export function AiComposer({
 
   return (
     <div className="ai-compose">
-      <div className="ai-composer">
+      <div className="ai-composer" data-listening={listening || undefined}>
         <textarea
           className="ai-input"
           rows={2}

@@ -1086,10 +1086,6 @@ body::after{
 .ai-empty .ai-asks{justify-content:center;margin-top:20px}
 
 /* 打字中 */
-.ai-typing{display:flex;align-items:center;gap:5px;height:19px}
-.ai-typing i{width:5px;height:5px;border-radius:50%;background:var(--txt-3);animation:aiBlink 1.3s infinite}
-.ai-typing i:nth-child(2){animation-delay:.18s}
-.ai-typing i:nth-child(3){animation-delay:.36s}
 @keyframes aiBlink{0%,60%,100%{opacity:.25;transform:translateY(0)}30%{opacity:1;transform:translateY(-2px)}}
 
 /* 输入区 */

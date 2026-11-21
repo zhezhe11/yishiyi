@@ -36,7 +36,7 @@ function ThinkingBubble({ status }: { status: ConvStatus }) {
       <div className="ai-av thinking">AI</div>
       <div className="ai-text">
         <div className="ai-thinking">
-          <span className="ai-typing"><i /><i /><i /></span>
+          <span className="ai-orb" aria-hidden />
           <span key={hint} className="ai-think-hint">{hint}</span>
           {elapsed >= 3 ? <span className="ai-think-time">{elapsed}s</span> : null}
         </div>

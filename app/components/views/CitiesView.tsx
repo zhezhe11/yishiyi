@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Icon } from '@/components/ui/Icon';
 import { Modal } from '@/components/ui/Modal';
 import { AlbumModal } from '@/components/ui/AlbumModal';
+import { ProgressiveImage } from '@/components/ui/ProgressiveImage';
 import { CityMap, type VisitedCity } from '@/components/ui/CityMap';
 import { QuickAdd } from '@/components/ui/QuickAdd';
 import { useStore } from '@/lib/local/store';
@@ -260,19 +261,7 @@ export default function CitiesView() {
                       key={slot}
                       className={`ph${photo ? '' : ` qz${((i + slot) % 5) + 1}`}`}
                     >
-                      {photo ? (
-                        // eslint-disable-next-line @next/next/no-img-element -- data URL 走不了 next/image
-                        <img
-                          src={photo.data}
-                          alt={photo.name || c.name}
-                          style={{
-                            width: '100%',
-                            height: '100%',
-                            objectFit: 'cover',
-                            display: 'block',
-                          }}
-                        />
-                      ) : null}
+                      {photo ? <ProgressiveImage src={photo.data} alt={photo.name || c.name} /> : null}
                       <span>{label}</span>
                     </div>
                   );
@@ -498,17 +487,7 @@ export default function CitiesView() {
                               border: '1px solid var(--line)',
                             }}
                           >
-                            {/* eslint-disable-next-line @next/next/no-img-element -- data URL 走不了 next/image */}
-                            <img
-                              src={p.data}
-                              alt={p.name || '行程照片'}
-                              style={{
-                                width: '100%',
-                                height: '100%',
-                                objectFit: 'cover',
-                                display: 'block',
-                              }}
-                            />
+                            <ProgressiveImage src={p.data} alt={p.name || '行程照片'} />
                           </button>
                         ))}
                       </div>
