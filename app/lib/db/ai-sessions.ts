@@ -42,6 +42,28 @@ export interface SessionSummary {
   updated_at: string;
 }
 
+export interface SessionWithMessages {
+  id: string;
+  title: string;
+  messages: ChatMessage[];
+  updated_at: string;
+}
+
+/** 连消息一起取 —— 日报要从消息里捞联网回答 */
+export async function listSessionsWithMessages(
+  db: DbClient,
+  args: { userId: string; limit?: number },
+): Promise<SessionWithMessages[]> {
+  return db.query<SessionWithMessages>(
+    `select id, title, messages, updated_at
+       from ai_session
+      where user_id = $1
+      order by updated_at desc
+      limit $2`,
+    [args.userId, Math.min(args.limit ?? 120, 300)],
+  );
+}
+
 /** 列表不取消息体，只给标题和条数 */
 export async function listSessions(
   db: DbClient,

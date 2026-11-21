@@ -64,6 +64,14 @@ export default function AiView() {
     if (q) setDraft(q); // eslint-disable-line react-hooks/set-state-in-effect -- 挂载时读一次 URL
   }, []);
 
+  // 从日报点「回到对话」跳进来时，直接落到那条会话
+  const { sessions: convSessions, activeId: convActiveId, selectSession } = conv;
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get('session');
+    if (!id || convActiveId === id) return;
+    if (convSessions.some((s) => s.id === id)) selectSession(id);
+  }, [convSessions, convActiveId, selectSession]);
+
   const ready = status === 'ready';
 
   function send(text?: string, force?: InputMode) {
