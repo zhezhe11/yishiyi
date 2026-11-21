@@ -1,16 +1,24 @@
 'use client';
 
-import * as SelectPrimitive from '@radix-ui/react-select';
+import {
+  Button,
+  ListBox,
+  ListBoxItem,
+  Popover,
+  Select as RACSelect,
+  SelectValue,
+} from 'react-aria-components';
 import type { CSSProperties } from 'react';
 
 /**
- * 下拉选择 —— 基于 Radix Select。
+ * 下拉选择 —— 基于 React Aria。
  *
- * 原生 select 的选项列表由系统绘制，深色主题下会变成白底白字，也接管不了样式。
- * Radix 给的是可完全自定义的浮层，键盘、屏幕阅读器、长列表滚动都是它处理。
+ * 和上一版（Radix）保持同一套调用方式：value / onChange / options。
+ * 换来的：键盘上下键移动高亮、Enter 选中、Esc 关闭、输入首字母跳转、
+ * 焦点关闭后还给触发按钮，读屏能念出「列表、已选 X」。
  *
- * 注意：Radix 不允许把空字符串当选项值（留给 placeholder），
- * 需要「不选」语义时请传一个哨兵值，例如 '__none__'，在外面自己映射。
+ * 注意：React Aria 的选项 key 不能是空串，需要「不选」语义时仍用哨兵值
+ * （例如 '__none__'），在外面自己映射 —— 和以前一样。
  */
 
 export interface SelectOption {
@@ -40,35 +48,38 @@ export function Select({
   className?: string;
 }) {
   return (
-    <SelectPrimitive.Root value={value} onValueChange={onChange} disabled={disabled}>
-      <SelectPrimitive.Trigger
-        className={`${className} select-trigger`}
-        aria-label={ariaLabel}
-        style={style}
-      >
-        <SelectPrimitive.Value placeholder={placeholder} />
-        <SelectPrimitive.Icon className="select-arrow" aria-hidden>
+    <RACSelect
+      selectedKey={value === '' ? null : value}
+      onSelectionChange={(k) => onChange(k == null ? '' : String(k))}
+      isDisabled={disabled}
+      aria-label={ariaLabel}
+      placeholder={placeholder}
+    >
+      <Button className={`${className} select-trigger`} style={style}>
+        <SelectValue className="select-value" />
+        <span className="select-arrow" aria-hidden>
           ▾
-        </SelectPrimitive.Icon>
-      </SelectPrimitive.Trigger>
+        </span>
+      </Button>
 
-      <SelectPrimitive.Portal>
-        <SelectPrimitive.Content className="select-content" position="popper" sideOffset={4}>
-          <SelectPrimitive.Viewport className="select-viewport">
-            {options.map((o) => (
-              <SelectPrimitive.Item
-                key={o.value}
-                value={o.value}
-                disabled={o.disabled}
-                className="select-item"
-              >
-                <SelectPrimitive.ItemText>{o.label}</SelectPrimitive.ItemText>
-                <SelectPrimitive.ItemIndicator className="select-check">✓</SelectPrimitive.ItemIndicator>
-              </SelectPrimitive.Item>
-            ))}
-          </SelectPrimitive.Viewport>
-        </SelectPrimitive.Content>
-      </SelectPrimitive.Portal>
-    </SelectPrimitive.Root>
+      <Popover className="select-content" offset={4}>
+        <ListBox className="select-viewport">
+          {options.map((o) => (
+            <ListBoxItem key={o.value} id={o.value} isDisabled={o.disabled} className="select-item">
+              {({ isSelected }) => (
+                <>
+                  <span>{o.label}</span>
+                  {isSelected ? (
+                    <span className="select-check" aria-hidden>
+                      ✓
+                    </span>
+                  ) : null}
+                </>
+              )}
+            </ListBoxItem>
+          ))}
+        </ListBox>
+      </Popover>
+    </RACSelect>
   );
 }

@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 
 import { Icon } from '@/components/ui/Icon';
+import { Select } from '@/components/ui/Select';
 import { Tabs } from '@/components/ui/Tabs';
 import { useToast } from '@/components/ui/toast';
 import { useStore } from '@/lib/local/store';
@@ -211,38 +212,33 @@ export default function ImportView() {
               <div className="row-2">
                 <div>
                   <div className="field-l">导入到</div>
-                  <select
-                    className="input"
+                  <Select
+                    ariaLabel="导入到"
                     value={domain}
-                    onChange={(e) => {
-                      setDomain(e.target.value as Domain);
+                    onChange={(v) => {
+                      setDomain(v as Domain);
                       setMapping(null);
                     }}
-                  >
-                    {CSV_DOMAINS.map((d) => (
-                      <option key={d} value={d}>
-                        {d}
-                      </option>
-                    ))}
-                  </select>
+                    options={CSV_DOMAINS.map((d) => ({ value: d, label: d }))}
+                  />
                 </div>
                 <div>
                   <div className="field-l">时间列</div>
-                  <select
-                    className="input"
-                    value={activeMapping?.dateColumn ?? ''}
-                    onChange={(e) =>
+                  <Select
+                    ariaLabel="时间列"
+                    value={activeMapping?.dateColumn || '__none__'}
+                    onChange={(v) =>
                       activeMapping &&
-                      setMapping({ ...activeMapping, dateColumn: e.target.value })
+                      setMapping({
+                        ...activeMapping,
+                        dateColumn: v === '__none__' ? '' : v,
+                      })
                     }
-                  >
-                    <option value="">—</option>
-                    {(table?.header ?? []).map((h) => (
-                      <option key={h} value={h}>
-                        {h}
-                      </option>
-                    ))}
-                  </select>
+                    options={[
+                      { value: '__none__', label: '—' },
+                      ...(table?.header ?? []).map((h) => ({ value: h, label: h })),
+                    ]}
+                  />
                 </div>
               </div>
 
@@ -258,25 +254,25 @@ export default function ImportView() {
                       style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 6 }}
                     >
                       <span style={{ width: 96, fontSize: 12 }}>{f.path}</span>
-                      <select
-                        className="input"
+                      <Select
+                        ariaLabel={f.path}
                         style={{ flex: 1 }}
-                        value={activeMapping?.fields[f.path] ?? ''}
-                        onChange={(e) =>
+                        value={activeMapping?.fields[f.path] || '__none__'}
+                        onChange={(v) =>
                           activeMapping &&
                           setMapping({
                             ...activeMapping,
-                            fields: { ...activeMapping.fields, [f.path]: e.target.value },
+                            fields: {
+                              ...activeMapping.fields,
+                              [f.path]: v === '__none__' ? '' : v,
+                            },
                           })
                         }
-                      >
-                        <option value="">（不导入）</option>
-                        {(table?.header ?? []).map((h) => (
-                          <option key={h} value={h}>
-                            {h}
-                          </option>
-                        ))}
-                      </select>
+                        options={[
+                          { value: '__none__', label: '（不导入）' },
+                          ...(table?.header ?? []).map((h) => ({ value: h, label: h })),
+                        ]}
+                      />
                     </div>
                   ))}
               </div>

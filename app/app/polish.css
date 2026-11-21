@@ -537,7 +537,24 @@ select.input:disabled {
 .link-chip.with-x button:hover {
   color: var(--red);
 }
-select.link-add {
+/* 可搜索下拉：输入框 + 右侧箭头 */
+.search-select {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.search-select .input {
+  padding-right: 26px;
+}
+.search-select-arrow {
+  position: absolute;
+  right: 7px;
+  font-size: 10px;
+  color: var(--txt-3);
+  cursor: pointer;
+}
+
+.link-add {
   height: 24px;
   padding: 0 22px 0 9px;
   border-radius: 99px;
@@ -563,7 +580,7 @@ select.link-add {
   display: grid;
 }
 
-/* ── 下拉选择（Radix Select）───────────────────────────────────── */
+/* ── 下拉选择（React Aria Select）──────────────────────────────── */
 .select-trigger {
   display: inline-flex;
   align-items: center;
@@ -572,7 +589,7 @@ select.link-add {
   cursor: pointer;
   text-align: left;
 }
-.select-trigger[data-placeholder] {
+.select-value[data-placeholder] {
   color: var(--txt-3);
 }
 .select-trigger[data-disabled] {
@@ -587,8 +604,8 @@ select.link-add {
 
 .select-content {
   z-index: 90;
-  min-width: var(--radix-select-trigger-width);
-  max-height: min(320px, var(--radix-select-content-available-height));
+  min-width: var(--trigger-width);
+  max-height: min(320px, 60vh);
   overflow: hidden;
   border-radius: 10px;
   border: 1px solid var(--line-2);
@@ -611,12 +628,13 @@ select.link-add {
   cursor: pointer;
   user-select: none;
 }
-.select-item[data-highlighted] {
+.select-item[data-focused],
+.select-item[data-hovered] {
   background: rgba(95, 199, 167, 0.12);
   color: var(--txt);
   outline: none;
 }
-.select-item[data-state='checked'] {
+.select-item[data-selected] {
   color: var(--blue);
 }
 .select-item[data-disabled] {

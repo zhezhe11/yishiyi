@@ -13,6 +13,7 @@ import { Modal } from '@/components/ui/Modal';
 import Link from 'next/link';
 import { Icon } from '@/components/ui/Icon';
 import { Select } from '@/components/ui/Select';
+import { SearchSelect } from '@/components/ui/SearchSelect';
 import { useToast } from '@/components/ui/toast';
 import { useStore } from '@/lib/local/store';
 import { useAsyncData } from '@/lib/local/use-async';
@@ -329,25 +330,23 @@ function RecordDetail({ id, onClose }: { id: string; onClose: () => void }) {
             </span>
           ))}
 
-          <select
-            className="link-add"
-            value=""
-            onChange={async (ev) => {
-              if (!db || !userId || !id || !ev.target.value) return;
-              await linkRecordEntity(db, { userId, recordId: id, entityId: ev.target.value });
+          <SearchSelect
+            ariaLabel="关联到已有对象"
+            placeholder="＋ 关联…"
+            inputClassName="input link-add"
+            style={{ width: 180 }}
+            options={(allEntities ?? [])
+              .filter((e) => !linked.some((l) => l.id === e.id))
+              .map((e) => ({
+                value: e.id,
+                label: `${ENTITY_LABEL[e.type as keyof typeof ENTITY_LABEL] ?? e.type}：${e.name}`,
+              }))}
+            onPick={async (entityId) => {
+              if (!db || !userId || !id) return;
+              await linkRecordEntity(db, { userId, recordId: id, entityId });
               await reloadLinked();
             }}
-            aria-label="关联到已有对象"
-          >
-            <option value="">＋ 关联…</option>
-            {(allEntities ?? [])
-              .filter((e) => !linked.some((l) => l.id === e.id))
-              .map((e) => (
-                <option key={e.id} value={e.id}>
-                  {ENTITY_LABEL[e.type as keyof typeof ENTITY_LABEL] ?? e.type}：{e.name}
-                </option>
-              ))}
-          </select>
+          />
         </div>
       </div>
 
