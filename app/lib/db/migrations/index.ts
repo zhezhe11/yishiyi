@@ -28,6 +28,7 @@ import * as m020 from './020_digest_ai';
 import * as m021 from './021_book_maps';
 import * as m022 from './022_subject_maps';
 import * as m023 from './023_sync_tables';
+import * as m024 from './024_search_config';
 
 export interface Migration {
   version: string;
@@ -59,4 +60,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: '021', name: 'book_maps', up: m021.up },
   { version: '022', name: 'subject_maps', up: m022.up },
   { version: '023', name: 'sync_tables', up: m023.up },
+  { version: '024', name: 'search_config', up: m024.up },
 ];

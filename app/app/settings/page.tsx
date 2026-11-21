@@ -34,11 +34,15 @@ import { useTabParam } from '@/lib/local/use-tab';
 import { useAi } from '@/components/compare/CompareContext';
 import type { AuthStyle, CapabilityKey, Protocol, TrustTier } from '@/lib/providers/types';
 import { formatHeaderLines, parseHeaderLines } from '@/lib/providers/http';
+import { getSearchConfig, saveSearchConfig, clearSearchConfig } from '@/lib/db/search-config';
+import { SEARCH_PROVIDERS, type SearchProvider } from '@/lib/search/client';
+import { searchOne } from '@/lib/digest/web';
 
-type Tab = 'providers' | 'privacy' | 'terms';
+type Tab = 'providers' | 'search' | 'privacy' | 'terms';
 
 const TABS: Array<{ key: Tab; label: string }> = [
   { key: 'providers', label: 'AI 连接' },
+  { key: 'search', label: '搜索服务' },
   { key: 'privacy', label: '隐私' },
   { key: 'terms', label: '敏感词典' },
 ];
@@ -104,6 +108,10 @@ export default function SettingsPage() {
           userId={userId}
           toast={toast.show}
         />
+      ) : null}
+
+      {tab === 'search' ? (
+        <SearchTab db={db} userId={userId} toast={toast.show} />
       ) : null}
 
       {tab === 'privacy' ? <PrivacyTab db={db} userId={userId} /> : null}
@@ -936,3 +944,198 @@ function explainModelError(code?: string, message?: string): string {
 }
 
 /* ════════════════════════════════ 数据 ════════════════════════════════ */
+
+/* ════════════════════════════════ 搜索服务 ════════════════════════════════ */
+
+/**
+ * 「AI 精选」要真的把新内容带进日报，就得能搜网页。
+ * 这里配一个搜索服务的 Key —— 和模型接入点一样，Key 加密后存本地。
+ */
+function SearchTab({
+  db,
+  userId,
+  toast,
+}: {
+  db: NonNullable<ReturnType<typeof useStore>['db']>;
+  userId: string;
+  toast: (s: string) => void;
+}) {
+  const { data, reload } = useAsyncData(`search-config:${userId}`, async () =>
+    getSearchConfig(db, userId),
+  );
+
+  // 草稿：没动过的字段跟着已存的配置走，避免用 effect 回填
+  const [draft, setDraft] = useState<{
+    provider?: SearchProvider;
+    key?: string;
+    maxResults?: number;
+  } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [probe, setProbe] = useState<string | null>(null);
+
+  const provider = draft?.provider ?? data?.provider ?? 'tavily';
+  const key = draft?.key ?? '';
+  const maxResults = draft?.maxResults ?? data?.max_results ?? 5;
+  const hasStoredKey = Boolean(data?.api_key_enc);
+  const meta = SEARCH_PROVIDERS.find((p) => p.id === provider);
+
+  async function save() {
+    setBusy(true);
+    try {
+      const apiKeyEnc = key.trim()
+        ? await encryptSecret(key.trim())
+        : (data?.api_key_enc ?? null);
+      await saveSearchConfig(db, { userId, provider, apiKeyEnc, maxResults });
+      setDraft(null);
+      await reload();
+      toast('已保存');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : '保存失败');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function test() {
+    setBusy(true);
+    setProbe('测试中…');
+    try {
+      const k =
+        key.trim() || (data?.api_key_enc ? await decryptSecret(data.api_key_enc) : null);
+      if (!k) {
+        setProbe('先填一个 Key');
+        return;
+      }
+      const { hits, error } = await searchOne({
+        provider,
+        apiKey: k,
+        query: '人工智能 最新进展',
+        maxResults: 3,
+      });
+      setProbe(
+        error ??
+          (hits.length > 0
+            ? `通了：返回 ${hits.length} 条，第一条「${hits[0].title.slice(0, 24)}」`
+            : '通了，但没有返回结果'),
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function clear() {
+    await clearSearchConfig(db, userId);
+    setDraft(null);
+    setProbe(null);
+    await reload();
+    toast('已清除');
+  }
+
+  return (
+    <>
+      <div className="card pad">
+        <div className="card-h">
+          <h3>搜索服务</h3>
+          <span className="sub">WEB SEARCH</span>
+          <div className="right">
+            {hasStoredKey ? (
+              <span className="badge b-green">已配置</span>
+            ) : (
+              <span className="badge b-amber">未配置</span>
+            )}
+          </div>
+        </div>
+
+        <p style={{ fontSize: 12.5, color: 'var(--txt-3)', lineHeight: 1.8, marginTop: 4 }}>
+          「AI 精选」用它把新内容找回来 —— 模型只决定搜什么，正文链接必须来自搜索引擎的
+          真实结果。没有配这一项时，精选只能给已抓到的条目排序。
+        </p>
+
+        <label style={{ fontSize: 12, color: 'var(--txt-2)', display: 'block', marginTop: 16 }}>
+          服务商
+        </label>
+        <select
+          className="input"
+          style={{ marginTop: 6, width: '100%' }}
+          value={provider}
+          onChange={(e) =>
+            setDraft((d) => ({ ...(d ?? {}), provider: e.target.value as SearchProvider }))
+          }
+        >
+          {SEARCH_PROVIDERS.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.label}
+            </option>
+          ))}
+        </select>
+        {meta ? (
+          <p style={{ fontSize: 11, color: 'var(--txt-3)', marginTop: 6 }}>
+            {meta.note} ·{' '}
+            <a href={meta.signup} target="_blank" rel="noreferrer" className="link">
+              去申请 Key
+            </a>
+          </p>
+        ) : null}
+
+        <label style={{ fontSize: 12, color: 'var(--txt-2)', display: 'block', marginTop: 14 }}>
+          API Key
+        </label>
+        <input
+          className="input"
+          style={{ marginTop: 6, width: '100%' }}
+          type="password"
+          placeholder={hasStoredKey ? '已保存 —— 留空则保持不变' : '粘贴你的搜索服务 Key'}
+          value={key}
+          onChange={(e) => setDraft((d) => ({ ...(d ?? {}), key: e.target.value }))}
+        />
+
+        <label style={{ fontSize: 12, color: 'var(--txt-2)', display: 'block', marginTop: 14 }}>
+          每条查询取回几条
+        </label>
+        <div className="input-wrap" style={{ marginTop: 6, maxWidth: 160 }}>
+          <input
+            className="input"
+            type="number"
+            min={1}
+            max={10}
+            value={maxResults}
+            onChange={(e) =>
+              setDraft((d) => ({
+                ...(d ?? {}),
+                maxResults: Math.min(10, Math.max(1, Number(e.target.value) || 5)),
+              }))
+            }
+          />
+          <span className="unit">条</span>
+        </div>
+
+        <div style={{ display: 'flex', gap: 8, marginTop: 18, flexWrap: 'wrap' }}>
+          <button className="btn btn-primary" onClick={() => void save()} disabled={busy}>
+            保存
+          </button>
+          <button className="btn" onClick={() => void test()} disabled={busy}>
+            测试搜索
+          </button>
+          {hasStoredKey ? (
+            <button className="btn" style={{ color: 'var(--red)' }} onClick={() => void clear()}>
+              清除
+            </button>
+          ) : null}
+        </div>
+
+        {probe ? (
+          <p
+            style={{
+              fontSize: 12,
+              marginTop: 12,
+              color: /通了/.test(probe) ? 'var(--blue-deep)' : 'var(--txt-3)',
+              lineHeight: 1.7,
+            }}
+          >
+            {probe}
+          </p>
+        ) : null}
+      </div>
+    </>
+  );
+}

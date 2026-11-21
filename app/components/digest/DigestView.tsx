@@ -8,9 +8,19 @@ import { Tabs } from '@/components/ui/Tabs';
 import { pickDaily, shouldAutoRefresh } from '@/lib/local/digest-view';
 import { rankItems, type CandidateItem } from '@/lib/digest/rank';
 import { DIGEST_SKILL } from '@/lib/llm/skills/daily-digest';
-import { modelFor } from '@/lib/local/ai';
+import { ask, modelFor } from '@/lib/local/ai';
 import { useAi } from '@/components/compare/CompareContext';
 import { saveRanking } from '@/lib/db/feeds';
+import { getSearchConfig } from '@/lib/db/search-config';
+import { decryptSecret } from '@/lib/keys/crypto';
+import {
+  MAX_QUERIES,
+  ensureSearchFeed,
+  fallbackQueries,
+  hitsToItems,
+  parseQueryLines,
+  searchOne,
+} from '@/lib/digest/web';
 import { usePrefs } from '@/lib/local/prefs';
 import { useAsyncData } from '@/lib/local/use-async';
 
@@ -24,6 +34,7 @@ import {
   addInterest,
   deleteFeed,
   deleteInterest,
+  listItems,
   markFeedFetched,
   markRead,
   saveItems,
@@ -125,37 +136,131 @@ export function DigestView() {
     [feeds],
   );
 
-  /** AI 精选：给今天这批候选打分并写导读（模型来自设置里的接入点） */
+  /** 让模型给这个领域出几条查询词；模型不可用时用关键词兜底 */
+  async function suggestQueries(it: InterestRow): Promise<string[]> {
+    const fallback = fallbackQueries(it.name, it.keywords, new Date());
+    if (!ai.ready || !ai.provider) return fallback;
+    const model = modelFor(ai, 'analyze');
+    if (!model) return fallback;
+
+    try {
+      const res = await ask(ai, {
+        purpose: 'analyze',
+        system: '你是信息检索助手。只输出查询词，每行一条，不要编号，不要解释。',
+        messages: [
+          {
+            role: 'user',
+            content:
+              `方向：${it.name}\n` +
+              `关键词：${it.keywords.join('、') || '无'}\n\n` +
+              `给出 ${MAX_QUERIES} 条中文搜索查询，用来找最近一周这个方向值得读的文章或视频。查询要具体，不要宽泛。`,
+          },
+        ],
+        maxTokens: 200,
+      });
+      if (!res.ok) return fallback;
+      const qs = parseQueryLines(res.text);
+      return qs.length > 0 ? qs : fallback;
+    } catch {
+      return fallback;
+    }
+  }
+
+  /**
+   * AI 精选：先用搜索服务把真实网页找回来，再对这些候选打分。
+   *
+   * 搜索是新增的那一半 —— 以前只给已抓到的条目排序，页面上不会多出东西。
+   * 内容必须来自搜索引擎返回的真实链接：模型只决定「怎么搜」。
+   */
   async function runAiPick() {
-    if (!db || !userId || !ai.ready || !ai.provider || ranking) return;
+    if (!db || !userId || ranking) return;
+
+    if (!ai.ready || !ai.provider) {
+      toast.show('先配一个模型接入点 —— 查询词由模型出，兜底也需要它来打分');
+      return;
+    }
     const model = modelFor(ai, 'analyze');
     if (!model) {
       toast.show('这个接入点没填模型 —— 去「设置 › AI 连接」配一个');
       return;
     }
-    if (today.items.length === 0) {
-      toast.show('今天还没有候选内容');
+    if (interests.length === 0) {
+      toast.show('还没有领域 —— 先建一个，再精选');
+      return;
+    }
+
+    // ① 搜索服务是前提：没有它就只能给已有条目排序
+    const cfg = await getSearchConfig(db, userId);
+    const key = cfg?.api_key_enc ? await decryptSecret(cfg.api_key_enc) : null;
+    if (!cfg || !key) {
+      toast.show('还没有配搜索服务 —— 去「设置 › 搜索服务」填一个 Key');
       return;
     }
 
     setRanking(true);
     try {
-      const interestOf = new Map(interests.map((i) => [i.id, i]));
       const feedToInterest = new Map(feeds.map((f) => [f.id, f.interest_id]));
+      let added = 0;
+      const problems: string[] = [];
+
+      // ② 每个领域搜一轮，命中的落库
+      for (const it of interests) {
+        const queries = await suggestQueries(it);
+        const feedId = await ensureSearchFeed(db, {
+          userId,
+          interestId: it.id,
+          interestName: it.name,
+        });
+        feedToInterest.set(feedId, it.id);
+
+        for (const q of queries) {
+          const { hits, error } = await searchOne({
+            provider: cfg.provider,
+            apiKey: key,
+            query: q,
+            maxResults: cfg.max_results,
+          });
+          if (error) {
+            problems.push(error);
+            continue;
+          }
+          added += await saveItems(db, {
+            userId,
+            feedId,
+            items: hitsToItems(hits),
+          });
+        }
+      }
+
+      // ③ 用刚拿到的全量重新挑今天的候选，再打分
+      const fresh = await listItems(db, { userId, limit: 300 });
+      const picked = pickDaily(
+        fresh,
+        (feedId) => feedToInterest.get(feedId) ?? '',
+        prefs.digestLimit,
+        new Date(),
+      );
+
+      const interestOf = new Map(interests.map((i) => [i.id, i]));
       const feedTitle = new Map(feeds.map((f) => [f.id, f.title]));
 
-      const candidates: CandidateItem[] = today.items.slice(0, 40).map((item) => {
+      const candidates: CandidateItem[] = picked.items.slice(0, 40).map((item) => {
         const it = interestOf.get(feedToInterest.get(item.feed_id) ?? '');
         return {
           id: item.id,
           title: item.title,
           summary: item.summary,
-          source: feedTitle.get(item.feed_id) ?? '',
+          source: feedTitle.get(item.feed_id) ?? 'AI 检索',
           publishedAt: item.published_at,
           interest: it?.name ?? '',
           keywords: it?.keywords ?? [],
         };
       });
+
+      if (candidates.length === 0) {
+        toast.show(problems[0] ?? '这次没搜到新内容 —— 换个关键词或稍后再试');
+        return;
+      }
 
       const res = await rankItems({
         provider: ai.provider,
@@ -164,14 +269,23 @@ export function DigestView() {
         instructions: DIGEST_SKILL,
       });
 
+      await reload();
+
       if (!res.ok) {
-        toast.show(res.error ?? '精选失败，日报仍按时间显示');
+        toast.show(
+          added > 0
+            ? `新增 ${added} 条，但打分失败：${res.error ?? '日报已按时间显示'}`
+            : (res.error ?? '精选失败'),
+        );
         return;
       }
 
       const n = await saveRanking(db, { userId, ranked: res.items });
       await reload();
-      toast.show(`已精选 ${n} 条`);
+      toast.show(
+        added > 0 ? `新增 ${added} 条，精选 ${n} 条` : `没有新内容，精选 ${n} 条`,
+      );
+      if (problems.length > 0) toast.show(problems[0]);
     } catch (err) {
       toast.show(err instanceof Error ? err.message : '精选失败');
     } finally {

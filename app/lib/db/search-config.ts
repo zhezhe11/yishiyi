@@ -1,0 +1,57 @@
+/**
+ * 搜索服务配置的读写。
+ *
+ * 一台设备一个配置 —— 搜索 Key 不像模型接入点那样需要多个并存。
+ */
+
+import type { DbClient } from './client';
+import type { SearchProvider } from '@/lib/search/client';
+
+export interface SearchConfigRow {
+  user_id: string;
+  provider: SearchProvider;
+  api_key_enc: string | null;
+  max_results: number;
+  updated_at: string;
+}
+
+export async function getSearchConfig(
+  db: DbClient,
+  userId: string,
+): Promise<SearchConfigRow | null> {
+  const rows = await db.query<SearchConfigRow>(
+    `select user_id, provider, api_key_enc, max_results, updated_at
+       from search_config
+      where user_id = $1`,
+    [userId],
+  );
+  return rows[0] ?? null;
+}
+
+export async function saveSearchConfig(
+  db: DbClient,
+  args: {
+    userId: string;
+    provider: SearchProvider;
+    apiKeyEnc: string | null;
+    maxResults: number;
+  },
+): Promise<void> {
+  await db.query(
+    `insert into search_config (user_id, provider, api_key_enc, max_results)
+     values ($1, $2, $3, $4)
+     on conflict (user_id) do update
+       set provider = excluded.provider,
+           api_key_enc = excluded.api_key_enc,
+           max_results = excluded.max_results,
+           updated_at = now()`,
+    [args.userId, args.provider, args.apiKeyEnc, args.maxResults],
+  );
+}
+
+export async function clearSearchConfig(
+  db: DbClient,
+  userId: string,
+): Promise<void> {
+  await db.query('delete from search_config where user_id = $1', [userId]);
+}
