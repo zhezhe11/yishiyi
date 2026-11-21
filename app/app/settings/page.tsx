@@ -3,6 +3,7 @@
 import { useState } from 'react';
 
 import { Icon } from '@/components/ui/Icon';
+import { Select } from '@/components/ui/Select';
 import { Modal } from '@/components/ui/Modal';
 import { useToast } from '@/components/ui/toast';
 import { useStore } from '@/lib/local/store';
@@ -444,20 +445,21 @@ function ProviderEditor({
         </div>
         <div>
           <div className="field-l">协议</div>
-          <select
-            className="input"
+          <Select
+            ariaLabel="协议"
             value={protocol}
-            onChange={(e) => {
-              const p = e.target.value as Protocol;
+            onChange={(v) => {
+              const p = v as Protocol;
               setProtocol(p);
               setBaseUrl(
                 p === 'anthropic' ? 'https://api.anthropic.com' : 'https://api.openai.com',
               );
             }}
-          >
-            <option value="anthropic">Anthropic 兼容</option>
-            <option value="openai">OpenAI 兼容</option>
-          </select>
+            options={[
+              { value: 'anthropic', label: 'Anthropic 兼容' },
+              { value: 'openai', label: 'OpenAI 兼容' },
+            ]}
+          />
         </div>
       </div>
 
@@ -489,14 +491,15 @@ function ProviderEditor({
       {protocol === 'anthropic' ? (
         <div>
           <div className="field-l">鉴权方式</div>
-          <select
-            className="input"
+          <Select
+            ariaLabel="鉴权方式"
             value={authStyle}
-            onChange={(e) => setAuthStyle(e.target.value as AuthStyle)}
-          >
-            <option value="x-api-key">x-api-key（Anthropic 官方）</option>
-            <option value="bearer">Authorization: Bearer（多数中转站）</option>
-          </select>
+            onChange={(v) => setAuthStyle(v as AuthStyle)}
+            options={[
+              { value: 'x-api-key', label: 'x-api-key（Anthropic 官方）' },
+              { value: 'bearer', label: 'Authorization: Bearer（多数中转站）' },
+            ]}
+          />
           <div style={{ fontSize: 11, color: 'var(--txt-3)', marginTop: 4 }}>
             中转站报 401 先换这里试试 —— 它们大多不认 x-api-key。
           </div>
@@ -823,18 +826,19 @@ function TermsTab({
             onChange={(e) => setTerm(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && void add()}
           />
-          <select
-            className="input"
+          <Select
+            ariaLabel="词条分类"
             style={{ width: 110 }}
             value={category}
-            onChange={(e) => setCategory(e.target.value as RedactTermRow['category'])}
-          >
-            <option value="person">人名</option>
-            <option value="org">机构</option>
-            <option value="loc">地点</option>
-            <option value="secret">敏感术语</option>
-            <option value="custom">自定义</option>
-          </select>
+            onChange={(v) => setCategory(v as RedactTermRow['category'])}
+            options={[
+              { value: 'person', label: '人名' },
+              { value: 'org', label: '机构' },
+              { value: 'loc', label: '地点' },
+              { value: 'secret', label: '敏感术语' },
+              { value: 'custom', label: '自定义' },
+            ]}
+          />
           <button className="btn btn-primary" onClick={add}>
             添加
           </button>
@@ -899,19 +903,15 @@ function ModelField({
     <div>
       <div className="field-l">{label}</div>
       {options.length > 0 ? (
-        <select
-          className="input"
+        <Select
+          ariaLabel={label}
           value={custom ? '__custom__' : value}
-          onChange={(e) => onChange(e.target.value === '__custom__' ? '' : e.target.value)}
-          aria-label={label}
-        >
-          {options.map((model) => (
-            <option key={model} value={model}>
-              {model}
-            </option>
-          ))}
-          <option value="__custom__">手填模型名…</option>
-        </select>
+          onChange={(v) => onChange(v === '__custom__' ? '' : v)}
+          options={[
+            ...options.map((model) => ({ value: model, label: model })),
+            { value: '__custom__', label: '手填模型名…' },
+          ]}
+        />
       ) : null}
       {options.length === 0 || custom ? (
         <input

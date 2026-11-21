@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { Modal } from './Modal';
+import { Select } from './Select';
 import { useToast } from './toast';
 import { useStore, type AddRecordInput } from '@/lib/local/store';
 import { DOMAIN_META } from '@/lib/local/presentation';
@@ -170,17 +171,12 @@ export function QuickAdd({
       <div className="row-2">
         <div>
           <div className="field-l">具体类型</div>
-          <select
-            className="input"
+          <Select
+            ariaLabel="具体类型"
             value={kind}
-            onChange={(e) => setKind(e.target.value)}
-          >
-            {DOMAIN_KINDS[domain].map((k) => (
-              <option key={k} value={k}>
-                {kindLabel(k)}
-              </option>
-            ))}
-          </select>
+            onChange={setKind}
+            options={DOMAIN_KINDS[domain].map((k) => ({ value: k, label: kindLabel(k) }))}
+          />
         </div>
         <div>
           <div className="field-l">时间</div>
@@ -220,20 +216,17 @@ export function QuickAdd({
               {required.has(f.path) ? <span className="req">*</span> : null}
             </div>
             {f.shape === 'enum' ? (
-              <select
-                className="input"
-                value={values[f.path] ?? ''}
-                onChange={(e) =>
-                  setValues((v) => ({ ...v, [f.path]: e.target.value }))
+              <Select
+                ariaLabel={labelOf(f.path)}
+                value={values[f.path] || '__none__'}
+                onChange={(v) =>
+                  setValues((prev) => ({ ...prev, [f.path]: v === '__none__' ? '' : v }))
                 }
-              >
-                <option value="">—</option>
-                {(f.enumValues ?? []).map((o) => (
-                  <option key={o} value={o}>
-                    {enumLabel(f.path, o)}
-                  </option>
-                ))}
-              </select>
+                options={[
+                  { value: '__none__', label: '—' },
+                  ...(f.enumValues ?? []).map((o) => ({ value: o, label: enumLabel(f.path, o) })),
+                ]}
+              />
             ) : f.shape === 'boolean' ? (
               <div className="seg">
                 <button

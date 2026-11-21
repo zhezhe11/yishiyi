@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { Icon } from '@/components/ui/Icon';
+import { Select } from '@/components/ui/Select';
 import { useToast } from '@/components/ui/toast';
 import { useStore } from '@/lib/local/store';
 import { useAsyncData } from '@/lib/local/use-async';
@@ -295,32 +296,28 @@ export function TodoCard() {
 
       {/* 模块与预填只在开始写的时候出现 —— 空着的时候卡片就是一个输入框 */}
       <div className="todo-meta-row" data-hidden={!draft.trim() && !domain ? '' : undefined}>
-        <select
-          className="input"
-          value={domain}
-          onChange={(e) => {
-            const d = e.target.value as Domain | '';
+        <Select
+          ariaLabel="归属模块"
+          value={domain || '__none__'}
+          onChange={(v) => {
+            const d = (v === '__none__' ? '' : v) as Domain | '';
             setDomain(d);
             setKind(d ? DOMAIN_KINDS[d][0] : '');
             setPrefill({});
           }}
-        >
-          <option value="">不归属模块</option>
-          {MODULE_OPTIONS.map((m) => (
-            <option key={m.key} value={m.key}>
-              {m.label}
-            </option>
-          ))}
-        </select>
+          options={[
+            { value: '__none__', label: '不归属模块' },
+            ...MODULE_OPTIONS.map((m) => ({ value: m.key as string, label: m.label })),
+          ]}
+        />
 
         {domain ? (
-          <select className="input" value={kind} onChange={(e) => setKind(e.target.value)}>
-            {DOMAIN_KINDS[domain].map((k) => (
-              <option key={k} value={k}>
-                {kindLabel(k)}
-              </option>
-            ))}
-          </select>
+          <Select
+            ariaLabel="记录类型"
+            value={kind}
+            onChange={setKind}
+            options={DOMAIN_KINDS[domain].map((k) => ({ value: k, label: kindLabel(k) }))}
+          />
         ) : null}
 
         {prefillFields.map((f) => (

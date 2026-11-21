@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { CollectionView } from './CollectionView';
+import { Select } from '@/components/ui/Select';
 import { pickDaily, shouldAutoRefresh } from '@/lib/local/digest-view';
 import { rankItems, type CandidateItem } from '@/lib/digest/rank';
 import { DIGEST_SKILL } from '@/lib/llm/skills/daily-digest';
@@ -365,36 +366,33 @@ export function DigestView() {
         <div className="digest-settings">
           <label>
             每天显示
-            <select
-              className="input"
+            <Select
+              ariaLabel="每天显示条数"
               value={String(prefs.digestLimit)}
-              onChange={(e) => setPrefs({ digestLimit: Number(e.target.value) })}
-            >
-              <option value="5">5 条</option>
-              <option value="10">10 条</option>
-              <option value="20">20 条</option>
-              <option value="999">全部</option>
-            </select>
+              onChange={(v) => setPrefs({ digestLimit: Number(v) })}
+              options={[
+                { value: '5', label: '5 条' },
+                { value: '10', label: '10 条' },
+                { value: '20', label: '20 条' },
+                { value: '999', label: '全部' },
+              ]}
+            />
           </label>
 
           <label style={{ marginLeft: 'auto' }}>
             自动更新
-            <select
-              className="input"
+            <Select
+              ariaLabel="自动更新时间"
               value={prefs.digestRefreshHour === null ? 'open' : String(prefs.digestRefreshHour)}
-              onChange={(e) =>
-                setPrefs({
-                  digestRefreshHour: e.target.value === 'open' ? null : Number(e.target.value),
-                })
-              }
-            >
-              <option value="open">打开时</option>
-              {[7, 8, 12, 18, 20, 22].map((h) => (
-                <option key={h} value={h}>
-                  每天 {String(h).padStart(2, '0')}:00
-                </option>
-              ))}
-            </select>
+              onChange={(v) => setPrefs({ digestRefreshHour: v === 'open' ? null : Number(v) })}
+              options={[
+                { value: 'open', label: '打开时' },
+                ...[7, 8, 12, 18, 20, 22].map((h) => ({
+                  value: String(h),
+                  label: `每天 ${String(h).padStart(2, '0')}:00`,
+                })),
+              ]}
+            />
           </label>
 
           <button

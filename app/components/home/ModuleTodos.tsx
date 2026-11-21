@@ -3,6 +3,7 @@
 import { useCallback, useMemo, useState } from 'react';
 
 import { Icon } from '@/components/ui/Icon';
+import { Select } from '@/components/ui/Select';
 import { useToast } from '@/components/ui/toast';
 import { useStore } from '@/lib/local/store';
 import { useAsyncData } from '@/lib/local/use-async';
@@ -147,18 +148,13 @@ export function ModuleTodos({
       )}
 
       <div className="todo-add" style={{ marginTop: 10 }}>
-        <select
-          className="input"
+        <Select
+          ariaLabel="记录类型"
           value={kind}
-          onChange={(e) => setKind(e.target.value)}
+          onChange={setKind}
           style={{ flex: '0 0 108px' }}
-        >
-          {DOMAIN_KINDS[active].map((k) => (
-            <option key={k} value={k}>
-              {kindLabel(k)}
-            </option>
-          ))}
-        </select>
+          options={DOMAIN_KINDS[active].map((k) => ({ value: k, label: kindLabel(k) }))}
+        />
         <input
           className="input"
           placeholder={`加一件${label}的待办…`}

@@ -12,6 +12,7 @@ import {
 import { Modal } from '@/components/ui/Modal';
 import Link from 'next/link';
 import { Icon } from '@/components/ui/Icon';
+import { Select } from '@/components/ui/Select';
 import { useToast } from '@/components/ui/toast';
 import { useStore } from '@/lib/local/store';
 import { useAsyncData } from '@/lib/local/use-async';
@@ -245,18 +246,17 @@ function RecordDetail({ id, onClose }: { id: string; onClose: () => void }) {
             <div key={f.path}>
               <div className="field-l">{fieldLabel(f.path)}</div>
               {f.shape === 'enum' ? (
-                <select
-                  className="input"
-                  value={values[f.path] ?? ''}
-                  onChange={(e) => setValues((v) => ({ ...v, [f.path]: e.target.value }))}
-                >
-                  <option value="">—</option>
-                  {(f.enumValues ?? []).map((o) => (
-                    <option key={o} value={o}>
-                      {o}
-                    </option>
-                  ))}
-                </select>
+                <Select
+                  ariaLabel={fieldLabel(f.path)}
+                  value={values[f.path] || '__none__'}
+                  onChange={(v) =>
+                    setValues((prev) => ({ ...prev, [f.path]: v === '__none__' ? '' : v }))
+                  }
+                  options={[
+                    { value: '__none__', label: '—' },
+                    ...(f.enumValues ?? []).map((o) => ({ value: o, label: o })),
+                  ]}
+                />
               ) : f.shape === 'boolean' ? (
                 <div className="seg">
                   <button
