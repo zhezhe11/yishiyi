@@ -9,6 +9,7 @@ import './globals.css';
 import './theme-dark.css';
 import './polish.css';
 import './graph.css';
+import './boardui.css';
 
 export const metadata: Metadata = {
   title: '壹时一 · GROWTH.OS',
@@ -27,7 +28,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="zh-CN">
+    <html lang="zh-CN" className="dark">
       <body>
         <LocalDbProvider>
           <ToastProvider>

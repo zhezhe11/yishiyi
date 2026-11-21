@@ -1,7 +1,9 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { parseDate, type CalendarDate } from '@internationalized/date';
 
+import { DatePicker } from '@/components/boardui/components/base/date-picker/date-picker';
 import { Modal } from './Modal';
 import { Select } from './Select';
 import { useToast } from './toast';
@@ -62,6 +64,14 @@ export function QuickAdd({
   const [title, setTitle] = useState('');
   const [note, setNote] = useState('');
   const [when, setWhen] = useState(() => todayInput());
+  const whenDate = useMemo<CalendarDate | null>(() => {
+    if (!when) return null;
+    try {
+      return parseDate(when);
+    } catch {
+      return null;
+    }
+  }, [when]);
   const [values, setValues] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
 
@@ -180,11 +190,11 @@ export function QuickAdd({
         </div>
         <div>
           <div className="field-l">时间</div>
-          <input
-            className="input"
-            type="date"
-            value={when}
-            onChange={(e) => setWhen(e.target.value)}
+          <DatePicker
+            aria-label="时间"
+            className="w-full"
+            value={whenDate}
+            onChange={(v) => setWhen(v ? v.toString() : '')}
           />
         </div>
       </div>

@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // BoardUI 组件是第三方源码（npx boardui add 拉下来的），不套用本项目的规则
+    "components/boardui/**",
   ]),
 ]);
 

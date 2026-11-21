@@ -1,0 +1,67 @@
+/*
+ * BoardUI 的局部样式 —— 只服务 components/boardui 里的组件。
+ *
+ * 有意不引 Tailwind 的 Preflight：那会重置标题、列表、表单、图片，
+ * 和 design.css / polish.css 手工写的一套直接打架。
+ * 这里只要 theme（工具类需要的变量）和 utilities 两层。
+ *
+ * @source 也只指向 BoardUI 目录：否则 Tailwind 会扫描全项目，
+ * 看见我们自己 JSX 里的 .ring、.outline，生成同名工具类 ——
+ * .ring 在 Tailwind 里会加一圈 box-shadow，进度环会凭空多一道。
+ */
+
+@import "tailwindcss/theme.css" layer(theme);
+
+/*
+ * utilities 有意不进 @layer：
+ * 项目里的 button/input 重置是无层级的，而无层级规则永远压过分层规则，
+ * 哪怕工具类选择器更具体。放进 layer 的话，BoardUI 的 bg / border / p-*
+ * 会被 design.css 的 `button{background:none;border:none;padding:0}` 吃掉。
+ * 只扫描 BoardUI 目录，所以这些工具类不会碰到我们自己的元素。
+ */
+@import "tailwindcss/utilities.css";
+
+/* BoardUI 自己的令牌与字号阶梯（只有变量，不重置元素） */
+@import "../components/boardui/styles/theme.css";
+@import "../components/boardui/styles/typography.css";
+
+@source "../components/boardui";
+
+/* BoardUI 用 .dark 类切换深色，而不是媒体查询 */
+@custom-variant dark (&:where(.dark, .dark *));
+@custom-variant rtl (&:dir(rtl));
+@custom-variant ltr (&:dir(ltr));
+
+/*
+ * 把 BoardUI 的语义色对到现有调色板：
+ * 深色底用 --surf-*，文字用 --txt-*，边框与强调色沿用 --line / --blue，
+ * 这样放进来不会是一块突兀的灰蓝。
+ */
+.dark {
+  --color-background-primary-default: var(--surf-2);
+  --color-background-inner-default: var(--surf-1);
+  --color-background-primary-hover: var(--surf-3);
+  --color-background-primary-active: var(--surf-3);
+  --color-background-secondary-default: var(--surf-1);
+  --color-background-secondary-hover: var(--surf-2);
+  --color-background-tertiary-default: var(--surf-3);
+  --color-background-tertiary-hover: var(--surf-2);
+
+  --color-text-primary: var(--txt);
+  --color-text-secondary: var(--txt-2);
+  --color-text-tertiary: var(--txt-3);
+  --color-text-placeholder: var(--txt-3);
+
+  --color-border-button-default: var(--line-2);
+  --color-border-button-hover: var(--line-3);
+  --color-border-button-active: var(--line-3);
+  --color-separator-border: var(--line);
+  --color-border-table: var(--line);
+  --color-border-focus-ring: var(--blue);
+
+  --color-accent-400: var(--blue);
+  --color-accent-500: var(--blue);
+  --color-accent-600: color-mix(in srgb, var(--blue) 78%, #000);
+  --color-accent-700: color-mix(in srgb, var(--blue) 66%, #000);
+  --color-accent-800: color-mix(in srgb, var(--blue) 54%, #000);
+}
