@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import { Icon } from '@/components/ui/Icon';
 import { QuickAdd } from '@/components/ui/QuickAdd';
 import { EventAxis, type AxisEvent } from '@/components/charts/EventAxis';
+import { TimelineRail } from '@/components/timeline/TimelineRail';
 import { useStore } from '@/lib/local/store';
 import { useRecordDetail } from '@/components/record/RecordDetail';
 import {
@@ -12,7 +13,6 @@ import {
   newestFirst,
   occurredAt,
   payloadOf,
-  relativeTime,
   str,
 } from '@/lib/local/derive';
 import { DOMAIN_META } from '@/lib/local/presentation';
@@ -100,33 +100,10 @@ export default function TimelineView() {
             />
           </div>
 
-          {view.years.map((year) => (
-            <div key={year}>
-              <div className="section-title">{year}</div>
-              <div className="card pad" style={{ padding: '16px 20px 6px' }}>
-                <div className="acts" style={{ margin: '0 -6px' }}>
-                  {view.byYear[year].map((e) => (
-                    <div className="rec" key={e.id} onClick={() => open(e.id)} style={{ cursor: 'pointer' }}>
-                      <div className="rec-date">
-                        <b>{e.at.getDate()}</b>
-                        {e.at.getMonth() + 1}月
-                      </div>
-                      <div className="rec-body">
-                        <div className="rec-title">{e.title}</div>
-                        {e.detail ? <div className="rec-note">{e.detail}</div> : null}
-                        <div className="rec-meta">
-                          {e.stage ? (
-                            <span className="badge b-blue">{e.stage}</span>
-                          ) : null}
-                          <span>{relativeTime(e.at)}</span>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          ))}
+          <TimelineRail
+            groups={view.years.map((year) => ({ year, items: view.byYear[year] }))}
+            onOpen={open}
+          />
         </>
       )}
 

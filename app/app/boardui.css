@@ -26,6 +26,7 @@
 @import "../components/boardui/styles/typography.css";
 
 @source "../components/boardui";
+@source "../components/timeline";
 
 /* BoardUI 用 .dark 类切换深色，而不是媒体查询 */
 @custom-variant dark (&:where(.dark, .dark *));
@@ -38,6 +39,7 @@
  * 这样放进来不会是一块突兀的灰蓝。
  */
 .dark {
+  --color-background-full: var(--app);
   --color-background-primary-default: var(--surf-2);
   --color-background-inner-default: var(--surf-1);
   --color-background-primary-hover: var(--surf-3);
