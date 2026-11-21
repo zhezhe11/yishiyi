@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { buildTicks, spanText } from '@/lib/analysis/time-axis';
+import { Chip } from '@/components/boardui/components/base/badges/chip';
 
 /**
  * 大事件轴。
@@ -39,7 +40,6 @@ const DAY = 86_400_000;
 
 /* 颜色全部走现有设计令牌：轴是配角，事件才是主角 */
 const ACCENT = 'var(--blue)';
-const INK = 'var(--txt)';
 
 /** 底噪点：按轨道着色，其余记录统一用一个中性色 */
 const MINOR_COLOR: Record<string, string> = {
@@ -420,7 +420,6 @@ export function EventAxis({ events, onSelect }: EventAxisProps) {
           const on = hover === e.id;
           const row = i % 2; // 标签错开两排，挨得近时不会叠在一起
           const top = 12 + row * 36;
-          const label = `${e.at.getFullYear()}.${String(e.at.getMonth() + 1).padStart(2, '0')}`;
           return (
             <g
               key={e.id}
@@ -437,30 +436,7 @@ export function EventAxis({ events, onSelect }: EventAxisProps) {
                 height={AXIS_Y - top - 21}
                 fill="url(#eaxisBeam)"
               />
-              {/* 标签 */}
-              {!compact || on ? (
-                <g>
-                <rect
-                  x={Math.min(Math.max(x - 88, 2), W - 188)}
-                  y={top}
-                  width="176"
-                  height="22"
-                  rx="6"
-                  fill="var(--surf-3)"
-                  stroke={on ? 'var(--blue)' : 'var(--line-2)'}
-                />
-                <text
-                  x={Math.min(Math.max(x, 88), W - 88)}
-                  y={top + 15}
-                  textAnchor="middle"
-                  fontSize="12"
-                  fontFamily="var(--mono)"
-                  fill={on ? ACCENT : INK}
-                >
-                  {`${label}  ${clip(e.title, 11)}`}
-                </text>
-              </g>
-              ) : null}
+              {/* 标签在 SVG 上方的 HTML 层，用 BoardUI 的 Chip 渲染 */}
               {/* 事件点 */}
               <g transform={`translate(${x} ${AXIS_Y})`}>
                 <circle
@@ -516,6 +492,39 @@ export function EventAxis({ events, onSelect }: EventAxisProps) {
           );
         })()}
       </svg>
+
+      <div className="eaxis-labels">
+        {majors.map((e, i) => {
+          const x = xOf(e.at.getTime());
+          if (x < -60 || x > W + 60) return null;
+          const on = hover === e.id;
+          if (compact && !on) return null;
+          const row = i % 2;
+          return (
+            <button
+              key={e.id}
+              type="button"
+              className="eaxis-label"
+              style={{
+                left: Math.min(Math.max(x, 96), Math.max(96, W - 96)),
+                top: row * 34,
+              }}
+              onMouseEnter={() => setHover(e.id)}
+              onMouseLeave={() => setHover(null)}
+              onFocus={() => setHover(e.id)}
+              onBlur={() => setHover(null)}
+              onClick={() => onSelect?.(e.id)}
+            >
+              <Chip variant="caption" color={on ? 'cyan' : 'neutral'}>
+                <span className="eaxis-label-date">
+                  {e.at.getFullYear()}.{String(e.at.getMonth() + 1).padStart(2, '0')}
+                </span>
+                <span className="eaxis-label-text">{clip(e.title, compact ? 8 : 11)}</span>
+              </Chip>
+            </button>
+          );
+        })}
+      </div>
 
       {/* 读数条 */}
       <div className="eaxis-readout">
