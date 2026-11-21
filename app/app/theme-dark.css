@@ -289,14 +289,14 @@ textarea.input { background: var(--surf-2); }
   border: 1px solid var(--line);
   border-radius: 10px;
 }
-.tabs button { color: var(--txt-3); }
-.tabs button:hover { color: var(--txt-2); }
-.tabs button.on {
+.tabs [role="tab"] { color: var(--txt-3); }
+.tabs [role="tab"]:hover { color: var(--txt-2); }
+.tabs [role="tab"].on {
   background: var(--surf-3);
   color: var(--txt);
   box-shadow: inset 0 0 0 1px var(--line-2);
 }
-.tabs button.on .num { color: var(--blue); }
+.tabs [role="tab"].on .num { color: var(--blue); }
 .check i { border-color: var(--line-2); }
 .check.on i {
   background: var(--blue);

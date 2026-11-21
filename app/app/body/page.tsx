@@ -3,6 +3,7 @@
 import FitnessView from '@/components/views/FitnessView';
 import StateView from '@/components/views/StateView';
 import { ModuleTodos } from '@/components/home/ModuleTodos';
+import { Tabs } from '@/components/ui/Tabs';
 import { useTabParam } from '@/lib/local/use-tab';
 
 const TABS = [
@@ -22,17 +23,7 @@ export default function BodyPage() {
         </div>
       </div>
 
-      <div className="tabs">
-        {TABS.map((t) => (
-          <button
-            key={t.key}
-            className={tab === t.key ? 'on' : ''}
-            onClick={() => select(t.key)}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <Tabs items={TABS} value={tab} onChange={select} />
 
       {tab === 'training' ? <FitnessView />
       : tab === 'state' ? <StateView />

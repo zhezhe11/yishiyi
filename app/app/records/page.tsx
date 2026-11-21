@@ -3,6 +3,7 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useStore } from '@/lib/local/store';
+import { SearchBox } from '@/components/ui/SearchBox';
 import { useRecordDetail } from '@/components/record/RecordDetail';
 import { useAsyncData } from '@/lib/local/use-async';
 import { occurredAt, relativeTime } from '@/lib/local/derive';
@@ -112,25 +113,14 @@ export default function RecordsPage() {
 
       <div className="card pad">
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <div className="input-wrap" style={{ flex: 1, minWidth: 220 }}>
-            <input
-              className="input"
-              ref={searchRef}
-              placeholder="搜标题、备注、标签…  按 / 快速定位"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-            />
-            {q ? (
-              <button
-                className="unit"
-                onClick={() => setQ('')}
-                aria-label="清空搜索"
-                style={{ cursor: 'pointer' }}
-              >
-                ×
-              </button>
-            ) : null}
-          </div>
+          <SearchBox
+            style={{ flex: 1, minWidth: 220 }}
+            inputRef={searchRef}
+            placeholder="搜标题、备注、标签…  按 / 快速定位"
+            ariaLabel="搜索记录"
+            value={q}
+            onChange={setQ}
+          />
           <div className="seg" style={{ flexShrink: 0, whiteSpace: 'nowrap' }}>
             {RANGES.map((r) => (
               <button

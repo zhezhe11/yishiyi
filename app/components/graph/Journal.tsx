@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react';
 
 import { Icon } from '@/components/ui/Icon';
+import { SearchBox } from '@/components/ui/SearchBox';
 import { useToast } from '@/components/ui/toast';
 import { useStore } from '@/lib/local/store';
 import {
@@ -116,11 +117,12 @@ export function Journal({
       <div className="journal-layout">
         {/* ── 目录：管理的入口 ── */}
         <aside className="journal-toc">
-          <input
+          <SearchBox
             className="input journal-search"
-            placeholder="搜日记、搜关键词…"
             value={q}
-            onChange={(e) => setQ(e.target.value)}
+            onChange={setQ}
+            placeholder="搜日记、搜关键词…"
+            ariaLabel="搜索日记"
           />
           <div className="journal-toc-list" ref={threadRef}>
             {shown.length === 0 ? (

@@ -6,6 +6,7 @@ import { Icon } from '@/components/ui/Icon';
 import { BookDetail } from '@/components/book/BookDetail';
 import { SkillNetwork, type SkillEdge, type SkillNode } from '@/components/charts/SkillNetwork';
 import { QuickAdd } from '@/components/ui/QuickAdd';
+import { Tabs } from '@/components/ui/Tabs';
 import { useStore } from '@/lib/local/store';
 import { useRecordDetail } from '@/components/record/RecordDetail';
 import {
@@ -59,20 +60,28 @@ export default function LearningView() {
             {tab === 'skills' ? '看学习记录' : '看我的技能'}
           </button></div>
 
-      <div className="tabs">
-        <button
-          className={tab === 'records' ? 'on' : ''}
-          onClick={() => setTab('records')}
-        >
-          学习记录 <span className="num">{view.practices.length}</span>
-        </button>
-        <button
-          className={tab === 'skills' ? 'on' : ''}
-          onClick={() => setTab('skills')}
-        >
-          我的技能 <span className="num">{view.skills.length}</span>
-        </button>
-      </div>
+      <Tabs
+        items={[
+          {
+            key: 'records',
+            label: (
+              <>
+                学习记录 <span className="num">{view.practices.length}</span>
+              </>
+            ),
+          },
+          {
+            key: 'skills',
+            label: (
+              <>
+                我的技能 <span className="num">{view.skills.length}</span>
+              </>
+            ),
+          },
+        ]}
+        value={tab}
+        onChange={(k) => setTab(k as Tab)}
+      />
 
       {tab === 'records' ? (
         <div>

@@ -453,6 +453,40 @@ button.act:hover {
   }
 }
 
+/* 搜索框：清空按钮自己定位，外面不用再包 .input-wrap */
+.search-box {
+  position: relative;
+  display: block;
+}
+.search-box .input {
+  padding-right: 32px;
+}
+.search-box .search-clear {
+  position: absolute;
+  right: 7px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--txt-3);
+  font-size: 15px;
+  line-height: 1;
+}
+.search-box .search-clear:hover {
+  color: var(--txt);
+  background: var(--surf-2);
+}
+.search-box[data-empty] .search-clear {
+  display: none;
+}
+.search-box input::-webkit-search-cancel-button {
+  display: none;
+}
+
 /*
  * 下拉框：原生 select 在深色主题下会退回系统绘制 —— Windows 上表现为
  * 白底白字，展开的选项列表尤其明显。这里把外观整个接管：

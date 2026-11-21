@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { CollectionView } from './CollectionView';
 import { Select } from '@/components/ui/Select';
+import { Tabs } from '@/components/ui/Tabs';
 import { pickDaily, shouldAutoRefresh } from '@/lib/local/digest-view';
 import { rankItems, type CandidateItem } from '@/lib/digest/rank';
 import { DIGEST_SKILL } from '@/lib/llm/skills/daily-digest';
@@ -337,17 +338,21 @@ export function DigestView() {
         </div>
       </div>
 
-      <div className="tabs">
-        <button className={view === 'feed' ? 'on' : ''} onClick={() => setView('feed')}>
-          内容 <span className="num">{items.length}</span>
-        </button>
-        <button
-          className={view === 'collection' ? 'on' : ''}
-          onClick={() => setView('collection')}
-        >
-          收藏
-        </button>
-      </div>
+      <Tabs
+        items={[
+          {
+            key: 'feed',
+            label: (
+              <>
+                内容 <span className="num">{items.length}</span>
+              </>
+            ),
+          },
+          { key: 'collection', label: '收藏' },
+        ]}
+        value={view}
+        onChange={(k) => setView(k as 'feed' | 'collection')}
+      />
 
       {note ? (
         <div className="digest-note">

@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Icon } from '@/components/ui/Icon';
 import { Select } from '@/components/ui/Select';
 import { Modal } from '@/components/ui/Modal';
+import { Tabs } from '@/components/ui/Tabs';
 import { useToast } from '@/components/ui/toast';
 import { useStore } from '@/lib/local/store';
 import { usePrefs } from '@/lib/local/prefs';
@@ -92,17 +93,7 @@ export default function SettingsPage() {
         </div>
       </div>
 
-      <div className="tabs">
-        {TABS.map((t) => (
-          <button
-            key={t.key}
-            className={tab === t.key ? 'on' : ''}
-            onClick={() => setTab(t.key)}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <Tabs items={TABS} value={tab} onChange={setTab} />
 
       {tab === 'providers' ? (
         <ProvidersTab

@@ -3,6 +3,7 @@
 import LearningView from '@/components/views/LearningView';
 import WorkView from '@/components/views/WorkView';
 import { ModuleTodos } from '@/components/home/ModuleTodos';
+import { Tabs } from '@/components/ui/Tabs';
 import { useTabParam } from '@/lib/local/use-tab';
 
 const TABS = [
@@ -22,17 +23,11 @@ export default function GrowthPage() {
         </div>
       </div>
 
-      <div className="tabs">
-        {TABS.map((t) => (
-          <button
-            key={t.key}
-            className={tab === t.key || (tab === 'skills' && t.key === 'learning') ? 'on' : ''}
-            onClick={() => select(t.key)}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        items={TABS}
+        value={tab === 'skills' ? 'learning' : tab}
+        onChange={select}
+      />
 
       {/* ?tab=skills 是学习页里的「我的技能」—— 首页和关系网都会带这个参数进来 */}
       {tab === 'learning' || tab === 'skills' ? <LearningView />

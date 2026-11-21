@@ -379,14 +379,16 @@ textarea.input{height:auto;padding:10px 11px;resize:vertical;line-height:1.6}
 
 /* Tabs */
 .tabs{display:flex;gap:4px;padding:4px;border-radius:10px;border:1px solid var(--line);background:rgba(52,44,30,.03);width:fit-content;margin-bottom:18px}
-.tabs button{
+.tabs [role="tab"]{
   height:29px;padding:0 14px;border-radius:7px;font-size:13px;color:var(--txt-2);
-  display:flex;align-items:center;gap:6px;transition:.16s var(--ease);transition-property:var(--t-props);
+  display:flex;align-items:center;gap:6px;cursor:pointer;user-select:none;
+  transition:.16s var(--ease);transition-property:var(--t-props);
 }
-.tabs button:hover{color:var(--txt)}
-.tabs button.on{background:#FFFDF8;color:var(--txt);box-shadow:0 1px 3px rgba(52,44,30,.12),0 0 0 1px rgba(52,44,30,.04)}
-.tabs button .num{font-family:var(--mono);font-size:11px;color:var(--txt-3)}
-.tabs button.on .num{color:var(--blue)}
+.tabs [role="tab"]:hover{color:var(--txt)}
+.tabs [role="tab"][data-focus-visible]{outline:2px solid var(--blue);outline-offset:1px}
+.tabs [role="tab"].on{background:#FFFDF8;color:var(--txt);box-shadow:0 1px 3px rgba(52,44,30,.12),0 0 0 1px rgba(52,44,30,.04)}
+.tabs [role="tab"] .num{font-family:var(--mono);font-size:11px;color:var(--txt-3)}
+.tabs [role="tab"].on .num{color:var(--blue)}
 
 /* Mindmap */
 .mm-stage{

@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Icon } from '@/components/ui/Icon';
 import { Modal } from '@/components/ui/Modal';
 import { QuickAdd } from '@/components/ui/QuickAdd';
+import { Tabs } from '@/components/ui/Tabs';
 import { BookDetail } from '@/components/book/BookDetail';
 import { useStore } from '@/lib/local/store';
 import { useAsyncData } from '@/lib/local/use-async';
@@ -187,13 +188,18 @@ export default function BooksView() {
         </button>
       </div>
 
-      <div className="tabs">
-        {STATUS_TABS.map((t) => (
-          <button key={t.key} className={tab === t.key ? 'on' : ''} onClick={() => setTab(t.key)}>
-            {t.label} <span className="num">{view.counts[t.key] ?? 0}</span>
-          </button>
-        ))}
-      </div>
+      <Tabs
+        items={STATUS_TABS.map((t) => ({
+          key: t.key,
+          label: (
+            <>
+              {t.label} <span className="num">{view.counts[t.key] ?? 0}</span>
+            </>
+          ),
+        }))}
+        value={tab}
+        onChange={setTab}
+      />
 
       {shown.length === 0 ? (
         <div className="card pad" style={{ color: 'var(--txt-3)', fontSize: 13, marginBottom: 18 }}>

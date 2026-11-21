@@ -4,6 +4,7 @@ import FinanceView from '@/components/views/FinanceView';
 import SocialView from '@/components/views/SocialView';
 import GoalView from '@/components/views/GoalView';
 import { ModuleTodos } from '@/components/home/ModuleTodos';
+import { Tabs } from '@/components/ui/Tabs';
 import { useTabParam } from '@/lib/local/use-tab';
 
 const TABS = [
@@ -24,17 +25,7 @@ export default function LifePage() {
         </div>
       </div>
 
-      <div className="tabs">
-        {TABS.map((t) => (
-          <button
-            key={t.key}
-            className={tab === t.key ? 'on' : ''}
-            onClick={() => select(t.key)}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <Tabs items={TABS} value={tab} onChange={select} />
 
       {tab === 'finance' ? <FinanceView />
       : tab === 'social' ? <SocialView />

@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 
 import { Icon } from '@/components/ui/Icon';
+import { Tabs } from '@/components/ui/Tabs';
 import { useToast } from '@/components/ui/toast';
 import { useStore } from '@/lib/local/store';
 import {
@@ -151,17 +152,15 @@ export default function ImportView() {
     <>
       
 
-      <div className="tabs">
-        <button className={tab === 'csv' ? 'on' : ''} onClick={() => setTab('csv')}>
-          通用 CSV
-        </button>
-        <button className={tab === 'github' ? 'on' : ''} onClick={() => setTab('github')}>
-          GitHub
-        </button>
-        <button className={tab === 'backup' ? 'on' : ''} onClick={() => setTab('backup')}>
-          导出包
-        </button>
-      </div>
+      <Tabs
+        items={[
+          { key: 'csv', label: '通用 CSV' },
+          { key: 'github', label: 'GitHub' },
+          { key: 'backup', label: '导出包' },
+        ]}
+        value={tab}
+        onChange={(k) => setTab(k as Tab)}
+      />
 
       {tab === 'csv' ? (
         <>
