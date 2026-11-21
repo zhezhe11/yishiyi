@@ -31,6 +31,21 @@ export function isModelReady(): boolean {
 }
 
 /**
+ * 镜像站的跨域预检只放行 `range`，而 Transformers.js 会带
+ * `cache: 'no-store'`（浏览器再补 Cache-Control / Pragma）和 `Range`，
+ * 预检被拒后整个请求报 CORS 失败。这里把这两样去掉，只留普通 GET。
+ * 模型文件不大，整份下载比断续续传更稳。
+ */
+function plainFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const next: RequestInit = { ...init };
+  delete next.cache;
+  const headers = new Headers(next.headers);
+  headers.delete('range');
+  next.headers = headers;
+  return fetch(input, next);
+}
+
+/**
  * 加载模型。第一次会从镜像下载并缓存，之后直接读缓存。
  * 多个调用共享同一次加载，不会重复拉。
  */
@@ -46,14 +61,20 @@ export async function loadAsr(
     env.remoteHost = REMOTE_HOST;
     // 浏览器里跑 WASM，不碰 Node 的本地文件系统
     env.allowLocalModels = false;
+    env.fetch = plainFetch;
+
+    // 一次要拉好几个文件，各自 0→100 会让进度来回跳，这里按文件取平均
+    const perFile = new Map<string, number>();
 
     const asr = await pipeline('automatic-speech-recognition', MODEL, {
       dtype: 'q8',
       device: 'wasm',
-      progress_callback: (p: { status?: string; progress?: number }) => {
-        if (p.status === 'progress' && typeof p.progress === 'number') {
-          onProgress?.({ phase: 'download', percent: Math.round(p.progress) });
-        }
+      progress_callback: (p: { status?: string; progress?: number; file?: string }) => {
+        if (p.status !== 'progress' || typeof p.progress !== 'number') return;
+        perFile.set(p.file ?? 'model', p.progress);
+        let sum = 0;
+        for (const v of perFile.values()) sum += v;
+        onProgress?.({ phase: 'download', percent: Math.round(sum / perFile.size) });
       },
     });
 
@@ -67,6 +88,18 @@ export async function loadAsr(
   });
 
   return pipelinePromise;
+}
+
+/**
+ * 录音几乎无声时返回 true。
+ *
+ * Whisper 对纯静音会凭空编出字（实测得到「你不想要我」），
+ * 与其把胡话填进输入框，不如直接提示没听清。
+ */
+export function isSilent(audio: Float32Array): boolean {
+  let sum = 0;
+  for (let i = 0; i < audio.length; i++) sum += audio[i] * audio[i];
+  return Math.sqrt(sum / Math.max(1, audio.length)) < 0.004;
 }
 
 /** 把 16kHz 单声道音频转成文字 */

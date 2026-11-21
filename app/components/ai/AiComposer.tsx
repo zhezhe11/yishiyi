@@ -4,7 +4,7 @@ import { useRef, useState } from 'react';
 
 import { Icon } from '@/components/ui/Icon';
 import { useToast } from '@/components/ui/toast';
-import { isModelReady, transcribe } from '@/lib/speech/offline';
+import { isModelReady, isSilent, transcribe } from '@/lib/speech/offline';
 import { startRecording, type Recorder } from '@/lib/speech/recorder';
 import { TERMS } from '@/lib/terms';
 import type { AiContext } from '@/lib/local/ai';
@@ -73,6 +73,10 @@ export function AiComposer({
 
     try {
       const pcm = await rec.stop();
+      if (isSilent(pcm)) {
+        toast.show('没听到声音 —— 看看麦克风有没有静音，再说一次');
+        return;
+      }
       const text = await transcribe(pcm, (p) => {
         if (p.phase === 'download') {
           setPercent(p.percent);
@@ -89,10 +93,11 @@ export function AiComposer({
       const base = draft.trim() ? `${draft.replace(/\s+$/, '')} ` : '';
       onDraft(base + text);
     } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
       toast.show(
-        err instanceof Error
-          ? `转写失败：${err.message}`
-          : '转写失败 —— 模型可能没下载完整，再试一次',
+        /fetch|network|load/i.test(msg)
+          ? '语音模型下载失败 —— 镜像站这会儿不通，过一会儿再点「说」重试'
+          : `转写失败：${msg || '模型可能没下载完整，再试一次'}`,
       );
     } finally {
       setPhase('idle');
@@ -187,7 +192,7 @@ export function AiComposer({
           ? '正在录音 —— 再点一下「停」，本机转写成文字'
           : phase === 'loading'
             ? percent !== null
-              ? `首次使用，正在下载语音模型 ${percent}%（约 75 MB，只需一次）`
+              ? `首次使用，正在下载语音模型 ${percent}%（约 75 MB，一两分钟，只需一次）`
               : '正在准备语音模型…'
             : phase === 'transcribing'
               ? '正在本机转写…'
