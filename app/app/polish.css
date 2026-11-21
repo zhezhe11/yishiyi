@@ -604,6 +604,9 @@ select.input:disabled {
 
 .select-content {
   z-index: 90;
+  /* Radix 弹窗打开时会给 body 设 pointer-events:none 防止点穿；
+     下拉是 portal 到 body 之外的，必须自己把事件收回来，否则选项点不中 */
+  pointer-events: auto;
   min-width: var(--trigger-width);
   max-height: min(320px, 60vh);
   overflow: hidden;

@@ -34,6 +34,14 @@
 @custom-variant ltr (&:dir(ltr));
 
 /*
+ * Radix 弹窗会给 body 设 pointer-events:none，BoardUI 的弹层 portal 在 body 之外，
+ * 不把事件收回来，弹窗里的日期选择器就点不中。
+ */
+.boardui-popover {
+  pointer-events: auto;
+}
+
+/*
  * 把 BoardUI 的语义色对到现有调色板：
  * 深色底用 --surf-*，文字用 --txt-*，边框与强调色沿用 --line / --blue，
  * 这样放进来不会是一块突兀的灰蓝。
