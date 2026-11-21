@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ThinkingOrb, type OrbState } from 'thinking-orbs';
 
 import { Icon } from '@/components/ui/Icon';
+import { heatText } from '@/lib/sources/format';
 import { DOMAIN_META } from '@/lib/local/presentation';
 import { kindLabel } from '@/lib/domain/kind-labels';
 import type { ChatMessage } from '@/lib/db/ai-sessions';
@@ -204,6 +205,12 @@ function SourceList({ message }: { message: ChatMessage }) {
               <span className="m">
                 {s.site}
                 {s.verdict ? ` · ${s.verdict}` : ''}
+                {s.heat ? (
+                  <>
+                    {' · '}
+                    <span style={{ color: 'var(--amber)' }}>{heatText(s.heat)}</span>
+                  </>
+                ) : null}
               </span>
             </a>
           </li>

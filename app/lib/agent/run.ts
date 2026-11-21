@@ -23,7 +23,9 @@ import {
 } from './prompts';
 import { runQueries } from './search';
 import { runWatch, watchAction } from './watch';
-import { searchGithub, siteQueries, wantsGithub } from './trends';
+import { searchGithub, wantsGithub } from './trends';
+import { toSearchHits, wantsBilibili } from './platforms';
+import { platformSearch } from '@/lib/sources/client';
 import { assess, pickSources } from './verify';
 import type { AgentMode, AgentProgress, AgentSource } from './types';
 
@@ -132,6 +134,7 @@ export async function runAgent(input: AgentTurnInput): Promise<AgentTurnResult> 
             site: s.site,
             publishedAt: s.publishedAt,
             verdict: s.verdict,
+            heat: s.heat,
           })),
           agent: {
             mode: 'watch',
@@ -151,31 +154,38 @@ export async function runAgent(input: AgentTurnInput): Promise<AgentTurnResult> 
     /* 第一轮 */
     if (queries.length > 0) {
       input.onProgress?.({ stage: 'searching', found: 0, round: 1 });
-      if (mode === 'hot') {
-        // 热点模式补两个平台：GitHub 直接查，B 站用站点限定
-        queries = [
-          ...queries,
-          ...siteQueries(input.text.slice(0, 40), ['bilibili.com']),
-        ].slice(0, 6);
-      }
-      const r1 = await runQueries({
-        provider: cfg.provider,
-        apiKey,
-        queries,
-        maxResults: cfg.max_results,
-        signal,
-      });
+      queries = queries.slice(0, 6);
+
+      // 通用搜索与平台原生检索并行 —— 平台那一路失败也不影响通用搜索
+      const topic = plan.queries[0] ?? input.text.slice(0, 40);
+      const platformP =
+        wantsBilibili(input.text, mode) && !signal.aborted
+          ? platformSearch({ platform: 'bilibili', query: topic, limit: 5 })
+          : Promise.resolve([]);
+
+      const [r1, biliHits] = await Promise.all([
+        runQueries({
+          provider: cfg.provider,
+          apiKey,
+          queries,
+          maxResults: cfg.max_results,
+          signal,
+        }),
+        platformP,
+      ]);
+
       const githubHits =
         mode === 'hot' && wantsGithub(input.text) && !signal.aborted
           ? await searchGithub({
-              query: plan.queries[0] ?? input.text.slice(0, 40),
+              query: topic,
               days: 14,
               limit: 5,
               signal,
             }).catch(() => [])
           : [];
+
       rounds = 1;
-      sources = assess([...githubHits, ...r1.hits]);
+      sources = assess([...toSearchHits(biliHits), ...githubHits, ...r1.hits]);
       input.onProgress?.({ stage: 'verifying', found: sources.length, round: 1 });
     }
 
@@ -209,6 +219,7 @@ export async function runAgent(input: AgentTurnInput): Promise<AgentTurnResult> 
             url: s.url,
             snippet: s.snippet,
             publishedAt: s.publishedAt,
+            heat: s.heat,
           })),
         );
         input.onProgress?.({ stage: 'verifying', found: sources.length, round: 2 });
@@ -288,6 +299,7 @@ export async function runAgent(input: AgentTurnInput): Promise<AgentTurnResult> 
         site: s.site,
         publishedAt: s.publishedAt,
         verdict: s.verdict,
+        heat: s.heat,
       })),
       agent: {
         mode,

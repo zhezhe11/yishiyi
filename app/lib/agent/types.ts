@@ -21,6 +21,8 @@ export interface AgentSource {
   publishedAt: number | null;
   level: SourceLevel;
   verdict: SourceVerdict;
+  /** 平台原生热度（播放、赞同…）；通用搜索的来源没有 */
+  heat: { label: string; value: number } | null;
   /** 只拿到摘要，还是读过正文 */
   read: 'snippet' | 'full';
 }
@@ -48,6 +50,8 @@ export interface MessageSource {
   site: string;
   publishedAt: number | null;
   verdict: SourceVerdict;
+  /** 平台原生热度；旧消息没有这个字段，照常渲染 */
+  heat?: { label: string; value: number } | null;
 }
 
 export interface AgentMeta {

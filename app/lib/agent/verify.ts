@@ -123,6 +123,7 @@ export function assess(hits: SearchHit[]): AgentSource[] {
       publishedAt: h.publishedAt,
       level,
       verdict: baseVerdict(level),
+      heat: h.heat ?? null,
       read: 'snippet',
     });
   }

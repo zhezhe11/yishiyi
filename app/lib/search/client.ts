@@ -13,6 +13,8 @@ export interface SearchHit {
   snippet: string;
   /** 发布时间（毫秒）。拿不到就是 null —— 不猜 */
   publishedAt: number | null;
+  /** 平台原生热度（播放、赞同…）。通用搜索没有，就留空 */
+  heat?: { label: string; value: number } | null;
 }
 
 export interface SearchRequest {
