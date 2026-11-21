@@ -3,6 +3,7 @@
  */
 
 import type { DbClient } from './client';
+import { recordChange } from './changes';
 import type { TreeNode } from '@/lib/mindmap/layout';
 
 export async function getLearningMap(
@@ -26,6 +27,15 @@ export async function saveLearningMap(
      on conflict (user_id) do update set root = excluded.root, updated_at = now()`,
     [args.userId, JSON.stringify(args.root)],
   );
+
+  // 每个用户只有一张学习导图，用 user_id 当行标识
+  await recordChange(db, {
+    userId: args.userId,
+    tbl: 'learning_map',
+    rowId: args.userId,
+    op: 'upsert',
+    fields: { root: args.root },
+  });
 }
 
 export async function clearLearningMap(
@@ -33,4 +43,11 @@ export async function clearLearningMap(
   args: { userId: string },
 ): Promise<void> {
   await db.query('delete from learning_map where user_id = $1', [args.userId]);
+
+  await recordChange(db, {
+    userId: args.userId,
+    tbl: 'learning_map',
+    rowId: args.userId,
+    op: 'delete',
+  });
 }

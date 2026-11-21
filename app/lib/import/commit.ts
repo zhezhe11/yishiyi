@@ -184,6 +184,8 @@ export async function commitImport(
       policyVersion: POLICY_VERSION,
       source: 'import',
       sourceRef: realRef ? { importer: input.importerId, ref: realRef } : null,
+      // 导入器自己按批次写日志（带批次 hlc 与 import_row），这里不再重复记
+      skipChangeLog: true,
     });
 
     await appendChange(db, {

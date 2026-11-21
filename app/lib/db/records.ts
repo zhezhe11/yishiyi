@@ -6,6 +6,7 @@
 
 import type { DbClient } from './client';
 import { writeRecordMetrics } from './metrics';
+import { recordChange } from './changes';
 import { policyOf } from '@/lib/sensitivity/policy';
 import type { Domain } from '@/lib/domain/types';
 import type { SensitivityVerdict } from '@/lib/sensitivity/types';
@@ -39,6 +40,8 @@ export interface InsertRecordInput {
   policyVersion?: string;
   source?: 'manual' | 'paste' | 'import' | 'voice' | 'ai';
   sourceRef?: Record<string, unknown> | null;
+  /** 调用方自己会写变更日志时置 true，避免重复记两条 */
+  skipChangeLog?: boolean;
 }
 
 export interface RecordRow {
@@ -184,6 +187,27 @@ export async function insertRecord(
     occurredAt,
   });
 
+  if (!input.skipChangeLog) {
+    await recordChange(db, {
+      userId: input.userId,
+      tbl: 'record',
+      rowId: row.id,
+      op: 'upsert',
+      fields: {
+        domain: input.domain,
+        kind: input.kind,
+        occurred_at: occurredAt.toISOString(),
+        title: input.title ?? null,
+        note: input.note ?? null,
+        payload: input.payload,
+        private: input.private ?? false,
+        sensitivity: verdict.level,
+        send_mode: verdict.sendMode,
+        source: input.source ?? 'manual',
+      },
+    });
+  }
+
   return { id: row.id, createdAt: row.created_at };
 }
 
@@ -207,9 +231,12 @@ export async function updateRecord(
 ): Promise<boolean> {
   const sets: string[] = [];
   const params: unknown[] = [input.userId, input.id];
-  const push = (frag: string, value: unknown) => {
+  // 同时记下「这一次改了什么」，用于变更日志的字段级 delta
+  const delta: Record<string, unknown> = {};
+  const push = (frag: string, value: unknown, key = frag) => {
     params.push(value);
     sets.push(`${frag} = $${params.length}`);
+    delta[key] = value;
   };
 
   if (input.title !== undefined) push('title', input.title);
@@ -243,6 +270,21 @@ export async function updateRecord(
       returning id`,
     params,
   );
+
+  if (rows.length > 0) {
+    // payload 在库里是 jsonb，日志里存对象本身，方便对端直接应用
+    if (typeof delta.payload === 'string') {
+      delta.payload = input.payload;
+    }
+    await recordChange(db, {
+      userId: input.userId,
+      tbl: 'record',
+      rowId: input.id,
+      op: 'upsert',
+      fields: delta,
+    });
+  }
+
   return rows.length > 0;
 }
 
@@ -257,6 +299,14 @@ export async function softDeleteRecord(
       returning id`,
     [args.userId, args.id],
   );
+  if (rows.length > 0) {
+    await recordChange(db, {
+      userId: args.userId,
+      tbl: 'record',
+      rowId: args.id,
+      op: 'delete',
+    });
+  }
   return rows.length > 0;
 }
 

@@ -260,6 +260,8 @@ export async function capture(input: CaptureInput): Promise<CaptureResult> {
       verdict,
       policyVersion: POLICY_VERSION,
       source: 'ai',
+      // 这一层自己写变更日志（带批次 hlc），避免重复记两条
+      skipChangeLog: true,
     });
 
     await appendChange(db, {

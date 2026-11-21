@@ -3,6 +3,7 @@
  */
 
 import type { DbClient } from './client';
+import { recordChange } from './changes';
 
 export interface ChatRecordRef {
   id: string;
@@ -73,7 +74,15 @@ export async function createSession(
     'insert into ai_session (user_id, title) values ($1, $2) returning id',
     [args.userId, (args.title ?? '新对话').slice(0, 60)],
   );
-  return { id: rows[0].id };
+  const id = rows[0].id;
+  await recordChange(db, {
+    userId: args.userId,
+    tbl: 'ai_session',
+    rowId: id,
+    op: 'upsert',
+    fields: { title: (args.title ?? '新对话').slice(0, 60), messages: [] },
+  });
+  return { id };
 }
 
 /** 整段覆盖写入 —— 会话短，比增量合并简单可靠 */
@@ -89,6 +98,16 @@ export async function saveMessages(
       where id = $2 and user_id = $1`,
     [args.userId, args.id, JSON.stringify(args.messages), args.title ?? null],
   );
+
+  const fields: Record<string, unknown> = { messages: args.messages };
+  if (args.title !== undefined) fields.title = args.title;
+  await recordChange(db, {
+    userId: args.userId,
+    tbl: 'ai_session',
+    rowId: args.id,
+    op: 'upsert',
+    fields,
+  });
 }
 
 export async function renameSession(
@@ -109,6 +128,13 @@ export async function deleteSession(
     args.userId,
     args.id,
   ]);
+
+  await recordChange(db, {
+    userId: args.userId,
+    tbl: 'ai_session',
+    rowId: args.id,
+    op: 'delete',
+  });
 }
 
 /** 从第一条用户消息生成标题 */

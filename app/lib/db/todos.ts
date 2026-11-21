@@ -6,6 +6,7 @@
  */
 
 import type { DbClient } from './client';
+import { recordChange } from './changes';
 
 export interface TodoRow {
   id: string;
@@ -72,6 +73,21 @@ export async function addTodo(
   );
   const id = rows[0]?.id;
   if (!id) throw new Error('待办写入失败');
+
+  await recordChange(db, {
+    userId: args.userId,
+    tbl: 'todo',
+    rowId: id,
+    op: 'upsert',
+    fields: {
+      title,
+      note: args.note ?? null,
+      due_at: args.dueAt ?? null,
+      domain: args.domain ?? null,
+      kind: args.kind ?? null,
+      payload: args.payload ?? {},
+    },
+  });
   return { id };
 }
 
@@ -83,6 +99,13 @@ export async function deleteTodo(
     args.userId,
     args.id,
   ]);
+
+  await recordChange(db, {
+    userId: args.userId,
+    tbl: 'todo',
+    rowId: args.id,
+    op: 'delete',
+  });
 }
 
 /** 标完成 —— 同时记下那条记录 */
@@ -96,6 +119,15 @@ export async function markDone(
       where user_id = $1 and id = $2`,
     [args.userId, args.id, args.recordId],
   );
+
+  await recordChange(db, {
+    userId: args.userId,
+    tbl: 'todo',
+    rowId: args.id,
+    op: 'upsert',
+    // 对端按这个时间落库，几毫秒的偏差不影响次序（HLC 才是仲裁）
+    fields: { done_at: new Date().toISOString(), record_id: args.recordId },
+  });
 }
 
 /** 撤销完成 —— 清掉 done_at 与记录关联（记录的软删由调用方做） */
@@ -109,6 +141,14 @@ export async function markUndone(
       where user_id = $1 and id = $2`,
     [args.userId, args.id],
   );
+
+  await recordChange(db, {
+    userId: args.userId,
+    tbl: 'todo',
+    rowId: args.id,
+    op: 'upsert',
+    fields: { done_at: null, record_id: null },
+  });
 }
 
 export interface TodoStats {

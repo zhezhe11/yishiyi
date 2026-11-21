@@ -3,6 +3,7 @@
  */
 
 import type { DbClient } from './client';
+import { recordChange } from './changes';
 import type { RawItem } from '@/lib/feeds/parse';
 
 export interface InterestRow {
@@ -102,6 +103,14 @@ export async function addInterest(
   );
   const id = rows[0]?.id;
   if (!id) throw new Error('领域创建失败');
+
+  await recordChange(db, {
+    userId: args.userId,
+    tbl: 'interest',
+    rowId: id,
+    op: 'upsert',
+    fields: { name: args.name.trim(), keywords: args.keywords ?? [], dot: args.dot ?? null },
+  });
   return { id };
 }
 
@@ -129,6 +138,18 @@ export async function updateInterest(
       args.dot ?? null,
     ],
   );
+
+  const fields: Record<string, unknown> = {};
+  if (args.name !== undefined) fields.name = args.name.trim();
+  if (args.keywords !== undefined) fields.keywords = args.keywords;
+  if (args.dot !== undefined) fields.dot = args.dot;
+  await recordChange(db, {
+    userId: args.userId,
+    tbl: 'interest',
+    rowId: args.id,
+    op: 'upsert',
+    fields,
+  });
 }
 
 export async function deleteInterest(
@@ -139,6 +160,13 @@ export async function deleteInterest(
     args.userId,
     args.id,
   ]);
+
+  await recordChange(db, {
+    userId: args.userId,
+    tbl: 'interest',
+    rowId: args.id,
+    op: 'delete',
+  });
 }
 
 /* ── 订阅源 ───────────────────────────────────────────────────── */
@@ -169,6 +197,18 @@ export async function addFeed(
   );
   const id = rows[0]?.id;
   if (!id) throw new Error('订阅源添加失败');
+
+  await recordChange(db, {
+    userId: args.userId,
+    tbl: 'feed',
+    rowId: id,
+    op: 'upsert',
+    fields: {
+      interest_id: args.interestId,
+      title: args.title.trim(),
+      url: args.url.trim(),
+    },
+  });
   return { id };
 }
 
@@ -180,6 +220,13 @@ export async function deleteFeed(
     args.userId,
     args.id,
   ]);
+
+  await recordChange(db, {
+    userId: args.userId,
+    tbl: 'feed',
+    rowId: args.id,
+    op: 'delete',
+  });
 }
 
 export async function markFeedFetched(
@@ -223,7 +270,24 @@ export async function saveItems(
         it.publishedAt ? new Date(it.publishedAt).toISOString() : null,
       ],
     );
-    if (rows.length > 0) added += 1;
+    if (rows.length > 0) {
+      added += 1;
+      await recordChange(db, {
+        userId: args.userId,
+        tbl: 'feed_item',
+        rowId: rows[0].id,
+        op: 'upsert',
+        fields: {
+          feed_id: args.feedId,
+          guid,
+          title: it.title,
+          link: it.link,
+          summary: it.summary || null,
+          author: it.author,
+          published_at: it.publishedAt ? new Date(it.publishedAt).toISOString() : null,
+        },
+      });
+    }
   }
   return added;
 }
@@ -254,6 +318,14 @@ export async function markRead(
       where user_id = $1 and id = $2`,
     [args.userId, args.id, args.read],
   );
+
+  await recordChange(db, {
+    userId: args.userId,
+    tbl: 'feed_item',
+    rowId: args.id,
+    op: 'upsert',
+    fields: { read_at: args.read ? new Date().toISOString() : null },
+  });
 }
 
 export async function setStarred(
@@ -267,6 +339,14 @@ export async function setStarred(
       where user_id = $1 and id = $2`,
     [args.userId, args.id, args.starred],
   );
+
+  await recordChange(db, {
+    userId: args.userId,
+    tbl: 'feed_item',
+    rowId: args.id,
+    op: 'upsert',
+    fields: { starred: args.starred },
+  });
 }
 
 /** 收藏时随手记一句心得 */
@@ -279,6 +359,14 @@ export async function setItemNote(
     args.id,
     args.note.trim() || null,
   ]);
+
+  await recordChange(db, {
+    userId: args.userId,
+    tbl: 'feed_item',
+    rowId: args.id,
+    op: 'upsert',
+    fields: { note: args.note.trim() || null },
+  });
 }
 
 export interface StarredItem extends FeedItemRow {

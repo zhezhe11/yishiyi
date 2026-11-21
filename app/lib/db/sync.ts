@@ -29,9 +29,12 @@ export type SyncTable =
   | 'book_map'
   | 'interest'
   | 'feed'
+  | 'feed_item'
   | 'todo'
   | 'record_entity'
-  | 'entity_link'
+  | 'correlation'
+  | 'learning_map'
+  | 'trip_photo'
   | 'journal'
   | 'journal_entity';
 

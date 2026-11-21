@@ -6,6 +6,7 @@
  */
 
 import type { DbClient } from './client';
+import { recordChange } from './changes';
 import type { TreeNode } from '@/lib/mindmap/layout';
 
 /** 导图与笔记挂在哪种对象上：书 或 技能 */
@@ -71,6 +72,21 @@ export async function addNote(
 
   const id = rows[0]?.id;
   if (!id) throw new Error('笔记写入失败');
+
+  await recordChange(db, {
+    userId: args.userId,
+    tbl: 'book_note',
+    rowId: id,
+    op: 'upsert',
+    fields: {
+      book_key: args.bookKey,
+      kind: args.kind ?? 'book',
+      body,
+      page: args.page ?? null,
+      map_id: args.mapId ?? null,
+      node_name: args.nodeName ?? null,
+    },
+  });
   return { id };
 }
 
@@ -82,6 +98,13 @@ export async function deleteNote(
     args.userId,
     args.id,
   ]);
+
+  await recordChange(db, {
+    userId: args.userId,
+    tbl: 'book_note',
+    rowId: args.id,
+    op: 'delete',
+  });
 }
 
 export interface BookMapRow {
@@ -131,6 +154,19 @@ export async function createBookMap(
   );
   const id = rows[0]?.id;
   if (!id) throw new Error('导图创建失败');
+
+  await recordChange(db, {
+    userId: args.userId,
+    tbl: 'book_map',
+    rowId: id,
+    op: 'upsert',
+    fields: {
+      book_key: args.bookKey,
+      kind: args.kind ?? 'book',
+      title: args.title.trim() || '导图',
+      root: args.root,
+    },
+  });
   return { id };
 }
 
@@ -143,6 +179,14 @@ export async function saveBookMap(
       where user_id = $1 and id = $2`,
     [args.userId, args.mapId, JSON.stringify(args.root)],
   );
+
+  await recordChange(db, {
+    userId: args.userId,
+    tbl: 'book_map',
+    rowId: args.mapId,
+    op: 'upsert',
+    fields: { root: args.root },
+  });
 }
 
 export async function renameBookMap(
@@ -153,6 +197,14 @@ export async function renameBookMap(
     'update book_map set title = $3, updated_at = now() where user_id = $1 and id = $2',
     [args.userId, args.mapId, args.title.trim() || '导图'],
   );
+
+  await recordChange(db, {
+    userId: args.userId,
+    tbl: 'book_map',
+    rowId: args.mapId,
+    op: 'upsert',
+    fields: { title: args.title.trim() || '导图' },
+  });
 }
 
 /** 删导图时，笔记不跟着删，只把节点关联断开（map_id 置空由外键 set null 完成） */
@@ -164,6 +216,13 @@ export async function deleteBookMap(
     args.userId,
     args.mapId,
   ]);
+
+  await recordChange(db, {
+    userId: args.userId,
+    tbl: 'book_map',
+    rowId: args.mapId,
+    op: 'delete',
+  });
 }
 
 export interface BookExtra {
