@@ -57,10 +57,12 @@
     "@radix-ui/react-select": "^2.4.1",
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1",
+    "border-beam": "^1.4.1",
     "next": "16.4.6",
     "pg": "^8.23.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
+    "thinking-orbs": "^0.3.2",
     "uuid": "^14.0.3"
   },
   "devDependencies": {

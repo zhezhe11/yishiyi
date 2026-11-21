@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 
+import { ThinkingOrb, type OrbState } from 'thinking-orbs';
+
 import { Icon } from '@/components/ui/Icon';
 import { DOMAIN_META } from '@/lib/local/presentation';
 import { kindLabel } from '@/lib/domain/kind-labels';
@@ -15,6 +17,14 @@ export interface MentionEntity {
   name: string;
   type: string;
 }
+
+/** 阶段 → 光球状态：让人一眼看出卡在哪一步，而不是笼统的「转圈」 */
+const STAGE_ORB: Partial<Record<ConvStatus, OrbState>> = {
+  creating: 'connecting',
+  parsing: 'searching',
+  answering: 'composing',
+  saving: 'shaping',
+};
 
 const STAGE_HINT: Partial<Record<ConvStatus, string>> = {
   creating: '正在准备…',
@@ -36,7 +46,12 @@ function ThinkingBubble({ status }: { status: ConvStatus }) {
       <div className="ai-av thinking">AI</div>
       <div className="ai-text">
         <div className="ai-thinking">
-          <span className="ai-orb" aria-hidden />
+          <ThinkingOrb
+            state={STAGE_ORB[status] ?? 'breathing'}
+            size={20}
+            theme="auto"
+            aria-label={hint}
+          />
           <span key={hint} className="ai-think-hint">{hint}</span>
           {elapsed >= 3 ? <span className="ai-think-time">{elapsed}s</span> : null}
         </div>

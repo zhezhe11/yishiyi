@@ -630,75 +630,16 @@ select.link-add {
 }
 
 /* ── AI 思考指示器：一圈缓慢转动的光，加一颗呼吸的点 ─────────────── */
-.ai-orb {
-  position: relative;
-  width: 18px;
-  height: 18px;
-  flex: 0 0 auto;
-}
-.ai-orb::before,
-.ai-orb::after {
-  content: '';
-  position: absolute;
-  border-radius: 50%;
-}
-.ai-orb::before {
-  inset: 0;
-  background: conic-gradient(
-    from 0deg,
-    transparent 0deg,
-    rgba(95, 199, 167, 0.9) 90deg,
-    transparent 200deg
-  );
-  animation: orbSpin 1.6s linear infinite;
-  mask: radial-gradient(circle, transparent 52%, #000 56%);
-  -webkit-mask: radial-gradient(circle, transparent 52%, #000 56%);
-}
-.ai-orb::after {
-  inset: 6px;
-  background: var(--blue);
-  animation: orbBreathe 1.6s ease-in-out infinite;
-}
-@keyframes orbSpin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-@keyframes orbBreathe {
-  0%, 100% { opacity: 0.45; transform: scale(0.8); }
-  50% { opacity: 1; transform: scale(1); }
-}
-
-/* ── 录音中的输入框：一圈流动的边框 ─────────────────────────────── */
-.ai-composer[data-listening] {
-  position: relative;
-}
-.ai-composer[data-listening]::after {
-  content: '';
-  position: absolute;
-  inset: -1px;
-  border-radius: inherit;
-  padding: 1px;
-  background: conic-gradient(
-    from 0deg,
-    rgba(95, 199, 167, 0) 0deg,
-    rgba(95, 199, 167, 0.85) 80deg,
-    rgba(95, 199, 167, 0) 180deg
-  );
-  animation: orbSpin 2.2s linear infinite;
-  -webkit-mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  pointer-events: none;
-}
 
 @media (prefers-reduced-motion: reduce) {
-  .pimg::after,
-  .ai-orb::before,
-  .ai-orb::after,
-  .ai-composer[data-listening]::after {
+  .pimg::after {
     animation: none;
   }
+}
+
+
+/* BorderBeam 包住输入框时，外层要撑满宽度 */
+.ai-beam {
+  display: block;
+  width: 100%;
 }
