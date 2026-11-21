@@ -32,7 +32,6 @@ export interface EventAxisProps {
   onSelect?: (id: string) => void;
 }
 
-const W = 1000;
 const PAD = 30;
 const AXIS_Y = 118;
 const MIN_SPAN = 3 * 86_400_000;
@@ -41,7 +40,6 @@ const DAY = 86_400_000;
 /* 颜色全部走现有设计令牌：轴是配角，事件才是主角 */
 const ACCENT = 'var(--blue)';
 const INK = 'var(--txt)';
-const INK_DIM = 'var(--txt-3)';
 
 /** 底噪点：按轨道着色，其余记录统一用一个中性色 */
 const MINOR_COLOR: Record<string, string> = {
@@ -57,6 +55,14 @@ export function EventAxis({ events, onSelect }: EventAxisProps) {
   const [cursor, setCursor] = useState<{ x: number; t: number } | null>(null);
 
   const svgRef = useRef<SVGSVGElement | null>(null);
+  /**
+   * viewBox 宽度跟容器实际像素走，1 个单位 = 1 像素。
+   * 固定成 1000 的话，容器只有 600px 时整张图会被缩到 0.6 倍，
+   * 9.5px 的刻度字实际只有 5～6px —— 就是「放大也看不清」的原因。
+   */
+  const [W, setW] = useState(1000);
+  // 窄屏放不下 176px 的标签，只在悬停/聚焦时显示当前这一个
+  const compact = W < 560;
   // 「今天」的位置挂载时定一次 —— 每次渲染都取，标记会跟着重绘乱跳
   const [now] = useState(() => Date.now());
   const drag = useRef<{ x: number; from: number; to: number; v: number; t: number } | null>(null);
@@ -80,6 +86,17 @@ export function EventAxis({ events, onSelect }: EventAxisProps) {
   }, [bounds]);
 
   const view = manual ?? initial;
+
+  /* 量一次实际像素宽度，之后容器变化（窗口缩放、侧栏收起）再跟着改 */
+  useEffect(() => {
+    const el = svgRef.current;
+    if (!el) return;
+    const measure = () => setW(Math.max(200, Math.round(el.getBoundingClientRect().width)));
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [bounds]);
 
   const clamp = useCallback(
     (v: { from: number; to: number }) => {
@@ -106,7 +123,7 @@ export function EventAxis({ events, onSelect }: EventAxisProps) {
       if (!view) return PAD;
       return PAD + ((t - view.from) / Math.max(1, view.to - view.from)) * (W - PAD * 2);
     },
-    [view],
+    [view, W],
   );
 
   /* ── 滚轮缩放（要非 passive 才能 preventDefault） ── */
@@ -134,7 +151,7 @@ export function EventAxis({ events, onSelect }: EventAxisProps) {
 
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => el.removeEventListener('wheel', onWheel);
-  }, [clamp, bounds, view]);
+  }, [clamp, bounds, view, W]);
 
   /* ── 拖动平移 ── */
   const onPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
@@ -216,10 +233,21 @@ export function EventAxis({ events, onSelect }: EventAxisProps) {
   );
   const majors = useMemo(() => sorted.filter((e) => e.major), [sorted]);
 
-  const ticks = useMemo(
-    () => (view ? buildTicks(view.from, view.to, xOf) : []),
-    [view, xOf],
-  );
+  const ticks = useMemo(() => {
+    if (!view) return [];
+    const minGap = W < 560 ? 64 : 46;
+    const out: Array<{ x: number; label: string }> = [];
+    let last = -Infinity;
+    for (const t of buildTicks(view.from, view.to, xOf)) {
+      // 落在视野外、或和上一个刻度挤在一起的就不要了 ——
+      // 窄屏下按季度给的刻度会重叠成一团
+      if (t.x < 0 || t.x > W) continue;
+      if (t.x - last < minGap) continue;
+      out.push(t);
+      last = t.x;
+    }
+    return out;
+  }, [view, xOf, W]);
 
   /* 最长空档（整段数据，不随视野变） */
   const longest = useMemo(() => {
@@ -249,7 +277,7 @@ export function EventAxis({ events, onSelect }: EventAxisProps) {
     <div className="eaxis">
       <svg
         ref={svgRef}
-        viewBox={`0 0 ${W} 176`}
+        viewBox={`0 0 ${W} 188`}
         style={{ width: '100%', height: 'auto', display: 'block', touchAction: 'none', cursor: 'grab' }}
         role="img"
         aria-label="大事件轴"
@@ -284,9 +312,14 @@ export function EventAxis({ events, onSelect }: EventAxisProps) {
         </g>
 
         {/* 刻度文字 */}
-        <g fontFamily="var(--mono)" fontSize="9.5" fill={INK_DIM}>
+        <g fontFamily="var(--mono)" fontSize="12" fill="var(--txt-2)">
           {ticks.map((t, i) => (
-            <text key={i} x={t.x} y={AXIS_Y + 32} textAnchor="middle">
+            <text
+              key={i}
+              x={Math.min(Math.max(t.x, 26), W - 26)}
+              y={AXIS_Y + 34}
+              textAnchor="middle"
+            >
               {t.label}
             </text>
           ))}
@@ -317,7 +350,7 @@ export function EventAxis({ events, onSelect }: EventAxisProps) {
               x={Math.min(Math.max(cursor.x, 46), W - 46)}
               y={13}
               textAnchor="middle"
-              fontSize="9"
+              fontSize="11"
               fontFamily="var(--mono)"
               fill={ACCENT}
             >
@@ -351,8 +384,8 @@ export function EventAxis({ events, onSelect }: EventAxisProps) {
               x={(xOf(longest.from) + xOf(longest.to)) / 2}
               y={AXIS_Y + 52}
               textAnchor="middle"
-              fontSize="9"
-              fill="rgba(234,179,8,.75)"
+              fontSize="11"
+              fill="rgba(234,179,8,.85)"
               fontFamily="var(--mono)"
             >
               {`空档 ${longest.days} 天`}
@@ -386,7 +419,7 @@ export function EventAxis({ events, onSelect }: EventAxisProps) {
           if (x < -60 || x > W + 60) return null;
           const on = hover === e.id;
           const row = i % 2; // 标签错开两排，挨得近时不会叠在一起
-          const top = 18 + row * 30;
+          const top = 12 + row * 36;
           const label = `${e.at.getFullYear()}.${String(e.at.getMonth() + 1).padStart(2, '0')}`;
           return (
             <g
@@ -399,33 +432,35 @@ export function EventAxis({ events, onSelect }: EventAxisProps) {
               {/* 光柱 */}
               <rect
                 x={x - 1}
-                y={top + 16}
+                y={top + 21}
                 width="2"
-                height={AXIS_Y - top - 16}
+                height={AXIS_Y - top - 21}
                 fill="url(#eaxisBeam)"
               />
               {/* 标签 */}
-              <g>
+              {!compact || on ? (
+                <g>
                 <rect
-                  x={Math.min(Math.max(x - 74, 2), W - 150)}
+                  x={Math.min(Math.max(x - 88, 2), W - 188)}
                   y={top}
-                  width="148"
-                  height="17"
-                  rx="5"
+                  width="176"
+                  height="22"
+                  rx="6"
                   fill="var(--surf-3)"
                   stroke={on ? 'var(--blue)' : 'var(--line-2)'}
                 />
                 <text
-                  x={Math.min(Math.max(x, 76), W - 76)}
-                  y={top + 12}
+                  x={Math.min(Math.max(x, 88), W - 88)}
+                  y={top + 15}
                   textAnchor="middle"
-                  fontSize="9.5"
+                  fontSize="12"
                   fontFamily="var(--mono)"
                   fill={on ? ACCENT : INK}
                 >
                   {`${label}  ${clip(e.title, 11)}`}
                 </text>
               </g>
+              ) : null}
               {/* 事件点 */}
               <g transform={`translate(${x} ${AXIS_Y})`}>
                 <circle
@@ -471,7 +506,7 @@ export function EventAxis({ events, onSelect }: EventAxisProps) {
                 x={x}
                 y={AXIS_Y - 20}
                 textAnchor="middle"
-                fontSize="8.5"
+                fontSize="10.5"
                 fontFamily="var(--mono)"
                 fill="var(--txt-2)"
               >
