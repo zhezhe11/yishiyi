@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { CollectionView } from './CollectionView';
+import { EditionView } from './EditionView';
 import { Select } from '@/components/ui/Select';
 import { Tabs } from '@/components/ui/Tabs';
 import { pickDaily, shouldAutoRefresh } from '@/lib/local/digest-view';
@@ -11,6 +12,8 @@ import { DIGEST_SKILL } from '@/lib/llm/skills/daily-digest';
 import { ask, modelFor } from '@/lib/local/ai';
 import { useAi } from '@/components/compare/CompareContext';
 import { saveRanking } from '@/lib/db/feeds';
+import { deleteEdition, getEdition, listEditions, saveEdition } from '@/lib/db/editions';
+import { normalizeEdition } from '@/lib/digest/edition';
 import { getSearchConfig } from '@/lib/db/search-config';
 import { decryptSecret } from '@/lib/keys/crypto';
 import {
@@ -65,7 +68,20 @@ export function DigestView() {
   const [ranking, setRanking] = useState(false);
 
   /** 内容 / 收藏 —— 收藏单独一处，不混进学习记录 */
-  const [view, setView] = useState<'feed' | 'collection'>('feed');
+  const [view, setView] = useState<'edition' | 'feed' | 'collection'>('edition');
+  const [editionDate, setEditionDate] = useState<string | null>(null);
+  const editionFileRef = useRef<HTMLInputElement | null>(null);
+
+  const { data: editions, reload: reloadEditions } = useAsyncData(
+    `editions:${userId ?? ''}:${editionDate ?? ''}`,
+    async () => {
+      if (!db || !userId) return { list: [], current: null };
+      const list = await listEditions(db, { userId, limit: 60 });
+      const date = editionDate ?? list[0]?.date ?? null;
+      const current = date ? await getEdition(db, { userId, date }) : null;
+      return { list, current };
+    },
+  );
   const [addingInterest, setAddingInterest] = useState(false);
   const [name, setName] = useState('');
   const [keywords, setKeywords] = useState('');
@@ -411,6 +427,34 @@ export function DigestView() {
   }
 
   /** 导出订阅配置 —— skill 读的就是这份文件 */
+  async function importEditionFile(file: File) {
+    if (!db || !userId) return;
+    let raw: unknown;
+    try {
+      raw = JSON.parse(await file.text());
+    } catch {
+      toast.show('这个文件不是 JSON');
+      return;
+    }
+    const res = normalizeEdition(raw);
+    if (!res.ok) {
+      toast.show(`读不了这份版面：${res.error}`);
+      return;
+    }
+    await saveEdition(db, { userId, edition: res.edition, source: 'skill' });
+    setEditionDate(res.edition.date);
+    await reloadEditions();
+    toast.show(`已导入 ${res.edition.date} 的版面`);
+  }
+
+  async function removeEdition(date: string) {
+    if (!db || !userId) return;
+    await deleteEdition(db, { userId, date });
+    setEditionDate(null);
+    await reloadEditions();
+    toast.show('已删除这一天的版面');
+  }
+
   function exportConfig() {
     const config = {
       interests: interests.map((it) => ({
@@ -433,6 +477,12 @@ export function DigestView() {
           <p>按你关心的领域，每天一份学习内容 —— 文章、视频、播客</p>
         </div>
         <div className="actions">
+          {view === 'edition' ? (
+            <button className="btn btn-primary" onClick={() => editionFileRef.current?.click()}>
+              <Icon name="upload" strokeWidth={1.8} />
+              导入版面
+            </button>
+          ) : null}
           {view === 'feed' ? (
             <>
           <button className="btn" onClick={exportConfig} disabled={interests.length === 0}>
@@ -454,6 +504,7 @@ export function DigestView() {
 
       <Tabs
         items={[
+          { key: 'edition', label: '版面' },
           {
             key: 'feed',
             label: (
@@ -465,7 +516,7 @@ export function DigestView() {
           { key: 'collection', label: '收藏' },
         ]}
         value={view}
-        onChange={(k) => setView(k as 'feed' | 'collection')}
+        onChange={(k) => setView(k as 'edition' | 'feed' | 'collection')}
       />
 
       {note ? (
@@ -479,6 +530,30 @@ export function DigestView() {
           <Icon name="clock" strokeWidth={1.9} />
           {error}
         </div>
+      ) : null}
+
+      {view === 'edition' ? (
+        <>
+          <input
+            ref={editionFileRef}
+            type="file"
+            accept="application/json,.json"
+            hidden
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              e.target.value = '';
+              if (f) void importEditionFile(f);
+            }}
+          />
+          <EditionView
+            edition={editions?.current?.edition ?? null}
+            source={editions?.current?.source}
+            dates={editions?.list ?? []}
+            onPickDate={setEditionDate}
+            onImport={() => editionFileRef.current?.click()}
+            onDelete={(d) => void removeEdition(d)}
+          />
+        </>
       ) : null}
 
       {view === 'feed' ? (

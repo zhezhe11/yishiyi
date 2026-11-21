@@ -24,3 +24,4 @@ export * from './learning-map';
 export * from './correlations';
 export * from './changes';
 export * from './search-config';
+export * from './editions';
