@@ -4,6 +4,7 @@
 
 import type { DbClient } from './client';
 import { recordChange } from './changes';
+import type { AgentMeta, MessageSource } from '@/lib/agent/types';
 
 export interface ChatRecordRef {
   id: string;
@@ -18,6 +19,10 @@ export interface ChatMessage {
   error?: boolean;
   /** role = 'record' 时带上这次拆出来的记录 */
   records?: ChatRecordRef[];
+  /** 联网回答引用的来源；旧消息没有这个字段，照常渲染 */
+  sources?: MessageSource[];
+  /** 这一轮 agent 怎么跑的（模式、查询词、轮数、耗时） */
+  agent?: AgentMeta;
   /** 毫秒时间戳 */
   at: number;
 }

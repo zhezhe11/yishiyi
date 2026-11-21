@@ -110,6 +110,7 @@ export default function AiView() {
         <AiMessageList
           messages={conv.messages}
           status={conv.status}
+          progress={conv.progress}
           busy={conv.busy}
           undoing={conv.undoing}
           entities={entities ?? []}

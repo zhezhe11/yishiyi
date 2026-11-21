@@ -8,6 +8,7 @@ import { Icon } from '@/components/ui/Icon';
 import { DOMAIN_META } from '@/lib/local/presentation';
 import { kindLabel } from '@/lib/domain/kind-labels';
 import type { ChatMessage } from '@/lib/db/ai-sessions';
+import type { AgentProgress } from '@/lib/agent/types';
 import type { Domain } from '@/lib/domain/types';
 import { splitMentions } from '@/lib/journal/mentions';
 import type { ConvStatus } from './useAiConversation';
@@ -21,6 +22,9 @@ export interface MentionEntity {
 /** 阶段 → 光球状态：让人一眼看出卡在哪一步，而不是笼统的「转圈」 */
 const STAGE_ORB: Partial<Record<ConvStatus, OrbState>> = {
   creating: 'connecting',
+  planning: 'connecting',
+  searching: 'searching',
+  verifying: 'searching',
   parsing: 'searching',
   answering: 'composing',
   saving: 'shaping',
@@ -28,19 +32,30 @@ const STAGE_ORB: Partial<Record<ConvStatus, OrbState>> = {
 
 const STAGE_HINT: Partial<Record<ConvStatus, string>> = {
   creating: '正在准备…',
+  planning: '正在规划要查什么…',
+  searching: '正在检索…',
+  verifying: '正在核验来源…',
   parsing: '正在拆成结构化记录…',
   answering: '正在组织回答…',
   saving: '正在保存…',
 };
 
-function ThinkingBubble({ status }: { status: ConvStatus }) {
+function ThinkingBubble({
+  status,
+  found,
+}: {
+  status: ConvStatus;
+  found?: number;
+}) {
   const [elapsed, setElapsed] = useState(0);
   useEffect(() => {
     const t = setInterval(() => setElapsed((n) => n + 1), 1000);
     return () => clearInterval(t);
   }, []);
 
-  const hint = STAGE_HINT[status] ?? '正在思考…';
+  const base = STAGE_HINT[status] ?? '正在思考…';
+  const hint =
+    (status === 'searching' || status === 'verifying') && found ? `${base}已找到 ${found} 条` : base;
   return (
     <div className="ai-msg">
       <div className="ai-av thinking">AI</div>
@@ -63,6 +78,7 @@ function ThinkingBubble({ status }: { status: ConvStatus }) {
 export function AiMessageList({
   messages,
   status,
+  progress,
   busy,
   undoing,
   entities,
@@ -73,6 +89,8 @@ export function AiMessageList({
   messages: ChatMessage[];
   entities: MentionEntity[];
   status: ConvStatus;
+  /** agent 回合的细粒度进度（找到几条来源、第几轮） */
+  progress?: AgentProgress | null;
   busy: boolean;
   undoing: string | null;
   onUndo: (recordId: string) => void;
@@ -105,16 +123,19 @@ export function AiMessageList({
                     className="ai-text"
                     style={{ whiteSpace: 'pre-wrap', ...(m.error ? { color: 'var(--red)' } : {}) }}
                   >
-                    {m.role === 'ai' && !m.error ? (
-                      <MentionText text={m.text} entities={entities} onOpen={onOpenEntity} />
-                    ) : (
-                      m.text
-                    )}
+                      {m.role === 'ai' && !m.error ? (
+                        <>
+                          <MentionText text={m.text} entities={entities} onOpen={onOpenEntity} />
+                          <SourceList message={m} />
+                        </>
+                      ) : (
+                        m.text
+                      )}
                   </div>
                 </div>
               ),
             )}
-        {busy ? <ThinkingBubble status={status} /> : null}
+        {busy ? <ThinkingBubble status={status} found={progress?.found} /> : null}
       </div>
     </div>
   );
@@ -158,6 +179,41 @@ function RecordMessage({
           })}
         </div>
       </div>
+    </div>
+  );
+}
+
+/**
+ * 联网回答的来源列表 —— 每条都能点开原文。
+ * 旧消息没有 sources 字段，这里直接不渲染。
+ */
+function SourceList({ message }: { message: ChatMessage }) {
+  const sources = message.sources ?? [];
+  if (sources.length === 0) return null;
+  const meta = message.agent;
+
+  return (
+    <div className="ai-sources">
+      <div className="ai-sources-h">来源 · {sources.length} 条</div>
+      <ol>
+        {sources.map((s, i) => (
+          <li key={`${s.url}-${i}`}>
+            <a href={s.url} target="_blank" rel="noreferrer noopener">
+              <span className="n">{i + 1}</span>
+              <span className="t">{s.title}</span>
+              <span className="m">
+                {s.site}
+                {s.verdict ? ` · ${s.verdict}` : ''}
+              </span>
+            </a>
+          </li>
+        ))}
+      </ol>
+      {meta ? (
+        <div className="ai-sources-f">
+          检索 {meta.queries.length} 条查询 · {meta.rounds} 轮 · {meta.searchProvider}
+        </div>
+      ) : null}
     </div>
   );
 }

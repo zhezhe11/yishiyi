@@ -14,6 +14,8 @@
  */
 
 import { capture } from '@/lib/capture/pipeline';
+import { runAgent } from '@/lib/agent/run';
+import type { AgentProgress } from '@/lib/agent/types';
 import { addPlannedTodos } from '@/lib/local/planned-todos';
 import { ask, explainModelError, modelFor, type AiContext } from '@/lib/local/ai';
 import { buildScopedContext, type ScopedContext } from '@/lib/local/scoped-context';
@@ -24,10 +26,10 @@ import type { RecordRow } from '@/lib/db/records';
 import type { ChatMessage, ChatRecordRef } from '@/lib/db/ai-sessions';
 import type { Prefs } from '@/lib/local/prefs';
 
-export type InputMode = 'auto' | 'record' | 'chat';
+export type InputMode = 'auto' | 'record' | 'chat' | 'research';
 export type RespondKind = 'record' | 'planned' | 'chat' | 'error';
-/** 阶段 —— UI 用它显示「正在解析 / 正在回答 / 正在保存」 */
-export type RespondStage = 'parsing' | 'answering';
+/** 阶段 —— UI 用它显示「正在规划 / 检索 / 核验 / 回答 / 保存」 */
+export type RespondStage = 'parsing' | 'planning' | 'searching' | 'verifying' | 'answering';
 
 export interface RespondInput {
   db: DbClient;
@@ -42,6 +44,8 @@ export interface RespondInput {
   prefs: Prefs;
   signal?: AbortSignal;
   onStage?: (stage: RespondStage) => void;
+  /** agent 回合的细粒度进度：找到多少来源、第几轮 */
+  onProgress?: (p: AgentProgress) => void;
 }
 
 export interface RespondResult {
@@ -58,6 +62,22 @@ export async function respond(input: RespondInput): Promise<RespondResult> {
   if (intent === 'record') {
     const handled = await runRecord(input);
     if (handled) return handled;
+  }
+  if (intent === 'agent') {
+    const res = await runAgent({
+      db: input.db,
+      userId: input.userId,
+      ai: input.ai,
+      records: input.records,
+      text: input.text,
+      history: input.history,
+      prefs: input.prefs,
+      withData: input.withData,
+      forcedDeep: input.mode === 'research',
+      signal: input.signal,
+      onProgress: input.onProgress,
+    });
+    return { kind: 'chat', message: res.message, refreshRecords: false };
   }
   return runChat(input);
 }

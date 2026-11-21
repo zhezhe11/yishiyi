@@ -15,13 +15,37 @@ export function looksLikeQuestion(text: string): boolean {
   return QUESTION.test(text);
 }
 
-export type InputIntent = 'record' | 'chat';
+/**
+ * 「这句话要不要联网查外部」的粗判。
+ *
+ * 只认问句或明确指令：
+ *   · 「最近 AI 编程工具有什么新东西」→ 问句 + 外部信号
+ *   · 「查一下最近的热点」→ 指令
+ *   · 「我今天研究了 Rust」→ 陈述句，仍然当记录
+ * 判错也不要紧：用户可以手动切到「研究」。
+ */
+const EXTERNAL =
+  /(新闻|热点|趋势|榜单|排行|行业动态|最新(发布|进展|消息|版本)|研究|深度|核实|确认一下|真的吗|发布了什么|上线了|开源了|有什么新|值得读|跟踪|盯一下|进展)/;
+const IMPERATIVE = /^(帮我)?(查一下|查查|搜一下|搜搜|研究一下|研究下|跟踪一下?|关注一下?)/;
+/** 明确在问自己的数据时，即便用了「查一下」也不走联网 */
+const SELF_DATA = /(我的|记录|待办|练了|读了|花了|体重|睡眠)/;
+
+export function looksLikeResearch(text: string): boolean {
+  const t = text.trim();
+  if (IMPERATIVE.test(t)) return !SELF_DATA.test(t);
+  if (!EXTERNAL.test(t)) return false;
+  return looksLikeQuestion(t);
+}
+
+export type InputIntent = 'record' | 'chat' | 'agent';
 
 /** 结合用户手动选的模式，得出这次该怎么处理 */
 export function resolveIntent(
   text: string,
-  mode: 'auto' | InputIntent,
+  mode: 'auto' | Exclude<InputIntent, 'agent'> | 'research',
 ): InputIntent {
-  if (mode !== 'auto') return mode;
+  if (mode === 'research') return 'agent';
+  if (mode === 'record' || mode === 'chat') return mode;
+  if (looksLikeResearch(text)) return 'agent';
   return looksLikeQuestion(text) ? 'chat' : 'record';
 }

@@ -74,7 +74,9 @@ export function AiComposer({
               ? '说一件事，比如「今天练了肩，读了《原则》」…'
               : mode === 'chat'
                 ? '问一个问题，比如「这个月我练了几次」…'
-                : '说一件事记下来，或者问一个问题…'
+                : mode === 'research'
+                  ? '问一个需要联网查的问题，比如「最近 AI 编程工具有什么新东西」…'
+                  : '说一件事记下来，或者问一个问题…'
             : '配置接入点后才能用'
         }
         value={draft}
@@ -96,7 +98,8 @@ export function AiComposer({
           options={[
             { value: 'auto', label: '自动', title: '按内容自己判断' },
             { value: 'record', label: '记录', title: '总是拆成记录' },
-            { value: 'chat', label: '提问', title: '总是当提问回答' },
+            { value: 'chat', label: '提问', title: '只根据你的数据回答' },
+            { value: 'research', label: '研究', title: '联网检索、核验来源后回答' },
           ]}
         />
   
@@ -142,7 +145,11 @@ export function AiComposer({
         {ai.ready
           ? status === 'cancelled'
             ? '已取消，可以重新发送'
-            : '只发送你勾选的数据 · 请确认该服务商的留存与训练政策'
+            : status === 'planning' || status === 'searching' || status === 'verifying'
+              ? '正在联网检索 —— 检索词会发给你配置的搜索服务'
+              : mode === 'research'
+                ? '研究模式：联网检索后回答，下方会附来源'
+                : '只发送你勾选的数据 · 请确认该服务商的留存与训练政策'
           : '配置接入点后，对话内容会发往该服务商'}
       </div>
 

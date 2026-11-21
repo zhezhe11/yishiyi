@@ -15,15 +15,20 @@ import {
 } from '@/lib/db/ai-sessions';
 import { softDeleteRecord } from '@/lib/db/records';
 import type { DbClient } from '@/lib/db/client';
+import type { AgentProgress } from '@/lib/agent/types';
 import type { RecordRow } from '@/lib/db/records';
 import type { AiContext } from '@/lib/local/ai';
 import type { ScopedContext } from '@/lib/local/scoped-context';
 import type { Prefs } from '@/lib/local/prefs';
 import { applyUndoToMessages, isCurrentRequest } from './conversation-utils';
+import { looksLikeResearch } from '@/lib/local/intent';
 
 export type ConvStatus =
   | 'idle'
   | 'creating'
+  | 'planning'
+  | 'searching'
+  | 'verifying'
   | 'parsing'
   | 'answering'
   | 'saving'
@@ -64,6 +69,7 @@ export function useAiConversation({
   const [status, setStatus] = useState<ConvStatus>('idle');
   const [scope, setScope] = useState<ScopedContext | null>(null);
   const [undoing, setUndoing] = useState<string | null>(null);
+  const [progress, setProgress] = useState<AgentProgress | null>(null);
 
   const reqRef = useRef<ActiveRequest | null>(null);
   const counterRef = useRef(0);
@@ -75,7 +81,14 @@ export function useAiConversation({
     setMessages(next);
   }, []);
 
-  const busy = status === 'creating' || status === 'parsing' || status === 'answering' || status === 'saving';
+  const busy =
+    status === 'creating' ||
+    status === 'planning' ||
+    status === 'searching' ||
+    status === 'verifying' ||
+    status === 'parsing' ||
+    status === 'answering' ||
+    status === 'saving';
 
   /* ---------- 会话列表 ---------- */
 
@@ -115,6 +128,7 @@ export function useAiConversation({
     req.ctrl.abort();
     reqRef.current = null;
     setStatus('cancelled');
+    setProgress(null);
   }, []);
 
   // 离开页面时取消
@@ -133,6 +147,7 @@ export function useAiConversation({
       const id = ++counterRef.current;
       const ctrl = new AbortController();
       setStatus('creating');
+      setProgress(null);
 
       try {
         let sessionId = activeIdRef.current;
@@ -169,6 +184,11 @@ export function useAiConversation({
           onStage: (s: RespondStage) => {
             if (reqRef.current?.id === id) setStatus(s);
           },
+          onProgress: (p) => {
+            if (reqRef.current?.id !== id) return;
+            setProgress(p);
+            setStatus(p.stage);
+          },
         });
 
         // 过期检查：请求被取消了，或用户已经切到别的会话
@@ -183,6 +203,7 @@ export function useAiConversation({
         if (result.refreshRecords) await refresh();
 
         if (reqRef.current?.id === id) setStatus('success');
+        setProgress(null);
       } catch (err) {
         if (reqRef.current?.id === id) {
           setStatus('error');
@@ -199,6 +220,7 @@ export function useAiConversation({
         }
       } finally {
         if (reqRef.current?.id === id) reqRef.current = null;
+        setProgress(null);
       }
     },
     [db, userId, ai, records, prefs, busy, refresh, reloadSessions, setMsgs],
@@ -271,6 +293,7 @@ export function useAiConversation({
     messages,
     sessions,
     status,
+    progress,
     scope,
     busy,
     undoing,
@@ -286,8 +309,10 @@ export function useAiConversation({
 /* ------------------------------------------------------------------ */
 
 function resolveIntentStage(text: string, mode: InputMode): ConvStatus {
+  if (mode === 'research') return 'planning';
   if (mode === 'chat') return 'answering';
   if (mode === 'record') return 'parsing';
+  if (looksLikeResearch(text)) return 'planning';
   return /[?？]|吗[？?]?\s*$|什么|多少|哪些|怎么|为什么|如何|有没有/.test(text)
     ? 'answering'
     : 'parsing';

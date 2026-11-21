@@ -140,6 +140,65 @@ a {
   padding: 1px 5px;
 }
 
+/* 联网回答的来源 */
+.ai-sources {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  white-space: normal;
+}
+.ai-sources-h {
+  font-size: 11px;
+  color: var(--txt-3);
+  margin-bottom: 6px;
+}
+.ai-sources ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ai-sources li a {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--surf-2);
+}
+.ai-sources li a:hover {
+  border-color: var(--line-2);
+  background: var(--surf-3);
+}
+.ai-sources .n {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--txt-3);
+  flex: 0 0 auto;
+}
+.ai-sources .t {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--txt);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ai-sources .m {
+  flex: 0 0 auto;
+  font-size: 10.5px;
+  color: var(--txt-3);
+}
+.ai-sources-f {
+  margin-top: 6px;
+  font-size: 10.5px;
+  color: var(--txt-3);
+}
+
 /* 品牌标记换成大象 logo —— 原来那层渐变底色与白色文字都不用了 */
 .brand-mark {
   background: #FFFDF8;
