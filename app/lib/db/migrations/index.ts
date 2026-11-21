@@ -31,6 +31,7 @@ import * as m023 from './023_sync_tables';
 import * as m024 from './024_search_config';
 import * as m025 from './025_edition';
 import * as m026 from './026_retire_digest';
+import * as m027 from './027_watchlist';
 
 export interface Migration {
   version: string;
@@ -65,4 +66,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: '024', name: 'search_config', up: m024.up },
   { version: '025', name: 'edition', up: m025.up },
   { version: '026', name: 'retire_digest', up: m026.up },
+  { version: '027', name: 'watchlist', up: m027.up },
 ];

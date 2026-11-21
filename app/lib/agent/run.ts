@@ -22,6 +22,8 @@ import {
   buildEvidence,
 } from './prompts';
 import { runQueries } from './search';
+import { runWatch, watchAction } from './watch';
+import { searchGithub, siteQueries, wantsGithub } from './trends';
 import { assess, pickSources } from './verify';
 import type { AgentMode, AgentProgress, AgentSource } from './types';
 
@@ -103,6 +105,45 @@ export async function runAgent(input: AgentTurnInput): Promise<AgentTurnResult> 
     });
     const mode: AgentMode = input.forcedDeep ? 'deep' : plan.mode;
 
+    /* 跟踪清单：增/删/查都不需要综述，直接确定性回答 */
+    if (mode === 'watch' || watchAction(input.text)) {
+      const cmd = watchAction(input.text);
+      const w = await runWatch({
+        db: input.db,
+        userId: input.userId,
+        text: input.text,
+        topic: plan.topic,
+        action: cmd === 'remove' ? 'none' : cmd === 'check' ? 'check' : plan.watchAction ?? 'none',
+        provider: cfg.provider,
+        apiKey,
+        maxResults: cfg.max_results,
+        signal,
+        onFound: (found) => input.onProgress?.({ stage: 'searching', found, round: 1 }),
+      });
+      return {
+        ok: true,
+        message: {
+          role: 'ai',
+          text: w.text,
+          at: Date.now(),
+          sources: w.sources.map((s) => ({
+            title: s.title,
+            url: s.url,
+            site: s.site,
+            publishedAt: s.publishedAt,
+            verdict: s.verdict,
+          })),
+          agent: {
+            mode: 'watch',
+            queries: w.queries,
+            rounds: 1,
+            searchProvider: cfg.provider,
+            elapsedMs: Date.now() - started,
+          },
+        },
+      };
+    }
+
     let sources: AgentSource[] = [];
     let rounds = 0;
     let queries = [...plan.queries];
@@ -110,6 +151,13 @@ export async function runAgent(input: AgentTurnInput): Promise<AgentTurnResult> 
     /* 第一轮 */
     if (queries.length > 0) {
       input.onProgress?.({ stage: 'searching', found: 0, round: 1 });
+      if (mode === 'hot') {
+        // 热点模式补两个平台：GitHub 直接查，B 站用站点限定
+        queries = [
+          ...queries,
+          ...siteQueries(input.text.slice(0, 40), ['bilibili.com']),
+        ].slice(0, 6);
+      }
       const r1 = await runQueries({
         provider: cfg.provider,
         apiKey,
@@ -117,8 +165,17 @@ export async function runAgent(input: AgentTurnInput): Promise<AgentTurnResult> 
         maxResults: cfg.max_results,
         signal,
       });
+      const githubHits =
+        mode === 'hot' && wantsGithub(input.text) && !signal.aborted
+          ? await searchGithub({
+              query: plan.queries[0] ?? input.text.slice(0, 40),
+              days: 14,
+              limit: 5,
+              signal,
+            }).catch(() => [])
+          : [];
       rounds = 1;
-      sources = assess(r1.hits);
+      sources = assess([...githubHits, ...r1.hits]);
       input.onProgress?.({ stage: 'verifying', found: sources.length, round: 1 });
     }
 

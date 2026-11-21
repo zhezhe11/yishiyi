@@ -32,6 +32,14 @@ const SELF_DATA = /(我的|记录|待办|练了|读了|花了|体重|睡眠)/;
 
 export function looksLikeResearch(text: string): boolean {
   const t = text.trim();
+  // 跟踪清单的增删查，明确指令，直接走 agent
+  if (
+    /^(跟踪|关注|盯着)\s*[:：]?/.test(t) ||
+    /(看看|检查|查查).{0,6}(跟踪|关注)/.test(t) ||
+    /(取消|停止|不再)(跟踪|关注)/.test(t)
+  ) {
+    return true;
+  }
   if (IMPERATIVE.test(t)) return !SELF_DATA.test(t);
   if (!EXTERNAL.test(t)) return false;
   return looksLikeQuestion(t);
