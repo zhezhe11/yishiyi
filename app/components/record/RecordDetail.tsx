@@ -14,6 +14,7 @@ import Link from 'next/link';
 import { Icon } from '@/components/ui/Icon';
 import { Select } from '@/components/ui/Select';
 import { SearchSelect } from '@/components/ui/SearchSelect';
+import { Segmented } from '@/components/ui/Segmented';
 import { useToast } from '@/components/ui/toast';
 import { useStore } from '@/lib/local/store';
 import { useAsyncData } from '@/lib/local/use-async';
@@ -259,22 +260,15 @@ function RecordDetail({ id, onClose }: { id: string; onClose: () => void }) {
                   ]}
                 />
               ) : f.shape === 'boolean' ? (
-                <div className="seg">
-                  <button
-                    type="button"
-                    className={values[f.path] === 'true' ? 'on' : ''}
-                    onClick={() => setValues((v) => ({ ...v, [f.path]: 'true' }))}
-                  >
-                    是
-                  </button>
-                  <button
-                    type="button"
-                    className={values[f.path] === 'false' ? 'on' : ''}
-                    onClick={() => setValues((v) => ({ ...v, [f.path]: 'false' }))}
-                  >
-                    否
-                  </button>
-                </div>
+                <Segmented
+                  ariaLabel={fieldLabel(f.path)}
+                  value={values[f.path] ?? ''}
+                  onChange={(v) => setValues((prev) => ({ ...prev, [f.path]: v }))}
+                  options={[
+                    { value: 'true', label: '是' },
+                    { value: 'false', label: '否' },
+                  ]}
+                />
               ) : (
                 <div className="input-wrap">
                   <input

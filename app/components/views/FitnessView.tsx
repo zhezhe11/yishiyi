@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import { Icon } from '@/components/ui/Icon';
 import { Modal } from '@/components/ui/Modal';
 import { QuickAdd } from '@/components/ui/QuickAdd';
+import { Segmented } from '@/components/ui/Segmented';
 import { useToast } from '@/components/ui/toast';
 import { useStore } from '@/lib/local/store';
 import { useRecordDetail } from '@/components/record/RecordDetail';
@@ -207,17 +208,16 @@ export default function FitnessView() {
               </div>
               <div>
                 <div className="field-l">强度</div>
-                <div className="seg">
-                  {(['low', 'mid', 'high'] as const).map((r, i) => (
-                    <button
-                      key={r}
-                      className={r === rpe ? 'on' : ''}
-                      onClick={() => setRpe(r)}
-                    >
-                      {['低', '中', '高'][i]}
-                    </button>
-                  ))}
-                </div>
+                <Segmented
+                  ariaLabel="强度"
+                  value={rpe}
+                  onChange={(v) => setRpe(v as 'low' | 'mid' | 'high')}
+                  options={[
+                    { value: 'low', label: '低' },
+                    { value: 'mid', label: '中' },
+                    { value: 'high', label: '高' },
+                  ]}
+                />
               </div>
             </div>
             <div>

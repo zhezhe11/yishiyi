@@ -4,6 +4,7 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useStore } from '@/lib/local/store';
 import { SearchBox } from '@/components/ui/SearchBox';
+import { Segmented } from '@/components/ui/Segmented';
 import { useRecordDetail } from '@/components/record/RecordDetail';
 import { useAsyncData } from '@/lib/local/use-async';
 import { occurredAt, relativeTime } from '@/lib/local/derive';
@@ -121,17 +122,13 @@ export default function RecordsPage() {
             value={q}
             onChange={setQ}
           />
-          <div className="seg" style={{ flexShrink: 0, whiteSpace: 'nowrap' }}>
-            {RANGES.map((r) => (
-              <button
-                key={r.days}
-                className={days === r.days ? 'on' : ''}
-                onClick={() => setDays(r.days)}
-              >
-                {r.label}
-              </button>
-            ))}
-          </div>
+          <Segmented
+            ariaLabel="时间范围"
+            style={{ flexShrink: 0, whiteSpace: 'nowrap' }}
+            value={String(days)}
+            onChange={(v) => setDays(Number(v))}
+            options={RANGES.map((r) => ({ value: String(r.days), label: r.label }))}
+          />
         </div>
 
         <div className="chips" style={{ marginTop: 10 }}>

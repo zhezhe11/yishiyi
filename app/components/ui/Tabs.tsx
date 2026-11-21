@@ -1,7 +1,8 @@
 'use client';
 
 import { Tabs as RACTabs, TabList, Tab as RACTab } from 'react-aria-components';
-import { useRef, type ReactNode } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
+import { useId, useRef, type ReactNode } from 'react';
 
 export interface TabItem {
   key: string;
@@ -30,6 +31,8 @@ export function Tabs({
   className?: string;
 }) {
   const listRef = useRef<HTMLDivElement>(null);
+  const pillId = useId();
+  const reduce = useReducedMotion();
 
   return (
     <RACTabs
@@ -57,7 +60,14 @@ export function Tabs({
               return <div {...next} />;
             }}
           >
-            {t.label}
+            {t.key === value ? (
+              <motion.span
+                layoutId={`tab-pill-${pillId}`}
+                className="tab-pill"
+                transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 34 }}
+              />
+            ) : null}
+            <span className="tab-label">{t.label}</span>
           </RACTab>
         ))}
       </TabList>

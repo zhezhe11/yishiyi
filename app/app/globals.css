@@ -613,12 +613,17 @@ a {
  * 记录结果作为一条消息出现在对话里，而不是另开一块面板。
  */
 .ai-mode {
+  position: relative;
   display: inline-flex;
   border: 1px solid var(--line);
   border-radius: 6px;
   overflow: hidden;
 }
 .ai-mode button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   font-size: 11px;
   padding: 2px 7px;
   color: var(--txt-3);
@@ -627,8 +632,12 @@ a {
 }
 .ai-mode button:last-child { border-right: 0; }
 .ai-mode button.on {
-  background: rgba(31, 111, 92, 0.12);
+  background: none;
   color: var(--blue-deep);
+}
+.ai-mode .seg-pill {
+  background: rgba(31, 111, 92, 0.12);
+  border-radius: 0;
 }
 
 .ai-av.done {

@@ -6,6 +6,7 @@ import { parseDate, type CalendarDate } from '@internationalized/date';
 import { DatePicker } from '@/components/boardui/components/base/date-picker/date-picker';
 import { Modal } from './Modal';
 import { Select } from './Select';
+import { Segmented } from './Segmented';
 import { useToast } from './toast';
 import { useStore, type AddRecordInput } from '@/lib/local/store';
 import { DOMAIN_META } from '@/lib/local/presentation';
@@ -238,22 +239,15 @@ export function QuickAdd({
                 ]}
               />
             ) : f.shape === 'boolean' ? (
-              <div className="seg">
-                <button
-                  type="button"
-                  className={values[f.path] === 'true' ? 'on' : ''}
-                  onClick={() => setValues((v) => ({ ...v, [f.path]: 'true' }))}
-                >
-                  是
-                </button>
-                <button
-                  type="button"
-                  className={values[f.path] === 'false' ? 'on' : ''}
-                  onClick={() => setValues((v) => ({ ...v, [f.path]: 'false' }))}
-                >
-                  否
-                </button>
-              </div>
+              <Segmented
+                ariaLabel={labelOf(f.path)}
+                value={values[f.path] ?? ''}
+                onChange={(v) => setValues((prev) => ({ ...prev, [f.path]: v }))}
+                options={[
+                  { value: 'true', label: '是' },
+                  { value: 'false', label: '否' },
+                ]}
+              />
             ) : (
               <div className="input-wrap">
                 <input

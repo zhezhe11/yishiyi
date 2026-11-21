@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react';
 
 import { Icon } from '@/components/ui/Icon';
+import { Segmented } from '@/components/ui/Segmented';
 import { useToast } from '@/components/ui/toast';
 import { isSpeechSupported, startRecognition, type Recognizer } from '@/lib/local/speech';
 import { TERMS } from '@/lib/terms';
@@ -87,19 +88,17 @@ export function AiComposer({
         }}
       />
       <div className="ai-tools">
-        <span className="ai-mode" role="group" aria-label="处理方式">
-          {(['auto', 'record', 'chat'] as const).map((m) => (
-            <button
-              key={m}
-              type="button"
-              className={mode === m ? 'on' : ''}
-              onClick={() => onMode(m)}
-              title={m === 'auto' ? '按内容自己判断' : m === 'record' ? '总是拆成记录' : '总是当提问回答'}
-            >
-              {m === 'auto' ? '自动' : m === 'record' ? '记录' : '提问'}
-            </button>
-          ))}
-        </span>
+        <Segmented
+          className="ai-mode"
+          ariaLabel="处理方式"
+          value={mode}
+          onChange={(v) => onMode(v as InputMode)}
+          options={[
+            { value: 'auto', label: '自动', title: '按内容自己判断' },
+            { value: 'record', label: '记录', title: '总是拆成记录' },
+            { value: 'chat', label: '提问', title: '总是当提问回答' },
+          ]}
+        />
   
         <button
           type="button"
