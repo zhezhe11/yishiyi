@@ -224,6 +224,17 @@ export async function runSearch(args: RunSearchArgs): Promise<SearchHit[]> {
   return parseSearchResponse(args.provider, await res.json().catch(() => null));
 }
 
+/** 单条查询，失败不抛 —— 多路检索时不能因为一条失败就整体失败 */
+export async function searchOne(
+  args: RunSearchArgs,
+): Promise<{ hits: SearchHit[]; error: string | null }> {
+  try {
+    return { hits: await runSearch(args), error: null };
+  } catch (err) {
+    return { hits: [], error: err instanceof Error ? err.message : String(err) };
+  }
+}
+
 /**
  * 浏览器里 fetch 失败一律是 TypeError，分不出跨域还是别的原因。
  * 这里说清楚可能是什么，并给出下一步。

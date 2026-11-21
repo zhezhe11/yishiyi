@@ -7,7 +7,6 @@ import { Icon, type IconName } from '@/components/ui/Icon';
 import { QuickAdd } from '@/components/ui/QuickAdd';
 import { ChipSelect } from '@/components/ui/ChipSelect';
 import { Swimlane } from '@/components/charts/Swimlane';
-import { DigestCard } from '@/components/digest/DigestCard';
 import { TodoCard } from '@/components/home/TodoCard';
 import { useStore } from '@/lib/local/store';
 import { useRecordDetail } from '@/components/record/RecordDetail';
@@ -126,10 +125,9 @@ export default function OverviewPage() {
         </div>
       </div>
 
-      {/* 宽屏上待办和日报并排 —— 两张都是「今天要看的」，竖着叠要多滚一屏 */}
+      {/* 今天要看的：待办 */}
       <div className="home-pair">
         <TodoCard />
-        <DigestCard />
       </div>
 
       <div className="section-title">

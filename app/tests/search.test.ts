@@ -8,7 +8,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { buildSearchRequest, parseSearchResponse, runSearch } from '@/lib/search/client';
-import { fallbackQueries, hitsToItems, parseQueryLines } from '@/lib/digest/web';
+import { fallbackQueries, parseQueryLines } from '@/lib/search/queries';
 
 describe('请求构造', () => {
   it('tavily：POST + body 里带 api_key', () => {
@@ -107,9 +107,9 @@ describe('查询词', () => {
     ]);
   });
 
-  it('最多取三条，去重', () => {
-    const text = 'a\na\nb\nc\nd';
-    expect(parseQueryLines(text)).toEqual(['a', 'b', 'c']);
+  it('最多取六条，去重', () => {
+    const text = 'a\na\nb\nc\nd\ne\nf\ng';
+    expect(parseQueryLines(text)).toEqual(['a', 'b', 'c', 'd', 'e', 'f']);
   });
 
   it('太长的行丢掉 —— 模型偶尔会写成一段话', () => {
@@ -122,21 +122,10 @@ describe('查询词', () => {
   });
 
   it('兜底查询词带年份和方向', () => {
-    const qs = fallbackQueries('Rust', ['异步'], new Date(2026, 10, 21));
-    expect(qs[0]).toContain('Rust');
+    const qs = fallbackQueries('Rust 异步', new Date(2026, 10, 21));
+    expect(qs[0]).toContain('Rust 异步');
     expect(qs[0]).toContain('2026');
     expect(qs.length).toBeGreaterThan(0);
-  });
-});
-
-describe('命中转条目', () => {
-  it('用链接做唯一键', () => {
-    const items = hitsToItems([
-      { title: 'A', url: 'https://a.com', snippet: 'x', publishedAt: null },
-    ]);
-    expect(items[0].guid).toBe('https://a.com');
-    expect(items[0].link).toBe('https://a.com');
-    expect(items[0].title).toBe('A');
   });
 });
 

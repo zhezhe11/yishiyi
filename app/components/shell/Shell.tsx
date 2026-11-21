@@ -24,7 +24,6 @@ type NavGroup = 'workspace' | 'intelligence' | 'system';
 const NAV: NavEntry[] = [
   { href: '/', label: '总览', icon: 'grid', no: '01', group: 'workspace' },
   { href: '/ai', label: '智能', icon: 'sparkle', no: '02', group: 'workspace' },
-  { href: '/digest', label: '日报', icon: 'inbox', no: '03', group: 'workspace' },
   { href: '/records', label: '全部记录', icon: 'list', no: '04', group: 'workspace' },
   { href: '/body', label: '身体', icon: 'dumbbell', no: '05', group: 'workspace' },
   { href: '/growth', label: '成长', icon: 'bookOpen', no: '06', group: 'workspace' },
@@ -47,7 +46,6 @@ const TAB_NAV: { href: string; label: string; icon: IconName }[] = [
   { href: '/', label: '总览', icon: 'grid' },
   { href: '/records', label: '记录', icon: 'list' },
   { href: '/ai', label: '智能', icon: 'sparkle' },
-  { href: '/digest', label: '日报', icon: 'inbox' },
   { href: '/settings', label: '设置', icon: 'settings' },
 ];
 

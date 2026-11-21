@@ -13,7 +13,6 @@ import { insertRecord, softDeleteRecord, updateRecord } from '@/lib/db/records';
 import { addTodo, deleteTodo, markDone, markUndone } from '@/lib/db/todos';
 import { createSession, deleteSession, saveMessages } from '@/lib/db/ai-sessions';
 import { addNote, createBookMap, deleteBookMap } from '@/lib/db/book-notes';
-import { addFeed, addInterest, markRead, saveItems, setStarred } from '@/lib/db/feeds';
 import { saveLearningMap } from '@/lib/db/learning-map';
 import { deviceId, recordChange } from '@/lib/db/changes';
 
@@ -193,47 +192,6 @@ describe('其它写入', () => {
     const rows = await changes();
     expect(rows.map((r) => r.tbl)).toEqual(['book_note', 'book_map', 'book_map']);
     expect(rows[1].fields).toMatchObject({ title: '导图' });
-  });
-
-  it('日报：领域、订阅源、条目', async () => {
-    const { id: interestId } = await addInterest(db, { userId, name: 'Rust' });
-    const { id: feedId } = await addFeed(db, {
-      userId,
-      interestId,
-      title: 'Rust Blog',
-      url: 'https://blog.rust-lang.org/feed.xml',
-    });
-    await saveItems(db, {
-      userId,
-      feedId,
-      items: [
-        {
-          title: '一篇',
-          link: 'https://example.com/a',
-          guid: 'a',
-          summary: '',
-          author: null,
-          publishedAt: null,
-        },
-      ],
-    });
-    const [item] = await db.query<{ id: string }>(
-      'select id from feed_item where user_id = $1',
-      [userId],
-    );
-    await markRead(db, { userId, id: item.id, read: true });
-    await setStarred(db, { userId, id: item.id, starred: true });
-
-    const rows = await changes();
-    expect(rows.map((r) => r.tbl)).toEqual([
-      'interest',
-      'feed',
-      'feed_item',
-      'feed_item',
-      'feed_item',
-    ]);
-    expect(rows[3].fields).toMatchObject({ read_at: expect.any(String) });
-    expect(rows[4].fields).toEqual({ starred: true });
   });
 
   it('学习导图用 user_id 当行标识', async () => {

@@ -35,14 +35,13 @@ import { useAi } from '@/components/compare/CompareContext';
 import type { AuthStyle, CapabilityKey, Protocol, TrustTier } from '@/lib/providers/types';
 import { formatHeaderLines, parseHeaderLines } from '@/lib/providers/http';
 import { getSearchConfig, saveSearchConfig, clearSearchConfig } from '@/lib/db/search-config';
-import { SEARCH_PROVIDERS, type SearchProvider } from '@/lib/search/client';
-import { searchOne } from '@/lib/digest/web';
+import { SEARCH_PROVIDERS, searchOne, type SearchProvider } from '@/lib/search/client';
 
 type Tab = 'providers' | 'search' | 'privacy' | 'terms';
 
 const TABS: Array<{ key: Tab; label: string }> = [
   { key: 'providers', label: 'AI 连接' },
-  { key: 'search', label: '搜索服务' },
+  { key: 'search', label: '联网搜索' },
   { key: 'privacy', label: '隐私' },
   { key: 'terms', label: '敏感词典' },
 ];
@@ -948,8 +947,8 @@ function explainModelError(code?: string, message?: string): string {
 /* ════════════════════════════════ 搜索服务 ════════════════════════════════ */
 
 /**
- * 「AI 精选」要真的把新内容带进日报，就得能搜网页。
- * 这里配一个搜索服务的 Key —— 和模型接入点一样，Key 加密后存本地。
+ * 智能 AI 在提问时要实时查外部资料，就得有一个搜索服务。
+ * 这里配一个 Key —— 和模型接入点一样，加密后只存本地。
  */
 function SearchTab({
   db,
@@ -1035,7 +1034,7 @@ function SearchTab({
     <>
       <div className="card pad">
         <div className="card-h">
-          <h3>搜索服务</h3>
+          <h3>联网搜索</h3>
           <span className="sub">WEB SEARCH</span>
           <div className="right">
             {hasStoredKey ? (

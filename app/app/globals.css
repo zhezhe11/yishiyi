@@ -288,141 +288,6 @@ a {
 .eaxis-legend i:first-child { margin-left: 0; }
 
 /*
- * 日报 —— 按兴趣领域每天一份学习内容。
- */
-.digest-note {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 14px;
-  padding: 9px 13px;
-  border-radius: 9px;
-  border: 1px solid rgba(74, 124, 99, 0.2);
-  background: rgba(74, 124, 99, 0.06);
-  font-size: 13px;
-  color: var(--txt-2);
-}
-.digest-note.err {
-  border-color: rgba(180, 72, 60, 0.25);
-  background: rgba(180, 72, 60, 0.05);
-  color: var(--red);
-}
-.digest-note svg {
-  width: 13px;
-  height: 13px;
-  flex: 0 0 13px;
-}
-
-/* 首页预览 */
-.digest-preview-wrap {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 14px;
-}
-.digest-preview .h {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 13px;
-  margin-bottom: 7px;
-}
-.digest-preview .h i {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  display: inline-block;
-}
-.digest-preview .h b {
-  font-weight: 600;
-}
-.digest-preview .h span {
-  margin-left: auto;
-  font-family: var(--mono);
-  font-size: 11px;
-  color: var(--txt-3);
-}
-.digest-item {
-  display: flex;
-  align-items: flex-start;
-  gap: 7px;
-  padding: 5px 0;
-  font-size: 12px;
-  line-height: 1.6;
-  color: var(--txt-2);
-  transition: color 0.16s var(--ease);
-}
-.digest-item:hover {
-  color: var(--txt);
-}
-.digest-item svg {
-  width: 12px;
-  height: 12px;
-  flex: 0 0 12px;
-  margin-top: 3px;
-  color: var(--txt-3);
-}
-.digest-item span {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.digest-empty {
-  font-size: 12px;
-  color: var(--txt-3);
-  padding: 3px 0;
-}
-
-/* 订阅源 */
-.digest-feeds {
-  border-top: 1px solid var(--line);
-  padding-top: 11px;
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  align-items: flex-start;
-}
-.digest-feed {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  width: 100%;
-  font-size: 12px;
-}
-.digest-feed .dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--green);
-  flex: 0 0 6px;
-}
-.digest-feed .t {
-  font-weight: 500;
-}
-.digest-feed .u {
-  font-family: var(--mono);
-  font-size: 11px;
-  color: var(--txt-3);
-}
-.digest-add {
-  display: flex;
-  gap: 7px;
-  flex-wrap: wrap;
-  align-items: center;
-  width: 100%;
-}
-.digest-add .input {
-  flex: 1 1 180px;
-  min-width: 0;
-}
-.digest-err {
-  width: 100%;
-  font-size: 12px;
-  color: var(--red);
-  line-height: 1.6;
-}
-
-/*
  * 待办 —— 右滑完成、左滑撤销。
  * 行本身是可拖动的面，底下压着两块颜色：右滑露出绿「完成」，左滑露出琥珀「撤销」。
  */
@@ -1029,92 +894,11 @@ a {
   border-radius: 5px;
   padding: 0 5px;
 }
-
-/* ══════════════════════════ 日报版面（报纸风） ══════════════════════════ */
-
-.edition {
-  border: 1px solid var(--line);
-  border-radius: var(--r-md);
-  background: #fffdf8;
-  padding: 22px 26px 18px;
-}
-
-/* 报头 */
-.edition-mast {
-  border-bottom: 2px solid rgba(52, 44, 30, 0.22);
-  padding-bottom: 12px;
-}
-.edition-brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.edition-brand .name {
-  font-family: var(--serif);
-  font-size: 22px;
-  letter-spacing: 0.06em;
-  color: var(--txt);
-}
-.edition-meta {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-  margin-top: 8px;
-  font-family: var(--mono);
-  font-size: 10.5px;
-  color: var(--txt-3);
-  letter-spacing: 0.04em;
-}
-.edition-meta b {
-  font-size: 12px;
-  color: var(--txt-2);
-  letter-spacing: 0.08em;
-}
-.edition-stats {
-  display: flex;
-  gap: 16px;
-  flex-wrap: wrap;
-  margin-top: 10px;
-  font-size: 11.5px;
-  color: var(--txt-3);
-}
-.edition-stats b {
-  font-family: var(--mono);
-  color: var(--txt-2);
-  font-weight: 600;
-}
-
-.edition-nav {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-  margin: 12px 0 4px;
-}
-
-/* 头条 */
-.edition-headline {
-  padding: 18px 0 16px;
-  border-bottom: 1px solid var(--line);
-}
 .kicker {
   font-family: var(--mono);
   font-size: 9.5px;
   letter-spacing: 0.18em;
   color: var(--amber);
-}
-.edition-headline h2 {
-  font-family: var(--serif);
-  font-size: 26px;
-  line-height: 1.45;
-  font-weight: 600;
-  margin: 8px 0 10px;
-  color: var(--txt);
-}
-.edition-headline .lead {
-  font-size: 14px;
-  line-height: 1.9;
-  color: var(--txt-2);
-  margin-top: 8px;
 }
 
 .item-meta {
@@ -1171,29 +955,6 @@ a {
   font-size: 11px;
   color: var(--amber);
 }
-
-/* 栏目 */
-.edition-columns {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(268px, 1fr));
-  gap: 0 26px;
-  margin-top: 6px;
-}
-.edition-column {
-  padding: 14px 0;
-  border-bottom: 1px solid var(--line);
-}
-.edition-column h3 {
-  font-size: 12.5px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  color: var(--txt);
-  padding-bottom: 7px;
-  margin-bottom: 4px;
-  border-bottom: 1px solid rgba(52, 44, 30, 0.14);
-}
-.edition-item { border-bottom: 1px dashed rgba(52, 44, 30, 0.09); }
-.edition-item:last-child { border-bottom: 0; }
 .headline-btn {
   display: block;
   width: 100%;
@@ -1219,27 +980,6 @@ a {
   font-family: var(--mono);
   font-size: 9.5px;
   color: var(--txt-3);
-}
-.edition-item.open .headline-btn .t { color: var(--blue-deep); }
-.edition-item .body {
-  padding: 2px 0 12px;
-  font-size: 12.5px;
-  line-height: 1.85;
-  color: var(--txt-2);
-}
-
-/* 今日判断 */
-.edition-analysis,
-.edition-predictions {
-  padding: 16px 0;
-  border-bottom: 1px solid var(--line);
-}
-.edition-analysis h3,
-.edition-predictions h3 {
-  font-size: 12.5px;
-  letter-spacing: 0.1em;
-  color: var(--txt);
-  margin-bottom: 10px;
 }
 .assess-grid {
   display: grid;
@@ -1309,26 +1049,3 @@ a {
   color: var(--txt-3);
 }
 
-/* 页脚 */
-.edition-foot {
-  padding-top: 12px;
-  font-size: 11px;
-  line-height: 1.8;
-  color: var(--txt-3);
-}
-.edition-foot p + p { margin-top: 6px; }
-.edition-foot .btn { margin-top: 10px; }
-
-.edition-empty h3 { font-size: 15px; }
-.edition-empty p {
-  font-size: 12.5px;
-  line-height: 1.9;
-  color: var(--txt-3);
-  margin: 8px 0 14px;
-  max-width: 520px;
-}
-
-@media (max-width: 720px) {
-  .edition { padding: 16px 14px 14px; }
-  .edition-headline h2 { font-size: 21px; }
-}

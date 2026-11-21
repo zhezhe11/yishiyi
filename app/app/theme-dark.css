@@ -543,22 +543,6 @@ textarea.input { background: var(--surf-2); }
 .todo-add .input { background: var(--surf-2); }
 .todo-row.done .todo-title { color: var(--txt-3); }
 
-/* ---------- 日报 ---------- */
-.digest-note {
-  border-color: rgba(93, 199, 154, 0.18);
-  background: rgba(93, 199, 154, 0.05);
-  color: var(--txt-2);
-}
-.digest-note.err { border-color: rgba(228, 115, 106, 0.25); background: rgba(228, 115, 106, 0.05); color: var(--red); }
-.digest-preview .h { color: var(--txt); }
-.digest-preview .h span { color: var(--txt-3); }
-.digest-item { color: var(--txt-2); }
-.digest-item:hover { color: var(--txt); }
-.digest-item svg { color: var(--txt-3); }
-.digest-feeds { border-top-color: var(--line); }
-.digest-feed .u { color: var(--txt-3); }
-.digest-empty { color: var(--txt-3); }
-
 /* ---------- 关联 / 思维导图 ---------- */
 .link-chip {
   border-color: rgba(95, 199, 167, 0.2);

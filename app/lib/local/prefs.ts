@@ -18,10 +18,6 @@ export interface Prefs {
   recordAudit: boolean;
   /** 发送前先给我看（默认关） */
   sendPreview: boolean;
-  /** 日报每天展示几条（默认 10） */
-  digestLimit: number;
-  /** 日报每天几点自动更新；null = 打开日报页时更新 */
-  digestRefreshHour: number | null;
 }
 
 export const DEFAULT_PREFS: Prefs = {
@@ -29,8 +25,6 @@ export const DEFAULT_PREFS: Prefs = {
   aggregatePsychState: true,
   recordAudit: true,
   sendPreview: false,
-  digestLimit: 10,
-  digestRefreshHour: null,
 };
 
 export function readPrefs(): Prefs {

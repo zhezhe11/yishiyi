@@ -251,7 +251,7 @@ button.act:hover {
   font-size: 11px;
 }
 
-/* ── 首页：宽屏双栏 ───────────────────────────────────────────── */
+/* ── 首页：待办独占一栏（日报已并入智能 AI） ───────────────────── */
 .home-pair {
   display: grid;
   gap: 14px;
@@ -260,69 +260,6 @@ button.act:hover {
 .home-pair > .card {
   margin: 0;
   min-width: 0;
-}
-@media (min-width: 1100px) {
-  .home-pair {
-    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-    align-items: start;
-  }
-}
-
-/* 日报收藏：心得是一行可点的文字，点开才变成输入框 */
-.digest-note-btn {
-  display: block;
-  width: 100%;
-  background: none;
-  border: none;
-  padding: 0;
-  cursor: text;
-  font: inherit;
-}
-.digest-note-btn:hover {
-  color: var(--blue) !important;
-}
-
-/* 日报：每天条数与自动更新时间 */
-.digest-settings {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  flex-wrap: wrap;
-  margin-bottom: 14px;
-  padding: 10px 12px;
-  border-radius: var(--r-md);
-  border: 1px solid var(--line);
-  background: var(--surf-1);
-  font-size: 12px;
-  color: var(--txt-3);
-}
-.digest-settings label {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-.digest-settings select {
-  height: 28px;
-  padding: 0 8px;
-  font-size: 12px;
-  width: auto;
-  min-width: 96px;
-}
-.digest-settings-hint {
-  margin-left: auto;
-  font-variant-numeric: tabular-nums;
-}
-
-/* 日报：AI 精选写的导读 */
-.digest-ai-reason {
-  margin-top: 5px;
-  font-size: 12px;
-  line-height: 1.7;
-  color: var(--blue);
-  padding: 4px 8px;
-  border-left: 2px solid rgba(95, 199, 167, 0.45);
-  background: rgba(95, 199, 167, 0.05);
-  border-radius: 0 6px 6px 0;
 }
 
 /* AI 回答里提到的实体：点了能跳过去 */
