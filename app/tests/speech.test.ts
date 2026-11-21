@@ -184,3 +184,42 @@ describe('停止与错误', () => {
     expect(errors).toHaveLength(0);
   });
 });
+
+describe('识别结束但一句都没出来', () => {
+  function start() {
+    const errors: string[] = [];
+    let ended = false;
+    startRecognition({
+      base: '',
+      onText: () => undefined,
+      onError: (m) => errors.push(m),
+      onEnd: () => {
+        ended = true;
+      },
+    });
+    return { rec: FakeRecognition.last!, errors, ended: () => ended };
+  }
+
+  it('没结果也没报错时给出可诊断的提示', () => {
+    const { rec, errors, ended } = start();
+    rec.onend?.();
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toContain('没有收到识别结果');
+    expect(ended()).toBe(true);
+  });
+
+  it('识别到内容就不再补这条提示', () => {
+    const { rec, errors } = start();
+    rec.onresult?.({ resultIndex: 0, results: [{ isFinal: true, 0: { transcript: '你好' } }] });
+    rec.onend?.();
+    expect(errors).toHaveLength(0);
+  });
+
+  it('已经报过错，就不再叠加「没结果」', () => {
+    const { rec, errors } = start();
+    rec.onerror?.({ error: 'network' });
+    rec.onend?.();
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toContain('需要联网');
+  });
+});

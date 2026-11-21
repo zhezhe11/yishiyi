@@ -95,8 +95,11 @@ export function startRecognition(opts: StartOptions): Recognizer | null {
 
   const base = opts.base;
   let stopped = false;
+  let gotResult = false;
+  let failed = false;
 
   rec.onresult = (event) => {
+    gotResult = true;
     // 每次都从 0 重建，不按 resultIndex 增量累加 ——
     // 浏览器可能把已定稿的结果重发一遍，增量累加会把前面的字重复。
     let finalText = '';
@@ -112,14 +115,23 @@ export function startRecognition(opts: StartOptions): Recognizer | null {
 
   rec.onerror = (event) => {
     // aborted 是用户自己停的，不算错误
-    if (event.error !== 'aborted') opts.onError(speechErrorMessage(event.error));
+    if (event.error !== 'aborted') {
+      failed = true;
+      opts.onError(speechErrorMessage(event.error));
+    }
   };
 
   rec.onend = () => {
-    if (!stopped) {
-      stopped = true;
-      opts.onEnd();
+    if (stopped) return;
+    stopped = true;
+    // 一句都没识别出来、也没报错就结束了 —— 多半是浏览器没有可用的语音服务。
+    // 不说清楚的话，用户只会看到「说了但没字」。
+    if (!gotResult && !failed) {
+      opts.onError(
+        '没有收到识别结果。浏览器的语音识别要靠厂商的在线服务，Chrome / Edge 连不上时就会这样 —— 可以先打字，或换个网络再试。',
+      );
     }
+    opts.onEnd();
   };
 
   try {
