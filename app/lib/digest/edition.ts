@@ -9,7 +9,7 @@
  */
 
 export type SourceLevel = 'A' | 'B' | 'C' | 'D';
-export type Verdict = '已证实' | '单源待证' | '存疑' | '未核验';
+export type Verdict = '已证实' | '媒体单源' | '单源待证' | '存疑' | '未核验';
 export type Priority = 'P0' | 'P1' | 'P2' | 'P3';
 
 export interface EditionItem {
@@ -212,10 +212,11 @@ function toLevel(v: unknown): SourceLevel {
   return s === 'A' || s === 'B' || s === 'C' || s === 'D' ? s : 'C';
 }
 
+const VERDICTS: readonly Verdict[] = ['已证实', '媒体单源', '单源待证', '存疑', '未核验'];
+
 function toVerdict(v: unknown): Verdict {
   const s = str(v);
-  if (s === '已证实' || s === '单源待证' || s === '存疑') return s;
-  return '未核验';
+  return (VERDICTS as readonly string[]).includes(s) ? (s as Verdict) : '未核验';
 }
 
 function toPriority(v: unknown): Priority {

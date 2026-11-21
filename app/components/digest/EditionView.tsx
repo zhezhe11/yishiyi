@@ -228,7 +228,7 @@ function VerdictBadge({ verdict }: { verdict: ItemMetaProps['item']['verdict'] }
   const tone =
     verdict === '已证实'
       ? 'b-green'
-      : verdict === '单源待证'
+      : verdict === '媒体单源' || verdict === '单源待证'
         ? 'b-amber'
         : verdict === '存疑'
           ? 'b-red'

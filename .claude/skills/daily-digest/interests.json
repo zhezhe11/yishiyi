@@ -1,5 +1,5 @@
 {
-  "_说明": "按自己的方向改。limit 是每天总数（默认 10）；ranking 是四维权重，合计不必等于 1。每个领域：name、keywords、dot 颜色、feeds 订阅源（RSS/Atom）。没有 feeds 也能用 —— skill 会自己搜索。",
+  "_说明": "按自己的方向改。limit 是每天总数（默认 10）；ranking 是四维权重，合计不必等于 1。每个领域：name、keywords、dot 颜色、feeds 订阅源（RSS/Atom）。没有 feeds 也能用 —— skill 会自己搜索。产出一份 日报/YYYY-MM-DD.json（在应用「日报 › 版面 › 导入版面」里用）和同名 .md。",
   "limit": 10,
   "ranking": {
     "policy": 0.3,
@@ -10,33 +10,71 @@
   "interests": [
     {
       "name": "Rust 与系统",
-      "keywords": ["所有权", "异步", "生命周期", "并发", "性能"],
+      "keywords": [
+        "所有权",
+        "异步",
+        "生命周期",
+        "并发",
+        "性能"
+      ],
       "dot": "#1F6F5C",
       "feeds": [
-        { "title": "Rust Blog", "url": "https://blog.rust-lang.org/feed.xml" },
-        { "title": "Julia Evans", "url": "https://jvns.ca/atom.xml" },
-        { "title": "Simon Willison", "url": "https://simonwillison.net/atom/everything/" }
+        {
+          "title": "Rust Blog",
+          "url": "https://blog.rust-lang.org/feed.xml"
+        },
+        {
+          "title": "Julia Evans",
+          "url": "https://jvns.ca/atom.xml"
+        },
+        {
+          "title": "Simon Willison",
+          "url": "https://simonwillison.net/atom/everything/"
+        }
       ]
     },
     {
       "name": "产品与设计",
-      "keywords": ["产品", "交互", "设计系统", "用户研究", "增长"],
+      "keywords": [
+        "产品",
+        "交互",
+        "设计系统",
+        "用户研究",
+        "增长"
+      ],
       "dot": "#B07C24",
       "feeds": [
-        { "title": "Smashing Magazine", "url": "https://www.smashingmagazine.com/feed/" }
+        {
+          "title": "Smashing Magazine",
+          "url": "https://www.smashingmagazine.com/feed/"
+        }
       ]
     },
     {
       "name": "科技与商业",
-      "keywords": ["AI 应用", "创业", "商业模式", "基础设施"],
+      "keywords": [
+        "AI 应用",
+        "创业",
+        "商业模式",
+        "基础设施"
+      ],
       "dot": "#4F5FA8",
       "feeds": [
-        { "title": "Hacker News 首页", "url": "https://hnrss.org/frontpage" }
+        {
+          "title": "Hacker News 首页",
+          "url": "https://hnrss.org/frontpage"
+        }
       ]
     },
     {
       "name": "政策与监管",
-      "keywords": ["政策", "监管", "数据合规", "人工智能", "行业规范"],
+      "keywords": [
+        "政策",
+        "监管",
+        "数据合规",
+        "人工智能",
+        "行业规范"
+      ],
       "dot": "#C9A464",
       "feeds": []
     }

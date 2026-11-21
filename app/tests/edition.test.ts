@@ -180,3 +180,21 @@ describe('容错', () => {
     expect(normalizeEdition([]).ok).toBe(false);
   });
 });
+
+describe('核验结论', () => {
+  const withVerdict = (verdict: unknown) =>
+    normalizeEdition({
+      date: '2026-11-07',
+      columns: [{ title: '栏目', items: [{ title: 'x', url: 'https://a.com', verdict }] }],
+    });
+
+  it('情报站的「媒体单源」也能认 —— 不能被当成未核验', () => {
+    const res = withVerdict('媒体单源');
+    if (res.ok) expect(res.edition.columns[0].items[0].verdict).toBe('媒体单源');
+  });
+
+  it('五档之外的给未核验', () => {
+    const res = withVerdict('大概是真的');
+    if (res.ok) expect(res.edition.columns[0].items[0].verdict).toBe('未核验');
+  });
+});
