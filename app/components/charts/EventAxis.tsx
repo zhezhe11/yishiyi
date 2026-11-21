@@ -38,16 +38,16 @@ const AXIS_Y = 118;
 const MIN_SPAN = 3 * 86_400_000;
 const DAY = 86_400_000;
 
-const ACCENT = '#5FC7A7';
-const ACCENT_DIM = 'rgba(95,199,167,.30)';
-const INK = 'rgba(207,227,218,.92)';
-const INK_DIM = 'rgba(207,227,218,.48)';
+/* 颜色全部走现有设计令牌：轴是配角，事件才是主角 */
+const ACCENT = 'var(--blue)';
+const INK = 'var(--txt)';
+const INK_DIM = 'var(--txt-3)';
 
 /** 底噪点：按轨道着色，其余记录统一用一个中性色 */
 const MINOR_COLOR: Record<string, string> = {
-  student: 'rgba(120,170,235,.5)',
-  career: 'rgba(95,199,167,.42)',
-  mixed: 'rgba(200,215,208,.26)',
+  student: 'rgba(129,140,248,.45)',
+  career: 'rgba(95,199,167,.45)',
+  mixed: 'rgba(166,177,171,.28)',
 };
 
 export function EventAxis({ events, onSelect }: EventAxisProps) {
@@ -247,13 +247,6 @@ export function EventAxis({ events, onSelect }: EventAxisProps) {
 
   return (
     <div className="eaxis">
-      <div className="eaxis-grid" aria-hidden="true" />
-      <span className="eaxis-bracket tl" aria-hidden="true" />
-      <span className="eaxis-bracket tr" aria-hidden="true" />
-      <span className="eaxis-bracket bl" aria-hidden="true" />
-      <span className="eaxis-bracket br" aria-hidden="true" />
-      <div className="eaxis-sweep" aria-hidden="true" />
-
       <svg
         ref={svgRef}
         viewBox={`0 0 ${W} 176`}
@@ -273,18 +266,18 @@ export function EventAxis({ events, onSelect }: EventAxisProps) {
       >
         <defs>
           <linearGradient id="eaxisBeam" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor={ACCENT} stopOpacity="0.55" />
+            <stop offset="0" stopColor={ACCENT} stopOpacity="0.32" />
             <stop offset="1" stopColor={ACCENT} stopOpacity="0" />
           </linearGradient>
           <linearGradient id="eaxisAxis" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0" stopColor={ACCENT} stopOpacity="0.15" />
-            <stop offset="0.5" stopColor={ACCENT} stopOpacity="0.85" />
-            <stop offset="1" stopColor={ACCENT} stopOpacity="0.15" />
+            <stop offset="0" stopColor={ACCENT} stopOpacity="0.12" />
+            <stop offset="0.5" stopColor={ACCENT} stopOpacity="0.5" />
+            <stop offset="1" stopColor={ACCENT} stopOpacity="0.12" />
           </linearGradient>
         </defs>
 
         {/* 年份竖线 */}
-        <g stroke="rgba(95,199,167,.10)" strokeWidth="1">
+        <g stroke="var(--line)" strokeWidth="1">
           {ticks.map((t, i) => (
             <line key={i} x1={t.x} y1={16} x2={t.x} y2={AXIS_Y + 18} />
           ))}
@@ -307,7 +300,7 @@ export function EventAxis({ events, onSelect }: EventAxisProps) {
               y1={14}
               x2={cursor.x}
               y2={AXIS_Y + 18}
-              stroke="rgba(95,199,167,.30)"
+              stroke="var(--line-3)"
               strokeWidth="1"
               strokeDasharray="2 3"
             />
@@ -316,9 +309,9 @@ export function EventAxis({ events, onSelect }: EventAxisProps) {
               y={2}
               width="92"
               height="15"
-              rx="3"
-              fill="rgba(10,20,18,.9)"
-              stroke="rgba(95,199,167,.28)"
+              rx="4"
+              fill="var(--surf-3)"
+              stroke="var(--line-2)"
             />
             <text
               x={Math.min(Math.max(cursor.x, 46), W - 46)}
@@ -343,14 +336,14 @@ export function EventAxis({ events, onSelect }: EventAxisProps) {
               y={AXIS_Y - 12}
               width={Math.max(1, xOf(longest.to) - xOf(longest.from))}
               height="24"
-              fill="rgba(201,164,100,.07)"
+              fill="rgba(234,179,8,.06)"
             />
             <line
               x1={xOf(longest.from)}
               y1={AXIS_Y - 12}
               x2={xOf(longest.to)}
               y2={AXIS_Y + 12}
-              stroke="rgba(201,164,100,.45)"
+              stroke="rgba(234,179,8,.32)"
               strokeWidth="1"
               strokeDasharray="3 3"
             />
@@ -359,7 +352,7 @@ export function EventAxis({ events, onSelect }: EventAxisProps) {
               y={AXIS_Y + 52}
               textAnchor="middle"
               fontSize="9"
-              fill="rgba(201,164,100,.85)"
+              fill="rgba(234,179,8,.75)"
               fontFamily="var(--mono)"
             >
               {`空档 ${longest.days} 天`}
@@ -418,9 +411,9 @@ export function EventAxis({ events, onSelect }: EventAxisProps) {
                   y={top}
                   width="148"
                   height="17"
-                  rx="4"
-                  fill="rgba(10,22,19,.92)"
-                  stroke={on ? 'rgba(95,199,167,.85)' : 'rgba(95,199,167,.30)'}
+                  rx="5"
+                  fill="var(--surf-3)"
+                  stroke={on ? 'var(--blue)' : 'var(--line-2)'}
                 />
                 <text
                   x={Math.min(Math.max(x, 76), W - 76)}
@@ -433,42 +426,31 @@ export function EventAxis({ events, onSelect }: EventAxisProps) {
                   {`${label}  ${clip(e.title, 11)}`}
                 </text>
               </g>
-              {/* 菱形 */}
+              {/* 事件点 */}
               <g transform={`translate(${x} ${AXIS_Y})`}>
-                <rect
-                  x={-4.6}
-                  y={-4.6}
-                  width="9.2"
-                  height="9.2"
-                  rx="1.2"
-                  transform="rotate(45)"
-                  fill={on ? ACCENT : 'rgba(95,199,167,.85)'}
-                  stroke="rgba(10,22,19,.9)"
-                  strokeWidth="1"
+                <circle
+                  r={on ? 4.4 : 3.4}
+                  fill={ACCENT}
+                  stroke="var(--surf-1)"
+                  strokeWidth="1.5"
                 />
-                {on ? <circle r="9" fill="none" stroke={ACCENT} strokeWidth="1" opacity=".55" /> : null}
+                {on ? (
+                  <circle r="9" fill="none" stroke={ACCENT} strokeWidth="1" opacity=".35" />
+                ) : null}
               </g>
             </g>
           );
         })}
 
-        {/* 轴本体：外层光晕 + 内芯 */}
-        <line
-          x1={PAD}
-          y1={AXIS_Y}
-          x2={W - PAD}
-          y2={AXIS_Y}
-          stroke={ACCENT_DIM}
-          strokeWidth="6"
-          strokeLinecap="round"
-        />
+        {/* 轴本体 */}
         <line
           x1={PAD}
           y1={AXIS_Y}
           x2={W - PAD}
           y2={AXIS_Y}
           stroke="url(#eaxisAxis)"
-          strokeWidth="1.6"
+          strokeWidth="1.2"
+          strokeLinecap="round"
         />
 
         {/* 今天 */}
@@ -482,7 +464,7 @@ export function EventAxis({ events, onSelect }: EventAxisProps) {
                 y1={AXIS_Y - 16}
                 x2={x}
                 y2={AXIS_Y + 10}
-                stroke="rgba(255,255,255,.55)"
+                stroke="var(--line-3)"
                 strokeWidth="1"
               />
               <text
@@ -491,7 +473,7 @@ export function EventAxis({ events, onSelect }: EventAxisProps) {
                 textAnchor="middle"
                 fontSize="8.5"
                 fontFamily="var(--mono)"
-                fill="rgba(255,255,255,.7)"
+                fill="var(--txt-2)"
               >
                 今天
               </text>
@@ -514,11 +496,11 @@ export function EventAxis({ events, onSelect }: EventAxisProps) {
           MAJOR <b className="major">{majors.length}</b>
         </span>
         <span className="eaxis-legend">
-          <i style={{ background: 'rgba(95,199,167,.9)' }} />
+          <i style={{ background: 'rgba(129,140,248,.8)' }} />
           学生轨
-          <i style={{ background: 'rgba(120,170,235,.8)' }} />
+          <i style={{ background: 'rgba(95,199,167,.8)' }} />
           职场轨
-          <i style={{ background: 'rgba(200,215,208,.45)' }} />
+          <i style={{ background: 'rgba(166,177,171,.45)' }} />
           其余记录
         </span>
         <span className="hintline">拖动平移 · 滚轮缩放 · ← → 跳大事件</span>
