@@ -176,7 +176,7 @@ export async function ask(
 
     return { ok: true, text: res.text, usage: res.usage, latencyMs: res.latencyMs };
   } catch (err) {
-    return { ok: false, error: errText(err), latencyMs: Date.now() - started };
+    return { ok: false, error: explainModelError(errText(err), model), latencyMs: Date.now() - started };
   } finally {
     if (timer) clearTimeout(timer);
     args.signal?.removeEventListener('abort', onExternalAbort);
@@ -232,4 +232,25 @@ function explainEmpty(res: {
 function errText(err: unknown): string {
   if (err instanceof Error) return err.message;
   return String(err);
+}
+
+/**
+ * 模型不可用的错误要给出下一步动作。
+ *
+ * 服务商原话是「The model or endpoint X does not exist or you do not have access」
+ * —— 用户看不出该改什么。这里补上「现在是哪个模型、去哪换」。
+ */
+const MODEL_PROBLEM =
+  /does not exist|do not have access|not found|permission denied|不存在|无权限|未开通|没有权限/i;
+
+export function explainModelError(message: string, model: string | null): string {
+  if (!model || !/model|endpoint|模型/i.test(message) || !MODEL_PROBLEM.test(message)) {
+    return message;
+  }
+  return (
+    `当前用的模型「${model}」在这个接入点不可用。\n` +
+    `去「设置 › AI 连接」点「从上游获取」，从列表里挑一个已开通的模型；` +
+    `方舟这类平台的接入点通常要填 ep- 开头的 ID，而不是模型名。\n` +
+    `服务商原话：${message}`
+  );
 }

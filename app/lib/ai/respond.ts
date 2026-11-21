@@ -15,7 +15,7 @@
 
 import { capture } from '@/lib/capture/pipeline';
 import { addPlannedTodos } from '@/lib/local/planned-todos';
-import { ask, modelFor, type AiContext } from '@/lib/local/ai';
+import { ask, explainModelError, modelFor, type AiContext } from '@/lib/local/ai';
 import { buildScopedContext, type ScopedContext } from '@/lib/local/scoped-context';
 import { appendAudit } from '@/lib/db/audit';
 import { resolveIntent } from '@/lib/local/intent';
@@ -144,7 +144,7 @@ async function runRecord(input: RespondInput): Promise<RespondResult | null> {
     );
   }
 
-  return fail(res.error.message);
+  return fail(explainModelError(res.error.message, model));
 }
 
 /* ------------------------------------------------------------------ */
