@@ -691,7 +691,7 @@ export function DigestView() {
         onClose={() => setAddingInterest(false)}
         footer={
           <>
-            <span className="hint">领域是你自己在追的方向</span>
+            
             <div className="right">
               <button className="btn btn-sm" onClick={() => setAddingInterest(false)}>
                 取消

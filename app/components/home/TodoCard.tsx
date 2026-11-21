@@ -437,12 +437,6 @@ export function TodoCard() {
         </div>
       )}
 
-      {list.length > 0 ? (
-        <div className="todo-hint">
-          <Icon name="chevronRight" size={11} strokeWidth={2} style={{ transform: 'rotate(180deg)' }} />
-          右滑完成 · 左滑撤销 · 挂了模块的会写进对应模块
-        </div>
-      ) : null}
     </div>
   );
 }

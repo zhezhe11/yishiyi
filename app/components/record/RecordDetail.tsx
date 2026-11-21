@@ -349,9 +349,6 @@ function RecordDetail({ id, onClose }: { id: string; onClose: () => void }) {
               ))}
           </select>
         </div>
-        <p style={{ fontSize: 11, color: 'var(--txt-3)', marginTop: 6 }}>
-          点名称看它出现在哪些记录里；× 只断开关联，不删除东西本身
-        </p>
       </div>
 
       <label

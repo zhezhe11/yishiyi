@@ -484,10 +484,6 @@ export function BookDetail({
           emptyText="点「新建导图」或从 Markdown 导入"
         />
 
-        <p style={{ marginTop: 8, fontSize: 11, color: 'var(--txt-3)', lineHeight: 1.7 }}>
-          拖一个节点到另一个节点上，它就是那个节点的子节点；双击改名。
-          Markdown 认标题与列表两种写法。
-        </p>
       </div>
 
       {/* ── 笔记 ── */}
@@ -656,7 +652,7 @@ export function BookDetail({
       onClose={() => setRenaming(null)}
       footer={
         <>
-          <span className="hint">保存后生效</span>
+          
           <div className="right">
             <button className="btn btn-sm" onClick={() => setRenaming(null)}>
               取消
@@ -694,7 +690,7 @@ export function BookDetail({
       onClose={() => setMdOpen(false)}
       footer={
         <>
-          <span className="hint">认标题与列表两种写法</span>
+          
           <div className="right">
             <button className="btn btn-sm" onClick={() => setMdOpen(false)}>
               取消
@@ -710,10 +706,6 @@ export function BookDetail({
         </>
       }
     >
-      <p style={{ fontSize: 12, color: 'var(--txt-3)', lineHeight: 1.8, marginBottom: 10 }}>
-        贴一段 Markdown 进来：用标题（<code>#</code>）或列表（<code>-</code>）表示层级都行。
-        链接只留文字，强调符号会被去掉。导入会替换当前导图。
-      </p>
       <textarea
         className="input"
         rows={12}

@@ -2,7 +2,6 @@
 
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 
-import { Icon } from '@/components/ui/Icon';
 import { useStore } from '@/lib/local/store';
 import { useRecordDetail } from '@/components/record/RecordDetail';
 import { useAsyncData } from '@/lib/local/use-async';
@@ -216,19 +215,6 @@ export default function RecordsPage() {
         </div>
       ) : null}
 
-      <p
-        style={{
-          fontSize: 12,
-          color: 'var(--txt-3)',
-          marginTop: 12,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 6,
-        }}
-      >
-        <Icon name="check" size={12} />
-        点任意一条可以编辑或删除
-      </p>
     </>
   );
 }

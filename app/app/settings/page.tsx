@@ -87,7 +87,7 @@ export default function SettingsPage() {
       <div className="page-head">
         <div>
           <h1>设置</h1>
-          <p>接入点、隐私与敏感词典</p>
+          
         </div>
       </div>
 

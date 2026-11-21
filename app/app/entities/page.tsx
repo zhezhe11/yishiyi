@@ -144,7 +144,7 @@ export default function EntitiesPage() {
       <div className="page-head">
         <div>
           <h1>关联</h1>
-          <p>记录和日记里提到的东西连成一张网。拖动旋转，点一个节点直接进它所在的板块。</p>
+          <p>记录和日记里提到的东西，连成一张网</p>
         </div>
       </div>
 

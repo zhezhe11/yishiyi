@@ -387,7 +387,7 @@ export default function CitiesView() {
         onClose={() => setDetailName(null)}
         footer={
           <>
-            <span className="hint">点任意一行可编辑原始记录</span>
+            
             <div className="right">
               <button
                 className="btn btn-sm"

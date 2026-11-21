@@ -114,15 +114,6 @@ export function AiComposer({
             {listening ? '听…' : '说'}
           </button>
 
-          <button
-            className="ai-tool"
-            type="button"
-            onClick={() => toast.show('选具体的数据范围还没接上 —— 现在是按域各取最近 12 条')}
-          >
-            <Icon name="clip" strokeWidth={1.8} />
-            引用数据
-          </button>
-
           <span className="ai-count">{draft.length} / 500</span>
 
           {busy ? (
