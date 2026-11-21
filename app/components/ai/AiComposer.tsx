@@ -4,8 +4,7 @@ import { useRef, useState } from 'react';
 
 import { Icon } from '@/components/ui/Icon';
 import { useToast } from '@/components/ui/toast';
-import { isModelReady, isSilent, transcribe } from '@/lib/speech/offline';
-import { startRecording, type Recorder } from '@/lib/speech/recorder';
+import { isSpeechSupported, startRecognition, type Recognizer } from '@/lib/local/speech';
 import { TERMS } from '@/lib/terms';
 import type { AiContext } from '@/lib/local/ai';
 import type { ScopedContext } from '@/lib/local/scoped-context';
@@ -36,73 +35,30 @@ export function AiComposer({
   onCancel: () => void;
 }) {
   const toast = useToast();
-  /**
-   * 语音走设备本地：录音 → 本地 Whisper 转写。
-   * 不依赖浏览器厂商的在线服务，音频也不出设备。
-   */
-  const [phase, setPhase] = useState<'idle' | 'recording' | 'loading' | 'transcribing'>('idle');
-  const [percent, setPercent] = useState<number | null>(null);
-  const recRef = useRef<Recorder | null>(null);
-  const listening = phase === 'recording';
+  const [listening, setListening] = useState(false);
+  const recRef = useRef<Recognizer | null>(null);
 
-  async function toggleVoice() {
-    if (phase === 'recording') {
-      await finishRecording();
+  function toggleVoice() {
+    if (listening) {
+      recRef.current?.stop();
       return;
     }
-    if (phase !== 'idle') return;
-    if (!navigator.mediaDevices?.getUserMedia) {
-      toast.show('这个浏览器没有录音接口 —— 可以先用键盘的语音键');
+    if (!isSpeechSupported()) {
+      toast.show('这个浏览器不支持语音输入 —— Chrome 或 Edge 可以用');
       return;
     }
-    try {
-      const rec = await startRecording();
-      recRef.current = rec;
-      setPhase('recording');
-    } catch {
-      toast.show('麦克风打不开 —— 检查浏览器是否允许了麦克风权限');
-    }
-  }
-
-  async function finishRecording() {
-    const rec = recRef.current;
+    const rec = startRecognition({
+      base: draft.trim() ? `${draft.replace(/\s+$/, '')} ` : '',
+      onText: onDraft,
+      onError: (m) => {
+        toast.show(m);
+        setListening(false);
+      },
+      onEnd: () => setListening(false),
+    });
     if (!rec) return;
-    recRef.current = null;
-    setPhase(isModelReady() ? 'transcribing' : 'loading');
-    setPercent(null);
-
-    try {
-      const pcm = await rec.stop();
-      if (isSilent(pcm)) {
-        toast.show('没听到声音 —— 看看麦克风有没有静音，再说一次');
-        return;
-      }
-      const text = await transcribe(pcm, (p) => {
-        if (p.phase === 'download') {
-          setPercent(p.percent);
-          setPhase('loading');
-        } else {
-          setPhase('transcribing');
-        }
-      });
-
-      if (!text) {
-        toast.show('没听清 —— 再说一次，或靠近一点');
-        return;
-      }
-      const base = draft.trim() ? `${draft.replace(/\s+$/, '')} ` : '';
-      onDraft(base + text);
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : '';
-      toast.show(
-        /fetch|network|load/i.test(msg)
-          ? '语音模型下载失败 —— 镜像站这会儿不通，过一会儿再点「说」重试'
-          : `转写失败：${msg || '模型可能没下载完整，再试一次'}`,
-      );
-    } finally {
-      setPhase('idle');
-      setPercent(null);
-    }
+    recRef.current = rec;
+    setListening(true);
   }
 
   const composerNode = (
@@ -147,18 +103,14 @@ export function AiComposer({
   
         <button
           type="button"
-          className={`ai-mic${listening || phase === 'loading' || phase === 'transcribing' ? ' on' : ''}`}
+          className={`ai-mic${listening ? ' on' : ''}`}
           onClick={toggleVoice}
-          disabled={!ai.ready || phase === 'loading' || phase === 'transcribing'}
-          aria-label={listening ? '停止录音并转写' : '语音输入'}
-          title={
-            listening
-              ? '再点一下结束并转写'
-              : '点一下开始录音，再点一下结束 —— 本机转写，需要麦克风'
-          }
+          disabled={!ai.ready}
+          aria-label={listening ? '停止语音输入' : '语音输入'}
+          title={listening ? '点击停止' : '点一下开始说，再点一下停 —— 普通话'}
         >
           <Icon name="mic" size={13} strokeWidth={1.9} />
-          {listening ? '停' : phase === 'loading' ? '下模型…' : phase === 'transcribing' ? '转写…' : '说'}
+          {listening ? '听…' : '说'}
         </button>
   
         <span className="ai-count">{draft.length} / 500</span>
@@ -187,20 +139,12 @@ export function AiComposer({
       {composerNode}
 
       <div className="ai-note">
-        <Icon name={phase === 'idle' ? 'lock' : 'mic'} strokeWidth={1.9} />
-        {phase === 'recording'
-          ? '正在录音 —— 再点一下「停」，本机转写成文字'
-          : phase === 'loading'
-            ? percent !== null
-              ? `首次使用，正在下载语音模型 ${percent}%（约 75 MB，一两分钟，只需一次）`
-              : '正在准备语音模型…'
-            : phase === 'transcribing'
-              ? '正在本机转写…'
-              : ai.ready
-                ? status === 'cancelled'
-                  ? '已取消，可以重新发送'
-                  : '只发送你勾选的数据 · 请确认该服务商的留存与训练政策'
-                : '配置接入点后，对话内容会发往该服务商'}
+        <Icon name="lock" strokeWidth={1.9} />
+        {ai.ready
+          ? status === 'cancelled'
+            ? '已取消，可以重新发送'
+            : '只发送你勾选的数据 · 请确认该服务商的留存与训练政策'
+          : '配置接入点后，对话内容会发往该服务商'}
       </div>
 
       {scope && ai.ready ? (
