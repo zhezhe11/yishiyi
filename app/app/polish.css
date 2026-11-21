@@ -638,8 +638,36 @@ select.link-add {
 }
 
 
-/* BorderBeam 包住输入框时，外层要撑满宽度 */
-.ai-beam {
-  display: block;
-  width: 100%;
+/*
+ * 录音中的输入框：一圈流动的描边。
+ * 不用包一层组件做 —— 外层节点类型一变（div → 组件），React 会把整块输入框
+ * 卸载重建：焦点丢失，看起来就像「语音输不进字」。
+ */
+.ai-composer[data-listening] {
+  position: relative;
+}
+.ai-composer[data-listening]::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  background: conic-gradient(
+    from 0deg,
+    rgba(95, 199, 167, 0) 0deg,
+    rgba(95, 199, 167, 0.85) 80deg,
+    rgba(95, 199, 167, 0) 180deg
+  );
+  animation: orbSpin 2.2s linear infinite;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+@keyframes orbSpin {
+  to {
+    transform: rotate(360deg);
+  }
 }

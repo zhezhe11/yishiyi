@@ -2,8 +2,6 @@
 
 import { useRef, useState } from 'react';
 
-import { BorderBeam } from 'border-beam';
-
 import { Icon } from '@/components/ui/Icon';
 import { useToast } from '@/components/ui/toast';
 import { isSpeechSupported, startRecognition, type Recognizer } from '@/lib/local/speech';
@@ -138,13 +136,7 @@ export function AiComposer({
 
   return (
     <div className="ai-compose">
-      {listening ? (
-        <BorderBeam size="pulse-inner" colorVariant="forest" className="ai-beam">
-          {composerNode}
-        </BorderBeam>
-      ) : (
-        composerNode
-      )}
+      {composerNode}
 
       <div className="ai-note">
         <Icon name="lock" strokeWidth={1.9} />
