@@ -13,6 +13,8 @@ import type {
   EntityType,
   ParseIntent,
 } from '@/lib/domain/types';
+import { DOMAIN_KINDS } from '@/lib/domain/types';
+import { kindLabel } from '@/lib/domain/kind-labels';
 
 /* ------------------------------------------------------------------ */
 /* 枚举                                                                 */
@@ -528,4 +530,16 @@ export function domainFieldReference(): string {
   }
 
   return lines.join('\n');
+}
+
+/**
+ * kind 速查 —— 从 DOMAIN_KINDS 生成。
+ *
+ * 之前这份词表是手写在提示词里的，和代码里的定义靠人工同步；
+ * 一旦代码加了 kind 而提示词没改，模型写出来的就是库不认识的值。
+ */
+export function domainKindReference(): string {
+  return (Object.keys(DOMAIN_KINDS) as Domain[])
+    .map((d) => `${d}：${DOMAIN_KINDS[d].map((k) => `${k}（${kindLabel(k)}）`).join('、')}`)
+    .join('\n');
 }

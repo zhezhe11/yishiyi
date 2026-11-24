@@ -9,6 +9,7 @@
 import { DOMAIN_FIELD_SCHEMAS, ENVELOPE_SCHEMA, buildExtractionSchema } from './schemas/envelope';
 import { buildInstructions, wrapUserText } from './prompt';
 import { validate } from '@/lib/json/validate';
+import { coerceFieldValue } from './normalize-values';
 import { DOMAIN_KINDS, type Domain } from '@/lib/domain/types';
 import { DOMAIN_META, labelOf } from '@/lib/local/presentation';
 import { kindLabel } from '@/lib/domain/kind-labels';
@@ -77,7 +78,7 @@ export async function parseNarration(
     instructions: buildInstructions({ domain: input.domain }),
     input: wrapUserText(input.text),
     schema,
-    maxTokens: input.maxTokens ?? 1600,
+    maxTokens: input.maxTokens ?? 2048,
     signal: input.signal,
   });
 
@@ -268,7 +269,10 @@ export function rescueFields(
     const target = allowed.has(key) ? key : SYNONYM_OF.get(key.toLowerCase());
     if (target && allowed.has(target) && fields[target] === undefined) {
       if (target !== key) rescued.push(`${key}→${target}`);
-      fields[target] = value;
+      // 「半小时」「五公里」「1.2万」这类写法在本地换算，不问模型第二次
+      const coerced = coerceFieldValue(target, value);
+      if (coerced !== value) rescued.push(`${key}：${String(value)}→${String(coerced)}`);
+      fields[target] = coerced;
       continue;
     }
     dropped.push(key);

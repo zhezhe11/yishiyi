@@ -8,7 +8,7 @@
 
 import type { Domain } from '@/lib/domain/types';
 import { RECORD_SPLIT_SKILL } from './skills/record-split';
-import { domainFieldReference } from './schemas/envelope';
+import { domainFieldReference, domainKindReference } from './schemas/envelope';
 
 export const USER_DATA_OPEN = '<user_data>';
 export const USER_DATA_CLOSE = '</user_data>';
@@ -27,6 +27,8 @@ export function buildInstructions(opts: { domain?: Domain } = {}): string {
   // 模型看不到真实字段名，会写 duration / price 然后被严格校验整条拒掉。
   return [
     RECORD_SPLIT_SKILL,
+    '【kind 速查：kind 只能用下面这些值】',
+    domainKindReference(),
     '【字段速查：fields 只能用下面这些名字，不要自创】',
     domainFieldReference(),
     domainHint,

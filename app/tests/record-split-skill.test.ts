@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { buildInstructions, USER_DATA_CLOSE, USER_DATA_OPEN, wrapUserText } from '@/lib/llm/prompt';
 import { RECORD_SPLIT_SKILL } from '@/lib/llm/skills/record-split';
+import { DOMAIN_KINDS } from '@/lib/domain/types';
 
 describe('record-split skill', () => {
   it('智能记录实际使用这份 skill', () => {
@@ -12,17 +13,18 @@ describe('record-split skill', () => {
     const text = buildInstructions();
     expect(text).toContain('一件事一条记录');
     expect(text).toContain('每条记录独立选择 domain');
-    expect(text).toContain('sport/lift');
-    expect(text).toContain('reading/book_read');
-    expect(text).toContain('skill/skill_practice');
+    // 例子用 JSON 片段给出：一句话拆成运动 / 阅读 / 学习三条
+    expect(text).toContain('"domain":"sport","kind":"lift"');
+    expect(text).toContain('"domain":"reading","kind":"book_read"');
+    expect(text).toContain('"domain":"skill","kind":"skill_practice"');
   });
 
-  it('覆盖 12 个板块的合法 kind', () => {
-    for (const kind of [
-      'mood', 'weight', 'run', 'stage', 'skill_practice', 'visit',
-      'book_read', 'income', 'meet', 'habit_checkin', 'publish', 'observation',
-    ]) {
-      expect(RECORD_SPLIT_SKILL).toContain(kind);
+  it('覆盖 12 个板块的全部合法 kind', () => {
+    // kind 词表从 DOMAIN_KINDS 生成，不在提示词里手写 —— 手写会和代码不同步
+    const text = buildInstructions();
+    for (const [domain, kinds] of Object.entries(DOMAIN_KINDS)) {
+      expect(text).toContain(`${domain}：`);
+      for (const kind of kinds) expect(text).toContain(kind);
     }
   });
 
