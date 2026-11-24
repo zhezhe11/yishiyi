@@ -12,7 +12,19 @@ const packaging = process.env.BUILD_TARGET === "app";
 const nextConfig: NextConfig = {
   ...(packaging
     ? { output: "export" as const, images: { unoptimized: true } }
-    : { cacheComponents: true, partialPrefetching: true }),
+    : {
+        cacheComponents: true,
+        partialPrefetching: true,
+        experimental: {
+          instantInsights: {
+            // 页面全是客户端组件、数据在浏览器里异步取，页面本来就要等数据
+            // 才成形。默认级别会对每个 page 段做隐式校验，到处报
+            // “segment was dropped from rendering”，没有可操作的信息。
+            // 改成只校验显式声明了 `instant` 的段（当前一个都没有）。
+            validationLevel: "manual-warning",
+          },
+        },
+      }),
   turbopack: {
     rules: {
       "*.css": {
