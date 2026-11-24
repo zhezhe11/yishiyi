@@ -5,6 +5,7 @@
 import type { DbClient } from './client';
 import { recordChange } from './changes';
 import type { AgentMeta, MessageSource } from '@/lib/agent/types';
+import { isRemote, remote } from '@/lib/data/remote';
 
 export interface ChatRecordRef {
   id: string;
@@ -56,6 +57,7 @@ export async function listSessionsWithMessages(
   db: DbClient,
   args: { userId: string; limit?: number },
 ): Promise<SessionWithMessages[]> {
+  if (isRemote(db)) return remote('ai-sessions.listSessionsWithMessages', args);
   return db.query<SessionWithMessages>(
     `select id, title, messages, updated_at
        from ai_session
@@ -72,6 +74,7 @@ export async function listSessions(
   userId: string,
   limit = 50,
 ): Promise<SessionSummary[]> {
+  if (isRemote(db)) return remote('ai-sessions.listSessions', { userId, limit });
   return db.query<SessionSummary>(
     `select id, title,
             coalesce(jsonb_array_length(messages), 0) as count,
@@ -88,6 +91,7 @@ export async function getSession(
   db: DbClient,
   args: { userId: string; id: string },
 ): Promise<SessionRow | null> {
+  if (isRemote(db)) return remote('ai-sessions.getSession', args);
   const rows = await db.query<SessionRow>(
     'select id, title, messages, created_at, updated_at from ai_session where id = $2 and user_id = $1',
     [args.userId, args.id],
@@ -99,6 +103,7 @@ export async function createSession(
   db: DbClient,
   args: { userId: string; title?: string },
 ): Promise<{ id: string }> {
+  if (isRemote(db)) return remote('ai-sessions.createSession', args);
   const rows = await db.query<{ id: string }>(
     'insert into ai_session (user_id, title) values ($1, $2) returning id',
     [args.userId, (args.title ?? '新对话').slice(0, 60)],
@@ -119,6 +124,7 @@ export async function saveMessages(
   db: DbClient,
   args: { userId: string; id: string; messages: ChatMessage[]; title?: string },
 ): Promise<void> {
+  if (isRemote(db)) return remote('ai-sessions.saveMessages', args);
   await db.query(
     `update ai_session
         set messages = $3::jsonb,
@@ -143,6 +149,7 @@ export async function renameSession(
   db: DbClient,
   args: { userId: string; id: string; title: string },
 ): Promise<void> {
+  if (isRemote(db)) return remote('ai-sessions.renameSession', args);
   await db.query(
     'update ai_session set title = $3, updated_at = now() where id = $2 and user_id = $1',
     [args.userId, args.id, args.title.slice(0, 60)],
@@ -153,6 +160,7 @@ export async function deleteSession(
   db: DbClient,
   args: { userId: string; id: string },
 ): Promise<void> {
+  if (isRemote(db)) return remote('ai-sessions.deleteSession', args);
   await db.query('delete from ai_session where id = $2 and user_id = $1', [
     args.userId,
     args.id,

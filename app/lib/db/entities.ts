@@ -10,6 +10,7 @@ import { v5 as uuidv5 } from 'uuid';
 import type { DbClient } from './client';
 import { normalizeName } from '@/lib/domain/slug';
 import type { EntityType } from '@/lib/domain/types';
+import { isRemote, remote } from '@/lib/data/remote';
 
 export type EntityRel =
   | 'evidence'
@@ -60,6 +61,7 @@ export async function upsertEntity(
   db: DbClient,
   input: UpsertEntityInput,
 ): Promise<{ id: string; created: boolean }> {
+  if (isRemote(db)) return remote('entities.upsertEntity', input);
   const id = entityId(input.userId, input.type, input.name);
 
   const rows = await db.query<{ id: string; inserted: boolean }>(
@@ -94,6 +96,7 @@ export async function findEntity(
   db: DbClient,
   args: { userId: string; type: EntityType; name: string },
 ): Promise<EntityRow | null> {
+  if (isRemote(db)) return remote('entities.findEntity', args);
   const id = entityId(args.userId, args.type, args.name);
   const byId = await db.query<EntityRow>(
     'select * from entity where id = $1 and user_id = $2',
@@ -115,6 +118,7 @@ export async function listEntities(
   db: DbClient,
   args: { userId: string; type?: EntityType },
 ): Promise<EntityRow[]> {
+  if (isRemote(db)) return remote('entities.listEntities', args);
   if (args.type) {
     return db.query<EntityRow>(
       'select * from entity where user_id = $1 and type = $2 order by name',
@@ -138,6 +142,7 @@ export async function linkEntities(
     occurredAt?: Date | null;
   },
 ): Promise<void> {
+  if (isRemote(db)) return remote('entities.linkEntities', args);
   await db.query(
     `insert into entity_link (from_id, to_id, rel, weight, occurred_at)
      values ($1, $2, $3, $4, $5)
@@ -159,6 +164,7 @@ export async function relatedEntities(
   db: DbClient,
   args: { entityId: string; rel?: EntityRel },
 ): Promise<Array<EntityRow & { rel: string; weight: number }>> {
+  if (isRemote(db)) return remote('entities.relatedEntities', args);
   if (args.rel) {
     return db.query<EntityRow & { rel: string; weight: number }>(
       `select e.*, l.rel, l.weight

@@ -7,6 +7,7 @@
 
 import type { DbClient } from './client';
 import type { HLC } from '@/lib/sync/hlc';
+import { isRemote, remote } from '@/lib/data/remote';
 
 export type SyncTable =
   | 'record'
@@ -63,6 +64,7 @@ export async function appendChange(
     deviceId: string;
   },
 ): Promise<{ seq: string }> {
+  if (isRemote(db)) return remote('sync.appendChange', args);
   const rows = await db.query<{ seq: string }>(
     `insert into sync_change (user_id, tbl, row_id, op, fields, hlc, device_id)
      values ($1, $2, $3, $4, $5, $6, $7)
@@ -88,6 +90,7 @@ export async function pullChanges(
   db: DbClient,
   args: { userId: string; since?: number; limit?: number },
 ): Promise<{ changes: ChangeRow[]; serverSeq: number; hasMore: boolean }> {
+  if (isRemote(db)) return remote('sync.pullChanges', args);
   const limit = Math.min(args.limit ?? 500, 1000);
   const since = args.since ?? 0;
 
@@ -133,6 +136,7 @@ export async function currentSeq(
   db: DbClient,
   args: { userId: string },
 ): Promise<number> {
+  if (isRemote(db)) return remote('sync.currentSeq', args);
   const rows = await db.query<{ seq: string | null }>(
     'select max(seq)::text as seq from sync_change where user_id = $1',
     [args.userId],
@@ -153,6 +157,7 @@ export async function recordConflict(
     withinSeconds?: number;
   },
 ): Promise<void> {
+  if (isRemote(db)) return remote('sync.recordConflict', args);
   await db.query(
     `insert into conflict
        (user_id, table_name, row_id, field, local, remote, within_seconds)

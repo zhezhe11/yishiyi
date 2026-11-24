@@ -7,6 +7,7 @@
 
 import type { DbClient } from './client';
 import type { LLMPurpose, Protocol, TrustTier } from '@/lib/providers/types';
+import { isRemote, remote } from '@/lib/data/remote';
 
 export interface ProviderRow {
   id: string;
@@ -49,6 +50,7 @@ export async function listProviders(
   db: DbClient,
   userId: string,
 ): Promise<ProviderRow[]> {
+  if (isRemote(db)) return remote('providers.listProviders', { userId });
   return db.query<ProviderRow>(
     `select * from provider_config where user_id = $1
       order by is_default desc, created_at`,
@@ -61,6 +63,7 @@ export async function saveProvider(
   userId: string,
   input: ProviderInput,
 ): Promise<{ id: string }> {
+  if (isRemote(db)) return remote('providers.saveProvider', { userId, input });
   if (input.id) {
     await db.query(
       `update provider_config set
@@ -114,6 +117,7 @@ export async function deleteProvider(
   userId: string,
   id: string,
 ): Promise<void> {
+  if (isRemote(db)) return remote('providers.deleteProvider', { userId, id });
   await db.query('delete from provider_config where id = $2 and user_id = $1', [
     userId,
     id,
@@ -126,6 +130,7 @@ export async function setDefaultProvider(
   userId: string,
   id: string,
 ): Promise<void> {
+  if (isRemote(db)) return remote('providers.setDefaultProvider', { userId, id });
   await db.query(
     'update provider_config set is_default = false where user_id = $1',
     [userId],
@@ -153,6 +158,7 @@ export async function listTerms(
   db: DbClient,
   userId: string,
 ): Promise<RedactTermRow[]> {
+  if (isRemote(db)) return remote('providers.listTerms', { userId });
   return db.query<RedactTermRow>(
     `select id, term, category, strength, reversible, enabled
        from redact_term where user_id = $1 order by created_at`,
@@ -165,6 +171,7 @@ export async function addTerm(
   userId: string,
   input: { term: string; category: RedactTermRow['category']; strength?: 'strong' | 'weak' },
 ): Promise<void> {
+  if (isRemote(db)) return remote('providers.addTerm', { userId, input });
   await db.query(
     `insert into redact_term (user_id, term, category, strength)
      values ($1,$2,$3,$4)
@@ -178,6 +185,7 @@ export async function removeTerm(
   userId: string,
   term: string,
 ): Promise<void> {
+  if (isRemote(db)) return remote('providers.removeTerm', { userId, term });
   await db.query('delete from redact_term where user_id = $1 and term = $2', [
     userId,
     term,

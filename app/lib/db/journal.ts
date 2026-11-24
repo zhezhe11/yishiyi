@@ -9,6 +9,7 @@ import type { DbClient } from './client';
 import { upsertEntity } from './entities';
 import { findMentions, type KnownEntity } from '@/lib/journal/mentions';
 import type { EntityType } from '@/lib/domain/types';
+import { isRemote, remote } from '@/lib/data/remote';
 
 export interface JournalRow {
   id: string;
@@ -23,6 +24,7 @@ export async function listJournal(
   db: DbClient,
   args: { userId: string; limit?: number; entityId?: string | null },
 ): Promise<JournalRow[]> {
+  if (isRemote(db)) return remote('journal.listJournal', args);
   const params: unknown[] = [args.userId, args.limit ?? 100];
   let filter = '';
   if (args.entityId) {
@@ -75,6 +77,7 @@ export async function addJournal(
   db: DbClient,
   args: { userId: string; body: string },
 ): Promise<{ id: string; links: number }> {
+  if (isRemote(db)) return remote('journal.addJournal', args);
   const body = args.body.trim();
   if (!body) throw new Error('日记不能为空');
 
@@ -93,6 +96,7 @@ export async function updateJournal(
   db: DbClient,
   args: { userId: string; id: string; body: string },
 ): Promise<void> {
+  if (isRemote(db)) return remote('journal.updateJournal', args);
   const body = args.body.trim();
   if (!body) throw new Error('日记不能为空');
   await db.query(
@@ -106,6 +110,7 @@ export async function deleteJournal(
   db: DbClient,
   args: { userId: string; id: string },
 ): Promise<void> {
+  if (isRemote(db)) return remote('journal.deleteJournal', args);
   await db.query('delete from journal where user_id = $1 and id = $2', [args.userId, args.id]);
   // 只被这篇日记提到过的关键词，删了日记就成了孤点 —— 一并清掉
   await db.query(

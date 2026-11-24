@@ -10,6 +10,7 @@ import { recordChange } from './changes';
 import { policyOf } from '@/lib/sensitivity/policy';
 import type { Domain } from '@/lib/domain/types';
 import type { SensitivityVerdict } from '@/lib/sensitivity/types';
+import { isRemote, remote } from '@/lib/data/remote';
 
 /**
  * 没有评估器时的兜底判定 —— fail closed。
@@ -122,6 +123,7 @@ export async function insertRecord(
   db: DbClient,
   input: InsertRecordInput,
 ): Promise<{ id: string; createdAt: string }> {
+  if (isRemote(db)) return remote('records.insertRecord', input);
   const verdict = input.verdict ?? CONSERVATIVE_VERDICT;
   const occurredAt = toDate(input.occurredAt);
 
@@ -229,6 +231,7 @@ export async function updateRecord(
   db: DbClient,
   input: UpdateRecordInput,
 ): Promise<boolean> {
+  if (isRemote(db)) return remote('records.updateRecord', input);
   const sets: string[] = [];
   const params: unknown[] = [input.userId, input.id];
   // 同时记下「这一次改了什么」，用于变更日志的字段级 delta
@@ -293,6 +296,7 @@ export async function softDeleteRecord(
   db: DbClient,
   args: { userId: string; id: string },
 ): Promise<boolean> {
+  if (isRemote(db)) return remote('records.softDeleteRecord', args);
   const rows = await db.query<{ id: string }>(
     `update record set deleted_at = now(), updated_at = now()
       where id = $2 and user_id = $1 and deleted_at is null
@@ -310,10 +314,26 @@ export async function softDeleteRecord(
   return rows.length > 0;
 }
 
+/** 清空：把当前用户的全部记录打成墓碑（与逐条删除同样的软删语义） */
+export async function softDeleteAllRecords(
+  db: DbClient,
+  args: { userId: string },
+): Promise<number> {
+  if (isRemote(db)) return remote('records.softDeleteAllRecords', args);
+  const rows = await db.query<{ id: string }>(
+    `update record set deleted_at = now(), updated_at = now()
+      where user_id = $1 and deleted_at is null
+      returning id`,
+    [args.userId],
+  );
+  return rows.length;
+}
+
 export async function getRecord(
   db: DbClient,
   args: { userId: string; id: string },
 ): Promise<RecordRow | null> {
+  if (isRemote(db)) return remote('records.getRecord', args);
   const rows = await db.query<RecordRow>(
     `select * from record
       where id = $2 and user_id = $1 and deleted_at is null`,
@@ -336,6 +356,7 @@ export async function listRecords(
   db: DbClient,
   args: { userId: string } & ListRecordsOptions,
 ): Promise<RecordRow[]> {
+  if (isRemote(db)) return remote('records.listRecords', args);
   const params: unknown[] = [args.userId];
   const where: string[] = ['user_id = $1', 'deleted_at is null'];
 
@@ -380,6 +401,7 @@ export async function domainCounts(
   db: DbClient,
   args: { userId: string; from?: Date; to?: Date },
 ): Promise<Record<string, number>> {
+  if (isRemote(db)) return remote('records.domainCounts', args);
   const rows = await db.query<{ domain: string; n: string }>(
     `select domain, count(*)::text as n
        from record
@@ -408,6 +430,7 @@ export async function batchUpdateSensitivity(
     reasons?: string[];
   },
 ): Promise<number> {
+  if (isRemote(db)) return remote('records.batchUpdateSensitivity', args);
   if (args.ids.length === 0) return 0;
 
   const sets: string[] = [];
@@ -446,6 +469,7 @@ export async function listPending(
   db: DbClient,
   args: { userId: string; limit?: number },
 ): Promise<RecordRow[]> {
+  if (isRemote(db)) return remote('records.listPending', args);
   return listRecords(db, {
     userId: args.userId,
     needsReview: true,
@@ -478,6 +502,7 @@ export async function listRecentTitles(
   db: DbClient,
   args: { userId: string; limit?: number },
 ): Promise<TitleSample[]> {
+  if (isRemote(db)) return remote('records.listRecentTitles', args);
   return db.query<TitleSample>(
     `select domain, kind, title
        from record

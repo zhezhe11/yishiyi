@@ -6,6 +6,7 @@
  */
 
 import type { DbClient } from './client';
+import { isRemote, remote } from '@/lib/data/remote';
 
 export interface WatchTopicRow {
   id: string;
@@ -20,6 +21,7 @@ export async function listWatchTopics(
   db: DbClient,
   userId: string,
 ): Promise<WatchTopicRow[]> {
+  if (isRemote(db)) return remote('watch.listWatchTopics', { userId });
   return db.query<WatchTopicRow>(
     `select id, topic, query, created_at, last_checked_at, last_summary
        from watch_topic
@@ -33,6 +35,7 @@ export async function addWatchTopic(
   db: DbClient,
   args: { userId: string; topic: string; query?: string },
 ): Promise<WatchTopicRow> {
+  if (isRemote(db)) return remote('watch.addWatchTopic', args);
   const topic = args.topic.trim().slice(0, 60);
   const rows = await db.query<WatchTopicRow>(
     `insert into watch_topic (user_id, topic, query)
@@ -48,6 +51,7 @@ export async function removeWatchTopic(
   db: DbClient,
   args: { userId: string; topic: string },
 ): Promise<boolean> {
+  if (isRemote(db)) return remote('watch.removeWatchTopic', args);
   const rows = await db.query<{ id: string }>(
     `delete from watch_topic
       where user_id = $1 and topic = $2
@@ -58,6 +62,7 @@ export async function removeWatchTopic(
 }
 
 export async function watchUrls(db: DbClient, topicId: string): Promise<Set<string>> {
+  if (isRemote(db)) return remote('watch.watchUrls', { topicId });
   const rows = await db.query<{ url: string }>(
     'select url from watch_hit where topic_id = $1',
     [topicId],
@@ -74,6 +79,7 @@ export async function recordWatchHits(
     seen: Set<string>;
   },
 ): Promise<Array<{ url: string; title: string }>> {
+  if (isRemote(db)) return remote('watch.recordWatchHits', args);
   const fresh: Array<{ url: string; title: string }> = [];
   for (const h of args.hits) {
     if (args.seen.has(h.url)) {
@@ -98,6 +104,7 @@ export async function touchWatchTopic(
   db: DbClient,
   args: { topicId: string; summary: string },
 ): Promise<void> {
+  if (isRemote(db)) return remote('watch.touchWatchTopic', args);
   await db.query(
     'update watch_topic set last_checked_at = now(), last_summary = $2 where id = $1',
     [args.topicId, args.summary.slice(0, 500)],

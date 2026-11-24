@@ -4,11 +4,13 @@
 
 import type { DbClient } from './client';
 import type { GraphInput } from '@/lib/graph/build';
+import { isRemote, remote } from '@/lib/data/remote';
 
 export async function loadGraphInput(
   db: DbClient,
   args: { userId: string },
 ): Promise<GraphInput> {
+  if (isRemote(db)) return remote('graph.loadGraphInput', args);
   const u = [args.userId];
 
   const [domainCounts, entities, entityDomains, entityLinks, journals, journalLinks] =

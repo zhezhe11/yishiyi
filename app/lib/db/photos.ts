@@ -5,6 +5,7 @@
  */
 
 import type { DbClient } from './client';
+import { isRemote, remote } from '@/lib/data/remote';
 
 export interface TripPhoto {
   id: string;
@@ -45,6 +46,7 @@ export async function listPhotos(
   db: DbClient,
   args: { userId: string; recordId: string },
 ): Promise<TripPhoto[]> {
+  if (isRemote(db)) return remote('photos.listPhotos', args);
   return db.query<TripPhoto>(
     `select id, record_id, name, mime, data, thumb, width, height, bytes, caption, created_at
        from trip_photo
@@ -63,6 +65,7 @@ export async function coverPhotos(
   db: DbClient,
   args: { userId: string; perRecord?: number },
 ): Promise<Map<string, PhotoThumb[]>> {
+  if (isRemote(db)) return remote('photos.coverPhotos', args);
   const per = Math.max(1, Math.min(args.perRecord ?? 3, 9));
 
   const rows = await db.query<PhotoThumb & { rn: number }>(
@@ -92,6 +95,7 @@ export async function countPhotos(
   db: DbClient,
   args: { userId: string },
 ): Promise<Map<string, number>> {
+  if (isRemote(db)) return remote('photos.countPhotos', args);
   const rows = await db.query<{ record_id: string; n: string }>(
     `select record_id, count(*)::text as n
        from trip_photo
@@ -108,6 +112,7 @@ export async function addPhoto(
   db: DbClient,
   args: AddPhotoInput,
 ): Promise<{ id: string }> {
+  if (isRemote(db)) return remote('photos.addPhoto', args);
   const rows = await db.query<{ id: string }>(
     `insert into trip_photo
        (user_id, record_id, name, mime, data, thumb, width, height, bytes, caption)
@@ -135,6 +140,7 @@ export async function deletePhoto(
   db: DbClient,
   args: { userId: string; id: string },
 ): Promise<void> {
+  if (isRemote(db)) return remote('photos.deletePhoto', args);
   await db.query('delete from trip_photo where user_id = $1 and id = $2', [
     args.userId,
     args.id,

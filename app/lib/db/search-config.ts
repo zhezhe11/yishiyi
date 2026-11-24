@@ -6,6 +6,7 @@
 
 import type { DbClient } from './client';
 import type { SearchProvider } from '@/lib/search/client';
+import { isRemote, remote } from '@/lib/data/remote';
 
 export interface SearchConfigRow {
   user_id: string;
@@ -19,6 +20,7 @@ export async function getSearchConfig(
   db: DbClient,
   userId: string,
 ): Promise<SearchConfigRow | null> {
+  if (isRemote(db)) return remote('search-config.getSearchConfig', { userId });
   const rows = await db.query<SearchConfigRow>(
     `select user_id, provider, api_key_enc, max_results, updated_at
        from search_config
@@ -37,6 +39,7 @@ export async function saveSearchConfig(
     maxResults: number;
   },
 ): Promise<void> {
+  if (isRemote(db)) return remote('search-config.saveSearchConfig', args);
   await db.query(
     `insert into search_config (user_id, provider, api_key_enc, max_results)
      values ($1, $2, $3, $4)
@@ -53,5 +56,6 @@ export async function clearSearchConfig(
   db: DbClient,
   userId: string,
 ): Promise<void> {
+  if (isRemote(db)) return remote('search-config.clearSearchConfig', { userId });
   await db.query('delete from search_config where user_id = $1', [userId]);
 }

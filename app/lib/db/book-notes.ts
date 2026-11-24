@@ -8,6 +8,7 @@
 import type { DbClient } from './client';
 import { recordChange } from './changes';
 import type { TreeNode } from '@/lib/mindmap/layout';
+import { isRemote, remote } from '@/lib/data/remote';
 
 /** 导图与笔记挂在哪种对象上：书 或 技能 */
 export type SubjectKind = 'book' | 'skill';
@@ -30,6 +31,7 @@ export async function listNotes(
   db: DbClient,
   args: { userId: string; bookKey: string; kind?: SubjectKind },
 ): Promise<BookNote[]> {
+  if (isRemote(db)) return remote('book-notes.listNotes', args);
   return db.query<BookNote>(
     `select id, book_key, kind, body, page, map_id, node_name, created_at, updated_at
        from book_note
@@ -52,6 +54,7 @@ export async function addNote(
     nodeName?: string | null;
   },
 ): Promise<{ id: string }> {
+  if (isRemote(db)) return remote('book-notes.addNote', args);
   const body = args.body.trim();
   if (!body) throw new Error('笔记不能为空');
 
@@ -94,6 +97,7 @@ export async function deleteNote(
   db: DbClient,
   args: { userId: string; id: string },
 ): Promise<void> {
+  if (isRemote(db)) return remote('book-notes.deleteNote', args);
   await db.query('delete from book_note where user_id = $1 and id = $2', [
     args.userId,
     args.id,
@@ -121,6 +125,7 @@ export async function listBookMaps(
   db: DbClient,
   args: { userId: string; bookKey: string; kind?: SubjectKind },
 ): Promise<BookMapRow[]> {
+  if (isRemote(db)) return remote('book-notes.listBookMaps', args);
   return db.query<BookMapRow>(
     `select id, book_key, title, root, created_at, updated_at
        from book_map
@@ -140,6 +145,7 @@ export async function createBookMap(
     root: TreeNode;
   },
 ): Promise<{ id: string }> {
+  if (isRemote(db)) return remote('book-notes.createBookMap', args);
   const rows = await db.query<{ id: string }>(
     `insert into book_map (user_id, book_key, kind, title, root)
      values ($1, $2, $3, $4, $5)
@@ -174,6 +180,7 @@ export async function saveBookMap(
   db: DbClient,
   args: { userId: string; mapId: string; root: TreeNode },
 ): Promise<void> {
+  if (isRemote(db)) return remote('book-notes.saveBookMap', args);
   await db.query(
     `update book_map set root = $3, updated_at = now()
       where user_id = $1 and id = $2`,
@@ -193,6 +200,7 @@ export async function renameBookMap(
   db: DbClient,
   args: { userId: string; mapId: string; title: string },
 ): Promise<void> {
+  if (isRemote(db)) return remote('book-notes.renameBookMap', args);
   await db.query(
     'update book_map set title = $3, updated_at = now() where user_id = $1 and id = $2',
     [args.userId, args.mapId, args.title.trim() || '导图'],
@@ -212,6 +220,7 @@ export async function deleteBookMap(
   db: DbClient,
   args: { userId: string; mapId: string },
 ): Promise<void> {
+  if (isRemote(db)) return remote('book-notes.deleteBookMap', args);
   await db.query('delete from book_map where user_id = $1 and id = $2', [
     args.userId,
     args.mapId,
@@ -235,6 +244,7 @@ export async function bookExtras(
   db: DbClient,
   args: { userId: string },
 ): Promise<Map<string, BookExtra>> {
+  if (isRemote(db)) return remote('book-notes.bookExtras', args);
   const [counts, maps] = await Promise.all([
     db.query<{ book_key: string; n: string }>(
       `select book_key, count(*)::text as n

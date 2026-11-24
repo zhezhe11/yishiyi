@@ -6,6 +6,7 @@
  */
 
 import type { DbClient } from './client';
+import { isRemote, remote } from '@/lib/data/remote';
 
 export interface CorrelationRow {
   metric_a: string;
@@ -31,6 +32,7 @@ export async function saveCorrelations(
   db: DbClient,
   args: { userId: string; pairs: CorrelationInput[] },
 ): Promise<number> {
+  if (isRemote(db)) return remote('correlations.saveCorrelations', args);
   let saved = 0;
   for (const p of args.pairs) {
     if (p.n < MIN_SAMPLES_TO_KEEP) continue;
@@ -54,6 +56,7 @@ export async function listCorrelations(
   db: DbClient,
   args: { userId: string; limit?: number },
 ): Promise<CorrelationRow[]> {
+  if (isRemote(db)) return remote('correlations.listCorrelations', args);
   return db.query<CorrelationRow>(
     `select metric_a, metric_b, lag_days, r, n, computed_at
        from correlation
@@ -68,5 +71,6 @@ export async function clearCorrelations(
   db: DbClient,
   args: { userId: string },
 ): Promise<void> {
+  if (isRemote(db)) return remote('correlations.clearCorrelations', args);
   await db.query('delete from correlation where user_id = $1', [args.userId]);
 }

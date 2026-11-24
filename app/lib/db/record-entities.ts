@@ -10,6 +10,7 @@ import { entityId, upsertEntity, linkEntities, type EntityRow } from './entities
 import { extractEntities, type EntityRef } from '@/lib/links/extract';
 import { findMentions, type KnownEntity } from '@/lib/journal/mentions';
 import type { RecordRow } from './records';
+import { isRemote, remote } from '@/lib/data/remote';
 
 export interface RecordEntityRow extends EntityRow {
   role: string;
@@ -34,6 +35,7 @@ export async function indexRecord(
     note?: string | null;
   },
 ): Promise<number> {
+  if (isRemote(db)) return remote('record-entities.indexRecord', args);
   const refs = extractEntities(args.domain, args.payload);
   const found: Array<{ ref: EntityRef; id: string }> = [];
 
@@ -172,6 +174,7 @@ export async function entitiesForRecord(
   db: DbClient,
   args: { userId: string; recordId: string },
 ): Promise<RecordEntityRow[]> {
+  if (isRemote(db)) return remote('record-entities.entitiesForRecord', args);
   return db.query<RecordEntityRow>(
     `select e.*, re.role
        from record_entity re
@@ -187,6 +190,7 @@ export async function recordsForEntity(
   db: DbClient,
   args: { userId: string; entityId: string; limit?: number },
 ): Promise<Array<RecordRow & { role: string }>> {
+  if (isRemote(db)) return remote('record-entities.recordsForEntity', args);
   return db.query<RecordRow & { role: string }>(
     `select r.*, re.role
        from record_entity re
@@ -203,6 +207,7 @@ export async function getEntityById(
   db: DbClient,
   args: { userId: string; id: string },
 ): Promise<EntityRow | null> {
+  if (isRemote(db)) return remote('record-entities.getEntityById', args);
   const rows = await db.query<EntityRow>(
     'select * from entity where id = $1 and user_id = $2',
     [args.id, args.userId],
@@ -219,6 +224,7 @@ export async function listEntitiesWithCounts(
   db: DbClient,
   args: { userId: string; type?: string },
 ): Promise<EntityWithCount[]> {
+  if (isRemote(db)) return remote('record-entities.listEntitiesWithCounts', args);
   const params: unknown[] = [args.userId];
   let filter = '';
   if (args.type) {
@@ -243,6 +249,7 @@ export async function recordsPendingIndex(
   db: DbClient,
   args: { userId: string; limit?: number },
 ): Promise<Array<Pick<RecordRow, 'id' | 'domain' | 'payload' | 'title' | 'note'>>> {
+  if (isRemote(db)) return remote('record-entities.recordsPendingIndex', args);
   return db.query<Pick<RecordRow, 'id' | 'domain' | 'payload' | 'title' | 'note'>>(
     `select id, domain, payload, title, note
        from record
@@ -261,6 +268,7 @@ export async function backfillLinks(
   db: DbClient,
   args: { userId: string },
 ): Promise<number> {
+  if (isRemote(db)) return remote('record-entities.backfillLinks', args);
   let linked = 0;
   for (;;) {
     const pending = await recordsPendingIndex(db, { userId: args.userId, limit: 200 });
@@ -289,6 +297,7 @@ export async function unlinkRecordEntity(
   db: DbClient,
   args: { userId: string; recordId: string; entityId: string },
 ): Promise<void> {
+  if (isRemote(db)) return remote('record-entities.unlinkRecordEntity', args);
   await db.query(
     `delete from record_entity re
       using record r
@@ -305,6 +314,7 @@ export async function linkRecordEntity(
   db: DbClient,
   args: { userId: string; recordId: string; entityId: string },
 ): Promise<void> {
+  if (isRemote(db)) return remote('record-entities.linkRecordEntity', args);
   await db.query(
     `insert into record_entity (record_id, entity_id, role)
      select $2, $3, 'manual'

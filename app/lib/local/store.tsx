@@ -21,6 +21,8 @@ import {
 import type { DbClient } from '@/lib/db/client';
 import type { RecordRow } from '@/lib/db/records';
 import type { Domain } from '@/lib/domain/types';
+import { useAuth } from '@/components/auth/AuthProvider';
+import { remoteDb } from '@/lib/data/remote';
 
 export type StoreStatus = 'loading' | 'ready' | 'error';
 
@@ -63,6 +65,14 @@ export function LocalDbProvider({ children }: { children: ReactNode }) {
   const dbRef = useRef<DbClient | null>(null);
   const userIdRef = useRef<string | null>(null);
 
+  /**
+   * 两种模式：
+   *   · 登录了（服务端在）→ db 换成 remoteDb，helper 把操作发给服务器
+   *   · 没有账号服务（静态包 / 桌面端）→ 照旧用浏览器内 PGlite
+   */
+  const auth = useAuth();
+  const remoteUserId = auth.status === 'user' ? (auth.user?.id ?? null) : null;
+
   const load = useCallback(async (db: DbClient, userId: string) => {
     const { listRecords } = await import('@/lib/db/records');
     const rows = await listRecords(db, { userId, limit: 3000 });
@@ -70,6 +80,46 @@ export function LocalDbProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (!remoteUserId) return;
+    let cancelled = false;
+    const db = remoteDb;
+    dbRef.current = db;
+    userIdRef.current = remoteUserId;
+
+    (async () => {
+      try {
+        await load(db, remoteUserId);
+        if (cancelled) return;
+        setSeeded(false);
+        setDb(db);
+        setUserId(remoteUserId);
+        setStatus('ready');
+      } catch (err) {
+        if (cancelled) return;
+        setError(err instanceof Error ? err.message : String(err));
+        setStatus('error');
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [remoteUserId, load]);
+
+  // 登录页 / 检查中：不开库，也不留旧用户的数据
+  useEffect(() => {
+    if (auth.status === 'user' || auth.status === 'offline') return;
+    dbRef.current = null;
+    userIdRef.current = null;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 账号切换时清空，属于外部状态同步
+    setDb(null);
+    setUserId(null);
+    setRecords([]);
+    setStatus('loading');
+  }, [auth.status]);
+
+  useEffect(() => {
+    if (auth.status !== 'offline') return;
     let cancelled = false;
 
     (async () => {
@@ -80,7 +130,6 @@ export function LocalDbProvider({ children }: { children: ReactNode }) {
           import('@/lib/db/migrate'),
           import('@/lib/local/seed'),
         ]);
-
         const db = await PgliteDbClient.create({ dataDir: 'idb://yishiyi' });
         if (cancelled) {
           await db.close();
@@ -134,7 +183,7 @@ export function LocalDbProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [load]);
+  }, [auth.status, load]);
 
   const refresh = useCallback(async () => {
     const db = dbRef.current;
@@ -146,7 +195,7 @@ export function LocalDbProvider({ children }: { children: ReactNode }) {
     async (input: AddRecordInput) => {
       const db = dbRef.current;
       const userId = userIdRef.current;
-      if (!db || !userId) throw new Error('本地数据库还没准备好');
+      if (!db || !userId) throw new Error('数据还没准备好，请稍候');
 
       const [
         { insertRecord },
@@ -226,11 +275,8 @@ export function LocalDbProvider({ children }: { children: ReactNode }) {
     const db = dbRef.current;
     const userId = userIdRef.current;
     if (!db || !userId) return;
-    await db.query(
-      `update record set deleted_at = now(), updated_at = now()
-        where user_id = $1 and deleted_at is null`,
-      [userId],
-    );
+    const { softDeleteAllRecords } = await import('@/lib/db/records');
+    await softDeleteAllRecords(db, { userId });
     setSeeded(false);
     await load(db, userId);
   }, [load]);

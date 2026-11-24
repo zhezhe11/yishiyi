@@ -6,6 +6,7 @@
  */
 
 import type { DbClient } from './client';
+import { isRemote, remote } from '@/lib/data/remote';
 
 export interface AuditInput {
   userId: string;
@@ -47,6 +48,7 @@ export async function appendAudit(
   db: DbClient,
   input: AuditInput,
 ): Promise<void> {
+  if (isRemote(db)) return remote('audit.appendAudit', input);
   // providerId 是外键，非 UUID（比如测试里的临时 id）会被数据库拒绝，
   // 审计不必因此整条丢掉 —— 降级为 null，其余信息照记。
   const providerId =
@@ -112,6 +114,7 @@ export async function listAudit(
   db: DbClient,
   args: { userId: string; limit?: number; purpose?: string },
 ): Promise<AuditRow[]> {
+  if (isRemote(db)) return remote('audit.listAudit', args);
   const limit = Math.min(args.limit ?? 100, 500);
   if (args.purpose) {
     return db.query<AuditRow>(
@@ -140,6 +143,7 @@ export async function auditSummary(
   outputTokens: number;
   byProvider: Array<{ provider: string; tier: string; calls: number }>;
 }> {
+  if (isRemote(db)) return remote('audit.auditSummary', args);
   const days = args.days ?? 30;
   const rows = await db.query<{
     calls: string;

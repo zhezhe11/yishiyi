@@ -31,13 +31,13 @@ export default function RootLayout({
   return (
     <html lang="zh-CN" className="dark">
       <body>
-        <LocalDbProvider>
-          <ToastProvider>
-            <AuthProvider>
+        <AuthProvider>
+          <LocalDbProvider>
+            <ToastProvider>
               <AuthGate>{children}</AuthGate>
-            </AuthProvider>
-          </ToastProvider>
-        </LocalDbProvider>
+            </ToastProvider>
+          </LocalDbProvider>
+        </AuthProvider>
       </body>
     </html>
   );

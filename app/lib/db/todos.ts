@@ -7,6 +7,7 @@
 
 import type { DbClient } from './client';
 import { recordChange } from './changes';
+import { isRemote, remote } from '@/lib/data/remote';
 
 export interface TodoRow {
   id: string;
@@ -31,6 +32,7 @@ export async function listTodos(
   db: DbClient,
   args: { userId: string },
 ): Promise<TodoRow[]> {
+  if (isRemote(db)) return remote('todos.listTodos', args);
   return db.query<TodoRow>(
     `select id, user_id, title, note, due_at, done_at, record_id, domain, kind, payload,
             position, created_at, updated_at
@@ -53,6 +55,7 @@ export async function addTodo(
     payload?: Record<string, unknown>;
   },
 ): Promise<{ id: string }> {
+  if (isRemote(db)) return remote('todos.addTodo', args);
   const title = args.title.trim();
   if (!title) throw new Error('待办内容不能为空');
 
@@ -95,6 +98,7 @@ export async function deleteTodo(
   db: DbClient,
   args: { userId: string; id: string },
 ): Promise<void> {
+  if (isRemote(db)) return remote('todos.deleteTodo', args);
   await db.query('delete from todo where user_id = $1 and id = $2', [
     args.userId,
     args.id,
@@ -113,6 +117,7 @@ export async function markDone(
   db: DbClient,
   args: { userId: string; id: string; recordId: string | null },
 ): Promise<void> {
+  if (isRemote(db)) return remote('todos.markDone', args);
   await db.query(
     `update todo
         set done_at = now(), record_id = $3, updated_at = now()
@@ -135,6 +140,7 @@ export async function markUndone(
   db: DbClient,
   args: { userId: string; id: string },
 ): Promise<void> {
+  if (isRemote(db)) return remote('todos.markUndone', args);
   await db.query(
     `update todo
         set done_at = null, record_id = null, updated_at = now()
@@ -162,6 +168,7 @@ export async function todoStats(
   db: DbClient,
   args: { userId: string },
 ): Promise<TodoStats> {
+  if (isRemote(db)) return remote('todos.todoStats', args);
   const rows = await db.query<{ open: string; done_today: string; total: string }>(
     `select count(*) filter (where done_at is null)::text         as open,
             count(*) filter (where done_at >= current_date)::text as done_today,
@@ -183,6 +190,7 @@ export async function listOpenTodosForDomains(
   db: DbClient,
   args: { userId: string; domains: string[] },
 ): Promise<TodoRow[]> {
+  if (isRemote(db)) return remote('todos.listOpenTodosForDomains', args);
   if (args.domains.length === 0) return [];
   return db.query<TodoRow>(
     `select id, user_id, title, note, due_at, done_at, record_id, domain, kind, payload,

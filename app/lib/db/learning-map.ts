@@ -5,11 +5,13 @@
 import type { DbClient } from './client';
 import { recordChange } from './changes';
 import type { TreeNode } from '@/lib/mindmap/layout';
+import { isRemote, remote } from '@/lib/data/remote';
 
 export async function getLearningMap(
   db: DbClient,
   args: { userId: string },
 ): Promise<TreeNode | null> {
+  if (isRemote(db)) return remote('learning-map.getLearningMap', args);
   const rows = await db.query<{ root: TreeNode }>(
     'select root from learning_map where user_id = $1',
     [args.userId],
@@ -21,6 +23,7 @@ export async function saveLearningMap(
   db: DbClient,
   args: { userId: string; root: TreeNode },
 ): Promise<void> {
+  if (isRemote(db)) return remote('learning-map.saveLearningMap', args);
   await db.query(
     `insert into learning_map (user_id, root)
      values ($1, $2)
@@ -42,6 +45,7 @@ export async function clearLearningMap(
   db: DbClient,
   args: { userId: string },
 ): Promise<void> {
+  if (isRemote(db)) return remote('learning-map.clearLearningMap', args);
   await db.query('delete from learning_map where user_id = $1', [args.userId]);
 
   await recordChange(db, {

@@ -10,6 +10,7 @@ import { policyOf } from '@/lib/sensitivity/policy';
 import { collectValues } from '@/lib/domain/path';
 import { slugify } from '@/lib/domain/slug';
 import type { Domain } from '@/lib/domain/types';
+import { isRemote, remote } from '@/lib/data/remote';
 
 export interface MetricSample {
   key: string;
@@ -72,6 +73,7 @@ export async function writeRecordMetrics(
     occurredAt: Date;
   },
 ): Promise<MetricSample[]> {
+  if (isRemote(db)) return remote('metrics.writeRecordMetrics', args);
   const samples = metricSamplesFor(args.domain, args.payload);
   if (samples.length === 0) return [];
 
@@ -110,6 +112,7 @@ export async function querySeries(
     to?: Date;
   },
 ): Promise<SeriesPoint[]> {
+  if (isRemote(db)) return remote('metrics.querySeries', args);
   const rows = await db.query<{ t: string | Date; v: number }>(
     `select occurred_at as t, value as v
        from metric_value
@@ -144,6 +147,7 @@ export async function aggregateMetric(
     to?: Date;
   },
 ): Promise<MetricAggregate> {
+  if (isRemote(db)) return remote('metrics.aggregateMetric', args);
   const rows = await db.query<{
     count: string;
     avg: string | null;
@@ -179,6 +183,7 @@ export async function metricKeysForDomain(
   db: DbClient,
   args: { userId: string; metricKeys: string[] },
 ): Promise<string[]> {
+  if (isRemote(db)) return remote('metrics.metricKeysForDomain', args);
   if (args.metricKeys.length === 0) return [];
   const rows = await db.query<{ metric_key: string }>(
     `select distinct metric_key

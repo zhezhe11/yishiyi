@@ -15,6 +15,7 @@
 import type { DbClient } from './client';
 import { appendChange, type SyncTable } from './sync';
 import { hlcNow, type HLC } from '@/lib/sync/hlc';
+import { isRemote, remote } from '@/lib/data/remote';
 
 const DEVICE_KEY = 'yishiyi.deviceId';
 const HLC_KEY = 'yishiyi.hlc';
@@ -92,6 +93,7 @@ export async function recordChange(
   db: DbClient,
   input: ChangeInput,
 ): Promise<void> {
+  if (isRemote(db)) return remote('changes.recordChange', input);
   try {
     const node = deviceId();
     const hlc = advanceHlc(node);

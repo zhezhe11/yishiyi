@@ -46,6 +46,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     void refresh();
   }, [refresh]);
 
+  // 任意数据请求撞上 401 时（会话过期 / 在别处登出），退回登录页
+  useEffect(() => {
+    const onUnauthorized = () => {
+      setUser(null);
+      setStatus('anon');
+    };
+    window.addEventListener('yishiyi:unauthorized', onUnauthorized);
+    return () => window.removeEventListener('yishiyi:unauthorized', onUnauthorized);
+  }, []);
+
   const submit = useCallback(
     async (path: string, email: string, password: string): Promise<SubmitResult> => {
       const res = await callAuth(path, { email, password });
