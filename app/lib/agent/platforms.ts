@@ -1,20 +1,13 @@
 /**
- * 平台来源的选择与转换。
+ * 平台结果 → 通用检索结果的形状转换。
  *
- * 不是每个问题都值得去打四个平台：平台接口慢、还可能限流。
- * 这里只做粗判 —— 判错也不要紧，最多少一路来源。
+ * 检索来源固定为 B站 + Hacker News（GitHub 按话题另加），
+ * 这里只负责把平台的 SourceHit 归一成 agent 认识的 SearchHit。
  */
 
 import { heatText } from '@/lib/sources/format';
 import type { SearchHit } from './types';
 import type { SourceHit } from '@/lib/sources/types';
-import type { AgentMode } from './types';
-
-/** 要不要去 B站找 —— 热点模式必查，普通问答只在明显是视频内容时才查 */
-export function wantsBilibili(text: string, mode: AgentMode): boolean {
-  if (mode === 'hot') return true;
-  return /(视频|b站|bilibili|up\s*主|直播|教程|课程|讲座|访谈|vlog)/i.test(text);
-}
 
 /**
  * 平台结果 → 通用搜索结果。

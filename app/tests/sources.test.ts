@@ -2,7 +2,7 @@
  * 平台原生检索。
  *
  * 锁住：B站响应解析（含高亮标签、播放量）、风控码、失败不抛、
- * 热度格式化，以及「哪些问题才去查平台」的粗判。
+ * 热度格式化，以及平台结果 → 通用结果的形状转换。
  */
 
 import { afterEach, describe, expect, it } from 'vitest';
@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { parseBilibili } from '@/lib/sources/bilibili';
 import { searchPlatform, isPlatformId } from '@/lib/sources';
 import { formatCount, heatText } from '@/lib/sources/format';
-import { toSearchHits, wantsBilibili } from '@/lib/agent/platforms';
+import { toSearchHits } from '@/lib/agent/platforms';
 import { platformSearch } from '@/lib/sources/client';
 
 const realFetch = globalThis.fetch;
@@ -161,21 +161,6 @@ describe('平台结果并入通用搜索', () => {
       { title: 't', url: 'https://x', snippet: '  ', publishedAt: null, heat: null },
     ]);
     expect(hit.snippet).toBe('');
-  });
-});
-
-describe('什么时候去查 B站', () => {
-  it('热点模式总查', () => {
-    expect(wantsBilibili('今天有什么大事', 'hot')).toBe(true);
-  });
-
-  it('提到视频类的才查', () => {
-    expect(wantsBilibili('推荐几个 B站 上的 Rust 教程', 'search')).toBe(true);
-    expect(wantsBilibili('最近有什么视频值得看', 'search')).toBe(true);
-  });
-
-  it('普通提问不查', () => {
-    expect(wantsBilibili('我的睡眠和训练量有关系吗', 'search')).toBe(false);
   });
 });
 
