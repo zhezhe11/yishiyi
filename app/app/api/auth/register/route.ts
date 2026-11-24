@@ -13,6 +13,7 @@ import {
   isPlausibleEmail,
   normalizeEmail,
   recordAttempt,
+  isHttpsRequest,
   sessionCookie,
   toSessionUser,
 } from '@/lib/server/auth';
@@ -53,7 +54,7 @@ export async function POST(req: Request) {
 
     return json(
       { ok: true, user: user ? toSessionUser(user) : null },
-      { status: 201, headers: { 'set-cookie': sessionCookie(token) } },
+      { status: 201, headers: { 'set-cookie': sessionCookie(token, isHttpsRequest(req)) } },
     );
   } catch (err) {
     if (isUniqueViolation(err)) return errorJson('这个邮箱已经注册过了', 409);

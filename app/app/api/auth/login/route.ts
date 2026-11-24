@@ -13,6 +13,7 @@ import {
   normalizeEmail,
   recentFailures,
   recordAttempt,
+  isHttpsRequest,
   sessionCookie,
   toSessionUser,
   verifyPassword,
@@ -54,7 +55,7 @@ export async function POST(req: Request) {
 
     return json(
       { ok: true, user: toSessionUser(row) },
-      { headers: { 'set-cookie': sessionCookie(token) } },
+      { headers: { 'set-cookie': sessionCookie(token, isHttpsRequest(req)) } },
     );
   } catch (err) {
     return failure(err);

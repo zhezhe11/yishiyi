@@ -86,11 +86,18 @@ export function readToken(req: Request): string | null {
   return null;
 }
 
-export function sessionCookie(token: string): string {
+export function sessionCookie(token: string, https: boolean): string {
   const maxAge = SESSION_DAYS * 24 * 60 * 60;
-  // Secure 只在 https 下有；本地 http 调试要能存下 cookie
-  const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
+  // 不能按 NODE_ENV 判断：`npm start` 是 production，但本机常是 http://localhost，
+  // 带 Secure 的 cookie 会被浏览器直接丢掉，登录看起来成功了却存不住。
+  const secure = https ? '; Secure' : '';
   return `${COOKIE_NAME}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure}`;
+}
+
+/** 请求本身是不是 https：反代会在 x-forwarded-proto 里说明 */
+export function isHttpsRequest(req: Request): boolean {
+  if (process.env.COOKIE_SECURE === '1') return true;
+  return req.headers.get('x-forwarded-proto')?.split(',')[0]?.trim() === 'https';
 }
 
 export function clearedCookie(): string {
