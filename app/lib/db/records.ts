@@ -463,3 +463,29 @@ export function toDate(v: Date | string): Date {
 }
 
 export { policyOf };
+
+export interface TitleSample {
+  domain: string;
+  kind: string;
+  title: string | null;
+}
+
+/**
+ * 最近若干条记录的「域 + kind + 标题」—— 用来归纳用户的分类习惯。
+ * 只要标题，不取正文：先验不该把整张表搬进提示词。
+ */
+export async function listRecentTitles(
+  db: DbClient,
+  args: { userId: string; limit?: number },
+): Promise<TitleSample[]> {
+  return db.query<TitleSample>(
+    `select domain, kind, title
+       from record
+      where user_id = $1
+        and deleted_at is null
+        and title is not null
+      order by occurred_at desc
+      limit $2`,
+    [args.userId, Math.min(args.limit ?? 120, 300)],
+  );
+}

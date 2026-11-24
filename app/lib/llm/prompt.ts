@@ -9,6 +9,7 @@
 import type { Domain } from '@/lib/domain/types';
 import { RECORD_SPLIT_SKILL } from './skills/record-split';
 import { domainFieldReference, domainKindReference } from './schemas/envelope';
+import { priorSection } from './prior';
 
 export const USER_DATA_OPEN = '<user_data>';
 export const USER_DATA_CLOSE = '</user_data>';
@@ -17,7 +18,7 @@ export const USER_DATA_CLOSE = '</user_data>';
  * 系统指令。
  * 内容固定且短 —— 不随用户数据变化，避免被"拼装"出绕过路径。
  */
-export function buildInstructions(opts: { domain?: Domain } = {}): string {
+export function buildInstructions(opts: { domain?: Domain; prior?: string } = {}): string {
   const domainHint = opts.domain
     ? `\n本次只处理「${domainLabel(opts.domain)}」这一个域，domain 字段固定填 "${opts.domain}"。`
     : '';
@@ -32,6 +33,8 @@ export function buildInstructions(opts: { domain?: Domain } = {}): string {
     '【字段速查：fields 只能用下面这些名字，不要自创】',
     domainFieldReference(),
     domainHint,
+    // 「你以前怎么归类」—— 来自用户自己的记录，已脱敏
+    priorSection(opts.prior ?? ''),
   ]
     .filter(Boolean)
     .join('\n');

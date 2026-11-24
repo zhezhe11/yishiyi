@@ -18,6 +18,8 @@ export interface Prefs {
   recordAudit: boolean;
   /** 发送前先给我看（默认关） */
   sendPreview: boolean;
+  /** 解析双跑投票：同一段解析两次做一致性检查（默认关，成本翻倍） */
+  parseVote: boolean;
 }
 
 export const DEFAULT_PREFS: Prefs = {
@@ -25,6 +27,7 @@ export const DEFAULT_PREFS: Prefs = {
   aggregatePsychState: true,
   recordAudit: true,
   sendPreview: false,
+  parseVote: false,
 };
 
 export function readPrefs(): Prefs {

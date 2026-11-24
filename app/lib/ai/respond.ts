@@ -112,6 +112,7 @@ async function runRecord(input: RespondInput): Promise<RespondResult | null> {
     deviceId: 'local',
     thirdPartyNamePolicy: prefs.thirdPartyNamePolicy,
     aggregatePsychState: prefs.aggregatePsychState,
+    vote: prefs.parseVote,
     signal,
   });
 

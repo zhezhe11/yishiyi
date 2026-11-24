@@ -29,6 +29,10 @@ export interface ParseNarrationInput {
   text: string;
   /** 已知域时锁定 schema，能显著提高准确率 */
   domain?: Domain;
+  /** 用户历史的分类习惯（已脱敏），作为先验拼进提示词 */
+  prior?: string;
+  /** 双跑投票：两次解析，结果不一致就把整批标成待确认（成本翻倍） */
+  vote?: boolean;
   maxTokens?: number;
   /**
    * 外部取消（用户点「取消」、切会话、离开页面）。
@@ -84,7 +88,46 @@ export async function parseNarration(
       signal: input.signal,
     });
 
-  const result = await call(buildInstructions({ domain: input.domain }));
+  /**
+   * 双跑投票：同一段解析两次。两次给出的「域 + kind」多重集合不一致时，
+   * 说明模型自己也不稳 —— 整批标成待确认，让用户看一眼，而不是赌其中一次。
+   */
+  async function vote(): Promise<ParseOutcome> {
+    const instructions = buildInstructions({ domain: input.domain, prior: input.prior });
+    const [a, b] = await Promise.all([call(instructions), call(instructions)]);
+
+    const first = a.value ? normalizeEnvelope(a.value, input.domain) : null;
+    const base = {
+      degrade: a.level,
+      usage: sumUsage(a.usage, b.usage),
+      latencyMs: a.latencyMs + b.latencyMs,
+      raw: a.raw,
+      attempts: 2,
+    };
+
+    if (!first?.envelope) {
+      return { ok: false, rejected: first?.rejected ?? [], error: a.error, ...base };
+    }
+
+    const second = b.value ? normalizeEnvelope(b.value, input.domain) : null;
+    const agree = second?.envelope ? sameShape(first.envelope, second.envelope) : false;
+
+    return {
+      ok: true,
+      envelope: agree
+        ? first.envelope
+        : {
+            ...first.envelope,
+            records: first.envelope.records.map((r) => ({ ...r, needsReview: true })),
+          },
+      rejected: first.rejected,
+      ...base,
+    };
+  }
+
+  if (input.vote && !input.signal?.aborted) return vote();
+
+  const result = await call(buildInstructions({ domain: input.domain, prior: input.prior }));
 
   const base = {
     degrade: result.level,
@@ -114,7 +157,7 @@ export async function parseNarration(
    */
   if (normalized.rejected.length > 0 && !input.signal?.aborted) {
     const retry = await call(
-      buildInstructions({ domain: input.domain }) + repairFeedback(normalized.rejected),
+      buildInstructions({ domain: input.domain, prior: input.prior }) + repairFeedback(normalized.rejected),
     ).catch(() => null);
 
     if (retry?.value) {
@@ -356,4 +399,19 @@ export function rescueFields(
   }
 
   return { fields, rescued, dropped };
+}
+
+/** 两次解析的「域 + kind」是否一致（多重集合，顺序无关） */
+function sameShape(a: ParseEnvelope, b: ParseEnvelope): boolean {
+  const key = (e: ParseEnvelope) =>
+    e.records.map((r) => `${r.domain ?? ''}/${r.kind}`).sort().join('|');
+  return key(a) === key(b);
+}
+
+function sumUsage(a?: Usage, b?: Usage): Usage | undefined {
+  if (!a && !b) return undefined;
+  return {
+    inputTokens: (a?.inputTokens ?? 0) + (b?.inputTokens ?? 0) || undefined,
+    outputTokens: (a?.outputTokens ?? 0) + (b?.outputTokens ?? 0) || undefined,
+  };
 }

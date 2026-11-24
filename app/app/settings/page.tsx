@@ -671,6 +671,12 @@ function PrivacyTab({
           onChange={(v) => setPrefs({ recordAudit: v })}
         />
         <Toggle
+          label="解析双跑投票"
+          desc="同一段解析两次，结果不一致就整批标成「待确认」——更稳，但每次模型调用翻倍"
+          on={prefs.parseVote}
+          onChange={(v) => setPrefs({ parseVote: v })}
+        />
+        <Toggle
           label="发送前预览"
           desc="调用前先给你看将要发出的内容（还没接进流程）"
           on={prefs.sendPreview}

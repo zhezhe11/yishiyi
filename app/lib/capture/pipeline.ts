@@ -10,7 +10,8 @@ import { evaluate, TIER_CEILING } from '@/lib/sensitivity/evaluate';
 import { POLICY_VERSION } from '@/lib/sensitivity/policy';
 import { parseNarration, type RejectedRecord } from '@/lib/llm/parse';
 import { appendAudit } from '@/lib/db/audit';
-import { insertRecord } from '@/lib/db/records';
+import { insertRecord, listRecentTitles } from '@/lib/db/records';
+import { buildClassificationPrior } from '@/lib/llm/prior';
 import { indexRecord } from '@/lib/db/record-entities';
 import { appendChange } from '@/lib/db/sync';
 import { hlcNow, type HLC } from '@/lib/sync/hlc';
@@ -46,6 +47,8 @@ export interface CaptureInput {
   hlc?: HLC;
   thirdPartyNamePolicy?: 'none' | 'keep';
   aggregatePsychState?: boolean;
+  /** 双跑投票：两次解析，不一致就整批标待确认（成本翻倍，默认关） */
+  vote?: boolean;
   signal?: AbortSignal;
 }
 
@@ -114,6 +117,26 @@ export async function capture(input: CaptureInput): Promise<CaptureResult> {
     return { status: 'needs_trusted_provider', currentTier: input.providerTier };
   }
 
+  /*
+   * ③a 分类先验：把用户自己的历史归类压成几行拼进提示词。
+   * 这些标题是真实值，必须和原文一样过一遍脱敏再用。
+   */
+  let prior = '';
+  try {
+    const samples = await listRecentTitles(db, { userId });
+    const text = buildClassificationPrior(samples);
+    if (text) {
+      prior = redact(text, {
+        providerId: provider.id,
+        map,
+        userTerms: input.userTerms,
+      }).text;
+    }
+  } catch {
+    // 先验只是增强 —— 查不到就当没有，不影响主流程
+    prior = '';
+  }
+
   /* ③ 解析 */
   let parsed;
   try {
@@ -122,6 +145,8 @@ export async function capture(input: CaptureInput): Promise<CaptureResult> {
       model: input.model,
       text: redacted.text,
       domain: input.domain,
+      prior,
+      vote: input.vote,
       signal: input.signal,
     });
   } catch (err) {
