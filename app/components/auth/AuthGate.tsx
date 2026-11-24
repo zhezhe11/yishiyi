@@ -2,6 +2,7 @@
 
 import { Shell } from '@/components/shell/Shell';
 import { LoginScreen } from '@/components/auth/LoginScreen';
+import { MigrateCard } from '@/components/auth/MigrateCard';
 import { useAuth } from '@/components/auth/AuthProvider';
 
 /**
@@ -17,5 +18,10 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
 
   if (status === 'checking') return <div className="auth-screen" aria-busy="true" />;
   if (status === 'anon') return <LoginScreen />;
-  return <Shell>{children}</Shell>;
+  return (
+    <>
+      <Shell>{children}</Shell>
+      {status === 'user' ? <MigrateCard /> : null}
+    </>
+  );
 }

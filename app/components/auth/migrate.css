@@ -1,0 +1,19 @@
+.migrate-card{
+  position:fixed;right:20px;bottom:64px;z-index:55;
+  width:min(340px,calc(100vw - 40px));
+  padding:16px 18px;
+  background:var(--panel-2);
+  border:1px solid var(--line-2);
+  border-radius:var(--r-lg);
+  box-shadow:0 20px 44px -26px rgba(29,38,32,.45);
+}
+.migrate-head{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.migrate-head strong{font-size:13px;font-weight:600}
+.migrate-x{
+  margin-left:auto;width:22px;height:22px;border-radius:6px;
+  color:var(--txt-3);font-size:16px;line-height:1;
+}
+.migrate-x:hover{background:var(--panel);color:var(--txt)}
+.migrate-text{font-size:12px;color:var(--txt-2);line-height:1.7}
+.migrate-error{font-size:12px;color:var(--red);margin-top:8px}
+.migrate-actions{display:flex;gap:8px;margin-top:12px}
