@@ -2,7 +2,8 @@ import type { Metadata, Viewport } from 'next';
 
 import { LocalDbProvider } from '@/lib/local/store';
 import { ToastProvider } from '@/components/ui/toast';
-import { Shell } from '@/components/shell/Shell';
+import { AuthProvider } from '@/components/auth/AuthProvider';
+import { AuthGate } from '@/components/auth/AuthGate';
 
 import './design.css';
 import './globals.css';
@@ -32,7 +33,9 @@ export default function RootLayout({
       <body>
         <LocalDbProvider>
           <ToastProvider>
-            <Shell>{children}</Shell>
+            <AuthProvider>
+              <AuthGate>{children}</AuthGate>
+            </AuthProvider>
           </ToastProvider>
         </LocalDbProvider>
       </body>

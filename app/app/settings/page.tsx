@@ -8,6 +8,7 @@ import { Modal } from '@/components/ui/Modal';
 import { Tabs } from '@/components/ui/Tabs';
 import { useToast } from '@/components/ui/toast';
 import { useStore } from '@/lib/local/store';
+import { useAuth } from '@/components/auth/AuthProvider';
 import { usePrefs } from '@/lib/local/prefs';
 import { useAsyncData } from '@/lib/local/use-async';
 import {
@@ -37,12 +38,13 @@ import { formatHeaderLines, parseHeaderLines } from '@/lib/providers/http';
 import { getSearchConfig, saveSearchConfig, clearSearchConfig } from '@/lib/db/search-config';
 import { SEARCH_PROVIDERS, searchOne, type SearchProvider } from '@/lib/search/client';
 
-type Tab = 'providers' | 'search' | 'privacy' | 'terms';
+type Tab = 'providers' | 'search' | 'privacy' | 'account' | 'terms';
 
 const TABS: Array<{ key: Tab; label: string }> = [
   { key: 'providers', label: 'AI 连接' },
   { key: 'search', label: '联网搜索' },
   { key: 'privacy', label: '隐私' },
+  { key: 'account', label: '账号' },
   { key: 'terms', label: '敏感词典' },
 ];
 
@@ -114,6 +116,8 @@ export default function SettingsPage() {
       ) : null}
 
       {tab === 'privacy' ? <PrivacyTab db={db} userId={userId} /> : null}
+
+      {tab === 'account' ? <AccountTab /> : null}
 
       {tab === 'terms' ? (
         <TermsTab
@@ -1142,5 +1146,89 @@ function SearchTab({
         ) : null}
       </div>
     </>
+  );
+}
+
+function AccountTab() {
+  const { status, user, logout } = useAuth();
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  if (status === 'offline') {
+    return (
+      <div className="card pad">
+        <div className="card-h">
+          <h3>本地模式</h3>
+          <span className="sub">offline</span>
+        </div>
+        <p style={{ fontSize: 12, color: 'var(--txt-2)', lineHeight: 1.8 }}>
+          这个版本没有连到账号服务，所有数据留在本机浏览器里。
+          用服务端版本打开时才会出现登录。
+        </p>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="card pad">
+        <p style={{ fontSize: 12, color: 'var(--txt-2)' }}>还没有登录。</p>
+      </div>
+    );
+  }
+
+  const since = user.createdAt ? new Date(user.createdAt).toLocaleDateString('zh-CN') : '—';
+
+  return (
+    <div className="card pad">
+      <div className="card-h">
+        <h3>账号</h3>
+        <span className="sub">{user.id.slice(0, 8)}</span>
+      </div>
+
+      <div className="row-2" style={{ gap: 14 }}>
+        <div>
+          <div className="field-l">邮箱</div>
+          <div style={{ fontSize: 13 }}>{user.email}</div>
+        </div>
+        <div>
+          <div className="field-l">注册于</div>
+          <div style={{ fontSize: 13, fontFamily: 'var(--mono)' }}>{since}</div>
+        </div>
+      </div>
+
+      <p style={{ fontSize: 11, color: 'var(--txt-3)', marginTop: 16, lineHeight: 1.7 }}>
+        会话保存在这台设备的 cookie 里，30 天后过期。
+        当前数据仍存在浏览器本地，接入服务端存储后新记录会直接写进账号。
+      </p>
+
+      <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
+        {confirming ? (
+          <>
+            <button
+              className="btn btn-sm"
+              style={{ color: 'var(--red)' }}
+              disabled={busy}
+              onClick={() => {
+                setBusy(true);
+                void logout().finally(() => {
+                  setBusy(false);
+                  setConfirming(false);
+                });
+              }}
+            >
+              {busy ? '退出中…' : '确认退出'}
+            </button>
+            <button className="btn btn-sm btn-ghost" onClick={() => setConfirming(false)}>
+              取消
+            </button>
+          </>
+        ) : (
+          <button className="btn btn-sm" onClick={() => setConfirming(true)}>
+            退出登录
+          </button>
+        )}
+      </div>
+    </div>
   );
 }
