@@ -308,9 +308,25 @@ export const DOMAIN_POLICIES: Record<Domain, DomainPolicy> = {
   },
 };
 
+/**
+ * 认不出的域时的兜底策略。
+ *
+ * 库里的数据不一定都干净：导入包、旧版本、模型臆造的板块名都可能留下
+ * 非法 domain。评估一旦拿到 undefined 策略就整条崩溃，而这里崩掉的是
+ * 「整段对话」—— 按最保守处理（全部按敏感、不外发）比抛异常合理。
+ */
+const UNKNOWN_DOMAIN_POLICY: DomainPolicy = {
+  domain: 'state',
+  baseLevel: 'S4',
+  unknownField: { level: 'S4', sendMode: 'none' },
+  quasiIdentifiers: [],
+  aggregateMetrics: [],
+  fields: [],
+};
+
 /** 取某域的策略 */
 export function policyOf(domain: Domain): DomainPolicy {
-  return DOMAIN_POLICIES[domain];
+  return DOMAIN_POLICIES[domain] ?? UNKNOWN_DOMAIN_POLICY;
 }
 
 /**
