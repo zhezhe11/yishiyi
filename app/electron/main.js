@@ -5,8 +5,10 @@
  * IndexedDB 按「源」隔离，本地端口随机一变就是一个新库，用户的数据会像丢了
  * 一样。自定义协议注册成 standard + secure，源固定，关掉重开还是同一份数据。
  *
- * 界面本身是 Next 的静态导出（out/），没有服务端逻辑 —— 所有分析、存储都在
- * 渲染进程里跑，和浏览器版是同一套代码。
+ * 两种运行方式：
+ *   · 配了服务端（环境变量 YISHIYI_SERVER，或用户数据目录里的 server.json）
+ *     → 直接加载远端页面，账号、数据、AI 调用都在服务端
+ *   · 没配 → 退回 app://bundle 加载静态导出（离线本地模式）
  */
 
 const { app, BrowserWindow, protocol, shell } = require('electron');
@@ -92,7 +94,21 @@ async function serve(request) {
   }
 }
 
-function createWindow() {
+/** 服务端地址：环境变量优先，其次 userData/server.json 里的 { "url": "https://…" } */
+async function remoteUrl() {
+  const fromEnv = process.env.YISHIYI_SERVER?.trim();
+  if (fromEnv && /^https?:\/\//i.test(fromEnv)) return fromEnv;
+  try {
+    const raw = await fs.readFile(path.join(app.getPath('userData'), 'server.json'), 'utf8');
+    const parsed = JSON.parse(raw);
+    if (typeof parsed?.url === 'string' && /^https?:\/\//i.test(parsed.url)) return parsed.url;
+  } catch {
+    /* 没配置文件就是本地模式 */
+  }
+  return null;
+}
+
+async function createWindow() {
   const win = new BrowserWindow({
     width: 1320,
     height: 900,
@@ -114,40 +130,45 @@ function createWindow() {
     return { action: 'deny' };
   });
 
-  void win.loadURL(`${SCHEME}://${HOST}/`);
+  const remote = await remoteUrl();
+  void win.loadURL(remote ?? `${SCHEME}://${HOST}/`);
 
   // 打包产物没法靠肉眼验证时用：SMOKE=1 启动，加载完打印一行就退出
   if (process.env.SMOKE === '1') {
     win.webContents.once('did-finish-load', () => {
-      win.webContents
-        .executeJavaScript(
-          `JSON.stringify({
-             title: document.title,
-             hasShell: !!document.querySelector('.sidebar'),
-             brand: document.querySelector('.brand-mark img')?.naturalWidth ?? 0,
-             navCount: document.querySelectorAll('.nav-item').length,
-             text: document.body.innerText.slice(0, 60).replace(/\\s+/g, ' '),
-           })`,
-        )
-        .then((report) => {
-          console.log('SMOKE', report);
-          app.quit();
-        })
-        .catch((err) => {
-          console.error('SMOKE_FAILED', err);
-          app.exit(1);
-        });
+      // 等 React 跑完首帧：远端模式要先问一次 /api/auth/me
+      setTimeout(() => {
+        win.webContents
+          .executeJavaScript(
+            `JSON.stringify({
+               title: document.title,
+               hasShell: !!document.querySelector('.sidebar'),
+               hasLogin: !!document.querySelector('.auth-screen'),
+               brand: document.querySelector('.brand-mark img')?.naturalWidth ?? 0,
+               navCount: document.querySelectorAll('.nav-item').length,
+               text: document.body.innerText.slice(0, 60).replace(/\\s+/g, ' '),
+             })`,
+          )
+          .then((report) => {
+            console.log('SMOKE', report);
+            app.quit();
+          })
+          .catch((err) => {
+            console.error('SMOKE_FAILED', err);
+            app.exit(1);
+          });
+      }, 2000);
     });
   }
 }
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
   protocol.handle(SCHEME, serve);
 
-  createWindow();
+  await createWindow();
 
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+    if (BrowserWindow.getAllWindows().length === 0) void createWindow();
   });
 });
 
