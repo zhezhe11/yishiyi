@@ -28,6 +28,8 @@ export interface WatchTurnArgs {
   provider: SearchProvider;
   apiKey: string;
   maxResults: number;
+  /** Key 在服务端：只发查询词 */
+  remote?: boolean;
   signal?: AbortSignal;
   onFound?: (found: number) => void;
 }
@@ -110,6 +112,7 @@ export async function runWatch(args: WatchTurnArgs): Promise<WatchTurnResult> {
       apiKey: args.apiKey,
       queries: [q],
       maxResults: args.maxResults,
+      remote: args.remote,
       signal: args.signal,
     });
     const picked = pickSources(assess(r.hits), 5);

@@ -10,6 +10,7 @@
 
 import type { DbClient } from '@/lib/db/client';
 import type { ProviderInput } from '@/lib/db/providers';
+import { encryptSecret, hasSecret } from '@/lib/server/secret';
 
 import * as aiSessions from '@/lib/db/ai-sessions';
 import * as audit from '@/lib/db/audit';
@@ -108,10 +109,20 @@ export const OPS: Record<string, Handler> = {
   'photos.listPhotos': g(photos.listPhotos),
   'providers.addTerm': (db, uid, o) => providers.addTerm(db, uid, o.input as never),
   'providers.deleteProvider': (db, uid, o) => providers.deleteProvider(db, uid, str(o.id)),
-  'providers.listProviders': (db, uid) => providers.listProviders(db, uid),
+  'providers.listProviders': async (db, uid) => {
+    const rows = await providers.listProviders(db, uid);
+    // 密文只在服务端待着，客户端只被告知「有没有存过 Key」
+    return rows.map((r) => ({ ...r, api_key_enc: null, has_key: hasSecret(r.api_key_enc) }));
+  },
   'providers.listTerms': (db, uid) => providers.listTerms(db, uid),
   'providers.removeTerm': (db, uid, o) => providers.removeTerm(db, uid, str(o.term)),
-  'providers.saveProvider': (db, uid, o) => providers.saveProvider(db, uid, o.input as ProviderInput),
+  'providers.saveProvider': async (db, uid, o) => {
+    const input = { ...(o.input as Record<string, unknown>) };
+    const plain = typeof input.apiKey === 'string' ? input.apiKey.trim() : '';
+    delete input.apiKey;
+    if (plain) input.apiKeyEnc = await encryptSecret(plain);
+    return providers.saveProvider(db, uid, input as unknown as ProviderInput);
+  },
   'providers.setDefaultProvider': (db, uid, o) => providers.setDefaultProvider(db, uid, str(o.id)),
   'record-entities.backfillLinks': g(recordEntities.backfillLinks),
   'record-entities.entitiesForRecord': g(recordEntities.entitiesForRecord),
@@ -133,8 +144,26 @@ export const OPS: Record<string, Handler> = {
   'records.softDeleteRecord': g(records.softDeleteRecord),
   'records.updateRecord': g(records.updateRecord),
   'search-config.clearSearchConfig': (db, uid) => searchConfig.clearSearchConfig(db, uid),
-  'search-config.getSearchConfig': (db, uid) => searchConfig.getSearchConfig(db, uid),
-  'search-config.saveSearchConfig': g(searchConfig.saveSearchConfig),
+  'search-config.getSearchConfig': async (db, uid) => {
+    const row = await searchConfig.getSearchConfig(db, uid);
+    return row ? { ...row, api_key_enc: null, has_key: hasSecret(row.api_key_enc) } : null;
+  },
+  'search-config.saveSearchConfig': async (db, uid, o) => {
+    const args = { ...o };
+    const plain = typeof args.apiKey === 'string' ? String(args.apiKey).trim() : '';
+    const keep = args.keepKey === true;
+    delete args.apiKey;
+    delete args.keepKey;
+    if (plain) {
+      args.apiKeyEnc = await encryptSecret(plain);
+    } else if (keep) {
+      const existing = await searchConfig.getSearchConfig(db, uid);
+      args.apiKeyEnc = existing?.api_key_enc ?? null;
+    } else {
+      args.apiKeyEnc = null;
+    }
+    return searchConfig.saveSearchConfig(db, { ...args, userId: uid } as never);
+  },
   'sync.appendChange': g(sync.appendChange),
   'sync.currentSeq': g(sync.currentSeq),
   'sync.pullChanges': g(sync.pullChanges),

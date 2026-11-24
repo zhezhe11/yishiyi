@@ -8,6 +8,8 @@ import { Modal } from '@/components/ui/Modal';
 import { Tabs } from '@/components/ui/Tabs';
 import { useToast } from '@/components/ui/toast';
 import { useStore } from '@/lib/local/store';
+import { isRemote } from '@/lib/data/remote';
+import { probeRemoteProvider, fetchRemoteModels } from '@/lib/providers/remote';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { usePrefs } from '@/lib/local/prefs';
 import { useAsyncData } from '@/lib/local/use-async';
@@ -37,6 +39,7 @@ import type { AuthStyle, CapabilityKey, Protocol, TrustTier } from '@/lib/provid
 import { formatHeaderLines, parseHeaderLines } from '@/lib/providers/http';
 import { getSearchConfig, saveSearchConfig, clearSearchConfig } from '@/lib/db/search-config';
 import { SEARCH_PROVIDERS, searchOne, type SearchProvider } from '@/lib/search/client';
+import { searchViaServer } from '@/lib/search/remote';
 
 type Tab = 'providers' | 'search' | 'privacy' | 'account' | 'terms';
 
@@ -170,6 +173,20 @@ function ProvidersTab({
   async function test(row: ProviderRow) {
     setProbing(row.id);
     try {
+      if (isRemote(db)) {
+        const result = await probeRemoteProvider(row.id);
+        if (result.ok) {
+          const caps = Object.entries(result.capabilities)
+            .filter(([, v]) => v)
+            .map(([k]) => TERMS.capability[k as CapabilityKey] ?? k)
+            .join(' · ');
+          toast(`连接成功：${caps}`);
+        } else {
+          const first = Object.values(result.errors).find(Boolean);
+          toast(`连接失败：${first ?? '未知原因'}`);
+        }
+        return;
+      }
       const key = row.api_key_enc ? await decryptSecret(row.api_key_enc) : null;
       if (!key) {
         toast('解不开这个 Key —— 可能是在别的设备上填的');
@@ -238,7 +255,7 @@ function ProvidersTab({
               </div>
 
               <div className="pr-card" style={{ marginTop: 8 }}>
-                <div className="kv">Key<b>{maskKey(p.api_key_enc ? '••••••••' : null)}</b></div>
+                <div className="kv">Key<b>{maskKey(p.has_key || p.api_key_enc ? '••••••••' : null)}</b></div>
                 <div className="kv">通道<b>{TERMS.channel[p.channel]}</b></div>
               </div>
 
@@ -358,9 +375,16 @@ function ProviderEditor({
     setFetchingModels(true);
     setModelError(null);
     try {
+      if (isRemote(db) && !apiKey.trim() && initial?.id) {
+        // 远程模式：Key 在服务端，直接让服务端用它去拉
+        const models = await fetchRemoteModels(initial.id);
+        setModelOptions(models);
+        if (models.length === 0) setModelError('上游返回了空列表 —— 手动填模型名即可');
+        return;
+      }
       const key = apiKey.trim()
         ? apiKey.trim()
-        : initial?.api_key_enc
+        : initial?.api_key_enc && !isRemote(db)
           ? await decryptSecret(initial.api_key_enc)
           : null;
       if (!key) {
@@ -398,13 +422,15 @@ function ProviderEditor({
   async function save() {
     setBusy(true);
     try {
-      const apiKeyEnc = apiKey ? await encryptSecret(apiKey) : undefined;
+      const remote = isRemote(db);
+      const apiKeyEnc = apiKey && !remote ? await encryptSecret(apiKey) : undefined;
       await saveProvider(db, userId, {
         id: initial?.id,
         name: name.trim() || '未命名接入点',
         protocol,
         baseUrl: baseUrl.trim(),
-        apiKeyEnc: apiKeyEnc ?? null,
+        apiKeyEnc: remote ? undefined : (apiKeyEnc ?? null),
+        apiKey: remote && apiKey.trim() ? apiKey.trim() : undefined,
         models: { parse, analyze, deep },
         headers: parseHeaderLines(headerText),
         authStyle,
@@ -477,7 +503,7 @@ function ProviderEditor({
       <div>
         <div className="field-l">
           API Key{' '}
-          {initial?.api_key_enc ? (
+          {(initial?.has_key || initial?.api_key_enc) ? (
             <span style={{ color: 'var(--txt-3)', fontWeight: 400 }}>（留空则不修改）</span>
           ) : null}
         </div>
@@ -982,19 +1008,31 @@ function SearchTab({
   const [busy, setBusy] = useState(false);
   const [probe, setProbe] = useState<string | null>(null);
 
+  const remote = isRemote(db);
   const provider = draft?.provider ?? data?.provider ?? 'tavily';
   const key = draft?.key ?? '';
   const maxResults = draft?.maxResults ?? data?.max_results ?? 5;
-  const hasStoredKey = Boolean(data?.api_key_enc);
+  const hasStoredKey = Boolean(data?.has_key ?? data?.api_key_enc);
   const meta = SEARCH_PROVIDERS.find((p) => p.id === provider);
 
   async function save() {
     setBusy(true);
     try {
-      const apiKeyEnc = key.trim()
-        ? await encryptSecret(key.trim())
-        : (data?.api_key_enc ?? null);
-      await saveSearchConfig(db, { userId, provider, apiKeyEnc, maxResults });
+      if (remote) {
+        await saveSearchConfig(db, {
+          userId,
+          provider,
+          apiKeyEnc: null,
+          maxResults,
+          apiKey: key.trim() || undefined,
+          keepKey: !key.trim(),
+        });
+      } else {
+        const apiKeyEnc = key.trim()
+          ? await encryptSecret(key.trim())
+          : (data?.api_key_enc ?? null);
+        await saveSearchConfig(db, { userId, provider, apiKeyEnc, maxResults });
+      }
       setDraft(null);
       await reload();
       toast('已保存');
@@ -1009,6 +1047,16 @@ function SearchTab({
     setBusy(true);
     setProbe('测试中…');
     try {
+      if (remote) {
+        const { hits, error } = await searchViaServer('人工智能 最新进展', 3);
+        setProbe(
+          error ??
+            (hits.length > 0
+              ? `通了：返回 ${hits.length} 条，第一条「${hits[0].title.slice(0, 24)}」`
+              : '通了，但没有返回结果'),
+        );
+        return;
+      }
       const k =
         key.trim() || (data?.api_key_enc ? await decryptSecret(data.api_key_enc) : null);
       if (!k) {

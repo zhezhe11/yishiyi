@@ -12,6 +12,8 @@ export interface SearchConfigRow {
   user_id: string;
   provider: SearchProvider;
   api_key_enc: string | null;
+  /** 服务端模式：Key 在服务端，只回一个「有没有」 */
+  has_key?: boolean;
   max_results: number;
   updated_at: string;
 }
@@ -37,6 +39,10 @@ export async function saveSearchConfig(
     provider: SearchProvider;
     apiKeyEnc: string | null;
     maxResults: number;
+    /** 服务端模式：明文 Key，由服务端加密 */
+    apiKey?: string;
+    /** 服务端模式：没填新 Key 时保留原来的 */
+    keepKey?: boolean;
   },
 ): Promise<void> {
   if (isRemote(db)) return remote('search-config.saveSearchConfig', args);

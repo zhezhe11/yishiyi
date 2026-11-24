@@ -3,6 +3,7 @@
  */
 
 import { searchOne, type SearchHit, type SearchProvider } from '@/lib/search/client';
+import { searchViaServer } from '@/lib/search/remote';
 
 export interface RunQueriesArgs {
   provider: SearchProvider;
@@ -10,6 +11,8 @@ export interface RunQueriesArgs {
   queries: string[];
   maxResults?: number;
   signal?: AbortSignal;
+  /** Key 在服务端：只发查询词 */
+  remote?: boolean;
 }
 
 export async function runQueries(args: RunQueriesArgs): Promise<{
@@ -21,13 +24,18 @@ export async function runQueries(args: RunQueriesArgs): Promise<{
 
   const results = await Promise.all(
     queries.map((query) =>
-      searchOne({
-        provider: args.provider,
-        apiKey: args.apiKey,
-        query,
-        maxResults: args.maxResults ?? 5,
-        signal: args.signal,
-      }),
+      args.remote
+        ? searchViaServer(query, args.maxResults ?? 5).catch((err) => ({
+            hits: [] as SearchHit[],
+            error: err instanceof Error ? err.message : String(err),
+          }))
+        : searchOne({
+            provider: args.provider,
+            apiKey: args.apiKey,
+            query,
+            maxResults: args.maxResults ?? 5,
+            signal: args.signal,
+          }),
     ),
   );
 

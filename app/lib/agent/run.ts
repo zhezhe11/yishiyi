@@ -22,6 +22,9 @@ import {
   buildEvidence,
 } from './prompts';
 import { runQueries } from './search';
+import { isRemote } from '@/lib/data/remote';
+import { fetchSearchMeta } from '@/lib/search/remote';
+import type { SearchProvider } from '@/lib/search/client';
 import { runWatch, watchAction } from './watch';
 import { searchGithub, wantsGithub } from './trends';
 import { toSearchHits, wantsBilibili } from './platforms';
@@ -72,12 +75,30 @@ export async function runAgent(input: AgentTurnInput): Promise<AgentTurnResult> 
   if (!model) return fail('接入点里没有可用的模型名。');
 
   /* 搜索服务 —— 没配就直接说清楚，别假装已经查过 */
-  const cfg = await getSearchConfig(input.db, input.userId);
-  const apiKey = cfg?.api_key_enc ? await decryptSecret(cfg.api_key_enc) : null;
-  if (!cfg || !apiKey) {
-    return fail(
-      '还没配联网搜索。去「设置 › 联网搜索」填一个 Key（Tavily / Brave / Serper 都行），配好后我就能在提问时实时查外部资料。',
-    );
+  const remoteSearch = isRemote(input.db);
+  let searchProvider: SearchProvider;
+  let searchMax: number;
+  let apiKey = '';
+  if (remoteSearch) {
+    const meta = await fetchSearchMeta();
+    if (!meta.configured) {
+      return fail(
+        '还没配联网搜索。去「设置 › 联网搜索」填一个 Key（Tavily / Brave / Serper 都行），配好后我就能在提问时实时查外部资料。',
+      );
+    }
+    searchProvider = meta.provider;
+    searchMax = meta.maxResults;
+  } else {
+    const cfg = await getSearchConfig(input.db, input.userId);
+    const key = cfg?.api_key_enc ? await decryptSecret(cfg.api_key_enc) : null;
+    if (!cfg || !key) {
+      return fail(
+        '还没配联网搜索。去「设置 › 联网搜索」填一个 Key（Tavily / Brave / Serper 都行），配好后我就能在提问时实时查外部资料。',
+      );
+    }
+    searchProvider = cfg.provider;
+    searchMax = cfg.max_results;
+    apiKey = key;
   }
 
   /* 总预算：深度 120s，普通 60s；用户取消优先 */
@@ -116,9 +137,10 @@ export async function runAgent(input: AgentTurnInput): Promise<AgentTurnResult> 
         text: input.text,
         topic: plan.topic,
         action: cmd === 'remove' ? 'none' : cmd === 'check' ? 'check' : plan.watchAction ?? 'none',
-        provider: cfg.provider,
+        provider: searchProvider,
         apiKey,
-        maxResults: cfg.max_results,
+        maxResults: searchMax,
+        remote: remoteSearch,
         signal,
         onFound: (found) => input.onProgress?.({ stage: 'searching', found, round: 1 }),
       });
@@ -140,7 +162,7 @@ export async function runAgent(input: AgentTurnInput): Promise<AgentTurnResult> 
             mode: 'watch',
             queries: w.queries,
             rounds: 1,
-            searchProvider: cfg.provider,
+            searchProvider,
             elapsedMs: Date.now() - started,
           },
         },
@@ -165,10 +187,11 @@ export async function runAgent(input: AgentTurnInput): Promise<AgentTurnResult> 
 
       const [r1, biliHits] = await Promise.all([
         runQueries({
-          provider: cfg.provider,
+          provider: searchProvider,
           apiKey,
           queries,
-          maxResults: cfg.max_results,
+          maxResults: searchMax,
+          remote: remoteSearch,
           signal,
         }),
         platformP,
@@ -202,10 +225,11 @@ export async function runAgent(input: AgentTurnInput): Promise<AgentTurnResult> 
       if (extra.length > 0) {
         input.onProgress?.({ stage: 'searching', found: sources.length, round: 2 });
         const r2 = await runQueries({
-          provider: cfg.provider,
+          provider: searchProvider,
           apiKey,
           queries: extra,
-          maxResults: cfg.max_results,
+          maxResults: searchMax,
+          remote: remoteSearch,
           signal,
         });
         rounds = 2;
@@ -305,7 +329,7 @@ export async function runAgent(input: AgentTurnInput): Promise<AgentTurnResult> 
         mode,
         queries,
         rounds,
-        searchProvider: cfg.provider,
+        searchProvider,
         elapsedMs: Date.now() - started,
       },
     };

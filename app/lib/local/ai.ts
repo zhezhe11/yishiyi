@@ -6,6 +6,8 @@
  */
 
 import { createProvider, type LLMProvider } from '@/lib/providers';
+import { RemoteProvider, fetchRemoteContext } from '@/lib/providers/remote';
+import { isRemote } from '@/lib/data/remote';
 import { decryptSecret } from '@/lib/keys/crypto';
 import { listProviders, type ProviderRow } from '@/lib/db/providers';
 import type { DbClient } from '@/lib/db/client';
@@ -35,6 +37,21 @@ export async function loadAiContext(
   db: DbClient,
   userId: string,
 ): Promise<AiContext> {
+  // 服务端模式：Key 不出服务器，浏览器只拿到接入点的公开信息
+  if (isRemote(db)) {
+    const remote = await fetchRemoteContext();
+    if (!remote.ready || !remote.provider) {
+      return { ...NO_PROVIDER, error: remote.error ?? '没有可用的模型接入点' };
+    }
+    return {
+      ready: true,
+      provider: new RemoteProvider(remote.provider),
+      providerName: remote.provider.name,
+      tier: remote.provider.tier,
+      models: remote.provider.models,
+    };
+  }
+
   let rows: ProviderRow[];
   try {
     rows = await listProviders(db, userId);

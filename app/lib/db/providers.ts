@@ -26,6 +26,8 @@ export interface ProviderRow {
   timeout_ms: number;
   max_retries: number;
   is_default: boolean;
+  /** 服务端模式专用：Key 在服务端，只回一个「有没有」 */
+  has_key?: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -37,6 +39,8 @@ export interface ProviderInput {
   baseUrl: string;
   /** 已加密的密文；不传表示保持原样 */
   apiKeyEnc?: string | null;
+  /** 服务端模式：明文 Key（服务端负责加密），只在本机同源请求里出现 */
+  apiKey?: string;
   models?: Partial<Record<LLMPurpose, string>>;
   tier: TrustTier;
   channel: 'direct' | 'proxy';
