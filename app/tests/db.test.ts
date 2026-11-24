@@ -93,6 +93,13 @@ describe('迁移', () => {
       expect(names).toContain(t);
     }
   });
+
+  it('检索改平台直连后，search_config 表已删掉', async () => {
+    const rows = await db.query<{ t: string | null }>(
+      `select to_regclass('public.search_config')::text as t`,
+    );
+    expect(rows[0]?.t ?? null).toBeNull();
+  });
 });
 
 describe('记录写入', () => {
