@@ -5,7 +5,7 @@
  * 不是搜索排序。这些接口浏览器调不了（跨域 / 登录），所以只在服务端跑。
  */
 
-export type PlatformId = 'bilibili' | 'weibo' | 'zhihu';
+export type PlatformId = 'bilibili' | 'hackernews' | 'weibo' | 'zhihu';
 
 export interface SourceHeat {
   /** 展示用单位，如「播放」「赞同」 */

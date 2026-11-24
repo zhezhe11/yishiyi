@@ -1,12 +1,11 @@
 /**
  * 热点补充源。
  *
- * GitHub 的搜索 API 允许浏览器跨域，直接在这里取；B 站等没有稳定跨域接口的，
- * 用搜索服务加 site: 限定去问 —— 不为了一个榜单去开服务端路由，
- * 静态导出（Electron / Android）也就不会因此挂掉。
+ * GitHub 的搜索 API 允许浏览器跨域，直接在这里取。
+ * 其余平台走服务端的 /api/sources —— 见 lib/sources/。
  */
 
-import type { SearchHit } from '@/lib/search/client';
+import type { SearchHit } from './types';
 
 export interface GithubTrendArgs {
   /** 主题关键词，比如 "rust async" */
@@ -71,7 +70,7 @@ export function wantsGithub(text: string): boolean {
   );
 }
 
-/** B 站等平台没有稳定跨域接口，用搜索服务的站点限定去问 */
+/** 只在这类问题上去 GitHub 找热点 */
 export function siteQueries(topic: string, sites: string[]): string[] {
   return sites.map((site) => `${topic} site:${site}`.slice(0, 60));
 }

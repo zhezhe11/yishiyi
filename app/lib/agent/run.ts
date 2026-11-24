@@ -7,8 +7,6 @@
 
 import { ask, explainModelError, modelFor, type AiContext } from '@/lib/local/ai';
 import { appendAudit } from '@/lib/db/audit';
-import { getSearchConfig } from '@/lib/db/search-config';
-import { decryptSecret } from '@/lib/keys/crypto';
 import { buildScopedContext } from '@/lib/local/scoped-context';
 import type { DbClient } from '@/lib/db/client';
 import type { ChatMessage } from '@/lib/db/ai-sessions';
@@ -22,13 +20,8 @@ import {
   buildEvidence,
 } from './prompts';
 import { runQueries } from './search';
-import { isRemote } from '@/lib/data/remote';
-import { fetchSearchMeta } from '@/lib/search/remote';
-import type { SearchProvider } from '@/lib/search/client';
 import { runWatch, watchAction } from './watch';
 import { searchGithub, wantsGithub } from './trends';
-import { toSearchHits, wantsBilibili } from './platforms';
-import { platformSearch } from '@/lib/sources/client';
 import { assess, pickSources } from './verify';
 import type { AgentMode, AgentProgress, AgentSource } from './types';
 
@@ -60,6 +53,9 @@ export function stripUnknownCitations(text: string, count: number): string {
   });
 }
 
+/** 写进消息元信息的检索渠道 —— 现在是平台直连，不再有第三方搜索服务 */
+const SEARCH_LABEL = 'platform';
+
 export async function runAgent(input: AgentTurnInput): Promise<AgentTurnResult> {
   const started = Date.now();
   const fail = (text: string): AgentTurnResult => ({
@@ -73,33 +69,6 @@ export async function runAgent(input: AgentTurnInput): Promise<AgentTurnResult> 
   const provider = input.ai.provider;
   const model = modelFor(input.ai, 'analyze') ?? modelFor(input.ai, 'parse');
   if (!model) return fail('接入点里没有可用的模型名。');
-
-  /* 搜索服务 —— 没配就直接说清楚，别假装已经查过 */
-  const remoteSearch = isRemote(input.db);
-  let searchProvider: SearchProvider;
-  let searchMax: number;
-  let apiKey = '';
-  if (remoteSearch) {
-    const meta = await fetchSearchMeta();
-    if (!meta.configured) {
-      return fail(
-        '还没配联网搜索。去「设置 › 联网搜索」填一个 Key（Tavily / Brave / Serper 都行），配好后我就能在提问时实时查外部资料。',
-      );
-    }
-    searchProvider = meta.provider;
-    searchMax = meta.maxResults;
-  } else {
-    const cfg = await getSearchConfig(input.db, input.userId);
-    const key = cfg?.api_key_enc ? await decryptSecret(cfg.api_key_enc) : null;
-    if (!cfg || !key) {
-      return fail(
-        '还没配联网搜索。去「设置 › 联网搜索」填一个 Key（Tavily / Brave / Serper 都行），配好后我就能在提问时实时查外部资料。',
-      );
-    }
-    searchProvider = cfg.provider;
-    searchMax = cfg.max_results;
-    apiKey = key;
-  }
 
   /* 总预算：深度 120s，普通 60s；用户取消优先 */
   const budget = new AbortController();
@@ -137,10 +106,6 @@ export async function runAgent(input: AgentTurnInput): Promise<AgentTurnResult> 
         text: input.text,
         topic: plan.topic,
         action: cmd === 'remove' ? 'none' : cmd === 'check' ? 'check' : plan.watchAction ?? 'none',
-        provider: searchProvider,
-        apiKey,
-        maxResults: searchMax,
-        remote: remoteSearch,
         signal,
         onFound: (found) => input.onProgress?.({ stage: 'searching', found, round: 1 }),
       });
@@ -162,7 +127,7 @@ export async function runAgent(input: AgentTurnInput): Promise<AgentTurnResult> 
             mode: 'watch',
             queries: w.queries,
             rounds: 1,
-            searchProvider,
+            searchProvider: SEARCH_LABEL,
             elapsedMs: Date.now() - started,
           },
         },
@@ -180,22 +145,8 @@ export async function runAgent(input: AgentTurnInput): Promise<AgentTurnResult> 
 
       // 通用搜索与平台原生检索并行 —— 平台那一路失败也不影响通用搜索
       const topic = plan.queries[0] ?? input.text.slice(0, 40);
-      const platformP =
-        wantsBilibili(input.text, mode) && !signal.aborted
-          ? platformSearch({ platform: 'bilibili', query: topic, limit: 5 })
-          : Promise.resolve([]);
 
-      const [r1, biliHits] = await Promise.all([
-        runQueries({
-          provider: searchProvider,
-          apiKey,
-          queries,
-          maxResults: searchMax,
-          remote: remoteSearch,
-          signal,
-        }),
-        platformP,
-      ]);
+      const r1 = await runQueries({ queries, maxResults: 5, signal });
 
       const githubHits =
         mode === 'hot' && wantsGithub(input.text) && !signal.aborted
@@ -208,7 +159,7 @@ export async function runAgent(input: AgentTurnInput): Promise<AgentTurnResult> 
           : [];
 
       rounds = 1;
-      sources = assess([...toSearchHits(biliHits), ...githubHits, ...r1.hits]);
+      sources = assess([...githubHits, ...r1.hits]);
       input.onProgress?.({ stage: 'verifying', found: sources.length, round: 1 });
     }
 
@@ -224,14 +175,7 @@ export async function runAgent(input: AgentTurnInput): Promise<AgentTurnResult> 
       const extra = more.filter((q) => !queries.includes(q));
       if (extra.length > 0) {
         input.onProgress?.({ stage: 'searching', found: sources.length, round: 2 });
-        const r2 = await runQueries({
-          provider: searchProvider,
-          apiKey,
-          queries: extra,
-          maxResults: searchMax,
-          remote: remoteSearch,
-          signal,
-        });
+        const r2 = await runQueries({ queries: extra, maxResults: 5, signal });
         rounds = 2;
         queries = [...queries, ...extra];
         const merged = new Map(sources.map((s) => [s.url, s]));
@@ -258,7 +202,7 @@ export async function runAgent(input: AgentTurnInput): Promise<AgentTurnResult> 
 
     if (picked.length === 0) {
       return fail(
-        '这次没有搜到可用的来源。可以换个说法，或者检查一下搜索服务的额度。',
+        '这次没有搜到可用的来源。换个说法，或者用更具体的名字（人名、公司、项目名）再试一次。',
       );
     }
 
@@ -329,7 +273,7 @@ export async function runAgent(input: AgentTurnInput): Promise<AgentTurnResult> 
         mode,
         queries,
         rounds,
-        searchProvider,
+        searchProvider: SEARCH_LABEL,
         elapsedMs: Date.now() - started,
       },
     };

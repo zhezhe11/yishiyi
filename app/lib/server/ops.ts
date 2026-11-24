@@ -26,7 +26,6 @@ import * as photos from '@/lib/db/photos';
 import * as providers from '@/lib/db/providers';
 import * as recordEntities from '@/lib/db/record-entities';
 import * as records from '@/lib/db/records';
-import * as searchConfig from '@/lib/db/search-config';
 import * as sync from '@/lib/db/sync';
 import * as todos from '@/lib/db/todos';
 import * as watch from '@/lib/db/watch';
@@ -143,27 +142,6 @@ export const OPS: Record<string, Handler> = {
   'records.softDeleteAllRecords': g(records.softDeleteAllRecords),
   'records.softDeleteRecord': g(records.softDeleteRecord),
   'records.updateRecord': g(records.updateRecord),
-  'search-config.clearSearchConfig': (db, uid) => searchConfig.clearSearchConfig(db, uid),
-  'search-config.getSearchConfig': async (db, uid) => {
-    const row = await searchConfig.getSearchConfig(db, uid);
-    return row ? { ...row, api_key_enc: null, has_key: hasSecret(row.api_key_enc) } : null;
-  },
-  'search-config.saveSearchConfig': async (db, uid, o) => {
-    const args = { ...o };
-    const plain = typeof args.apiKey === 'string' ? String(args.apiKey).trim() : '';
-    const keep = args.keepKey === true;
-    delete args.apiKey;
-    delete args.keepKey;
-    if (plain) {
-      args.apiKeyEnc = await encryptSecret(plain);
-    } else if (keep) {
-      const existing = await searchConfig.getSearchConfig(db, uid);
-      args.apiKeyEnc = existing?.api_key_enc ?? null;
-    } else {
-      args.apiKeyEnc = null;
-    }
-    return searchConfig.saveSearchConfig(db, { ...args, userId: uid } as never);
-  },
   'sync.appendChange': g(sync.appendChange),
   'sync.currentSeq': g(sync.currentSeq),
   'sync.pullChanges': g(sync.pullChanges),

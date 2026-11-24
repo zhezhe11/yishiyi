@@ -14,7 +14,6 @@ import {
   touchWatchTopic,
   watchUrls,
 } from '@/lib/db/watch';
-import type { SearchProvider } from '@/lib/search/client';
 import type { AgentSource } from './types';
 import { runQueries } from './search';
 import { assess, pickSources } from './verify';
@@ -25,11 +24,6 @@ export interface WatchTurnArgs {
   text: string;
   topic?: string;
   action: 'add' | 'check' | 'none';
-  provider: SearchProvider;
-  apiKey: string;
-  maxResults: number;
-  /** Key 在服务端：只发查询词 */
-  remote?: boolean;
   signal?: AbortSignal;
   onFound?: (found: number) => void;
 }
@@ -107,14 +101,7 @@ export async function runWatch(args: WatchTurnArgs): Promise<WatchTurnResult> {
     if (args.signal?.aborted) break;
     const q = `${t.topic} 最新 进展`;
     queries.push(q);
-    const r = await runQueries({
-      provider: args.provider,
-      apiKey: args.apiKey,
-      queries: [q],
-      maxResults: args.maxResults,
-      remote: args.remote,
-      signal: args.signal,
-    });
+    const r = await runQueries({ queries: [q], maxResults: 5, signal: args.signal });
     const picked = pickSources(assess(r.hits), 5);
     args.onFound?.(allSources.length + picked.length);
 

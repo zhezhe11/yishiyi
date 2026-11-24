@@ -6,7 +6,7 @@
  */
 
 import { heatText } from '@/lib/sources/format';
-import type { SearchHit } from '@/lib/search/client';
+import type { SearchHit } from './types';
 import type { SourceHit } from '@/lib/sources/types';
 import type { AgentMode } from './types';
 

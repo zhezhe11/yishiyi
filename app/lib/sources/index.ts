@@ -6,12 +6,21 @@
  */
 
 import { bilibili } from './bilibili';
+import { hackernews } from './hackernews';
 import type { CookieMap, PlatformAdapter, PlatformId, SourceHit } from './types';
 
 export * from './types';
 export { bilibili } from './bilibili';
+export { hackernews } from './hackernews';
 
-export const PLATFORMS: PlatformAdapter[] = [bilibili];
+/**
+ * 免 Key 的来源列表。
+ *
+ * B站是中文内容（视频为主），HN 是英文技术圈动态。维基百科本来也在
+ * 计划内，但这台机器上 zh/en 都连不通（网络层被拦），放进来只会每次都
+ * 多一条失败记录，就先不接 —— 换到能访问的网络时加回来即可。
+ */
+export const PLATFORMS: PlatformAdapter[] = [bilibili, hackernews];
 
 export function platformById(id: string): PlatformAdapter | null {
   return PLATFORMS.find((p) => p.id === id) ?? null;

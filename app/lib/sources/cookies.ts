@@ -54,6 +54,8 @@ export async function cookieStatus(): Promise<Record<PlatformId, boolean>> {
   const map = await readCookies();
   return {
     bilibili: Boolean(map.bilibili),
+    // HN 不需要登录，永远 false —— 留着是为了类型完整
+    hackernews: false,
     weibo: Boolean(map.weibo),
     zhihu: Boolean(map.zhihu),
   };

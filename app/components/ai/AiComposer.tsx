@@ -146,7 +146,7 @@ export function AiComposer({
           ? status === 'cancelled'
             ? '已取消，可以重新发送'
             : status === 'planning' || status === 'searching' || status === 'verifying'
-              ? '正在联网检索 —— 检索词会发给你配置的搜索服务'
+              ? '正在联网检索 —— 查的是维基百科、Hacker News、B 站等公开平台'
               : mode === 'research'
                 ? '研究模式：联网检索后回答，下方会附来源'
                 : '只发送你勾选的数据 · 请确认该服务商的留存与训练政策'

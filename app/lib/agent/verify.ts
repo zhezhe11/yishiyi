@@ -10,7 +10,7 @@
  * 不做语义真伪判断 —— 那是模型的事，而且要把依据摆在明面上。
  */
 
-import type { SearchHit } from '@/lib/search/client';
+import type { SearchHit } from './types';
 import type { AgentSource, SourceLevel, SourceVerdict } from './types';
 
 const OFFICIAL = /(^|\.)(gov\.cn|gov|edu\.cn|edu|mil)$/i;

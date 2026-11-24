@@ -22,4 +22,3 @@ export * from './record-entities';
 export * from './learning-map';
 export * from './correlations';
 export * from './changes';
-export * from './search-config';

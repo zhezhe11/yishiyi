@@ -7,6 +7,17 @@
 
 export type AgentMode = 'search' | 'deep' | 'hot' | 'watch';
 
+/** 一条通用检索结果。平台来源（B站 / 维基 / HN / GitHub）先统一成这个形状再交给核验 */
+export interface SearchHit {
+  title: string;
+  url: string;
+  snippet: string;
+  /** 发布时间（毫秒）。拿不到就是 null —— 不猜 */
+  publishedAt: number | null;
+  /** 平台原生热度（播放、赞同…）。没有就留空 */
+  heat?: { label: string; value: number } | null;
+}
+
 /** 来源等级：A 官方/一手，B 媒体，C 其他，D 弱来源 */
 export type SourceLevel = 'A' | 'B' | 'C' | 'D';
 
