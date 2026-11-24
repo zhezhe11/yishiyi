@@ -1258,3 +1258,11 @@ a {
   margin: 8px 0 14px;
   max-width: 520px;
 }
+
+/* 记录卡片里的低置信度提示 */
+.ai-records-note {
+  margin-top: 8px;
+  font-size: 11px;
+  line-height: 1.7;
+  color: var(--txt-3);
+}

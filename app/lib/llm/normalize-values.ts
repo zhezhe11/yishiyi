@@ -196,3 +196,29 @@ export function coerceFieldValue(field: string, raw: unknown): unknown {
 
   return value === null ? raw : value;
 }
+
+/**
+ * 主体名归一 —— 书名、技能名、地名、人名。
+ *
+ * 「《原则》」「原则」「 原则 」是同一本书；「Ｒust」「Rust」也一样。
+ * 不做的后果是同一个主体在库里裂成好几条：技能树长出两支、书架上两本半。
+ *
+ * 只做安全的归一（全角转半角、折叠空白、去包裹符号），**不做同义词合并** ——
+ * 「Rust 语言」和「Rust」要不要算一个，得靠人判断，机器猜会错。
+ */
+const SUBJECT_FIELDS = new Set(['name', 'title', 'place', 'personName', 'stageTitle', 'org']);
+
+export function normalizeSubjectName(raw: string): string {
+  return raw
+    .normalize('NFKC')
+    .replace(/\s+/g, ' ')
+    // 不剥 ASCII 方括号：占位符就是 [PII_QUOTED_1] 这种形状，
+    // 剥掉它会让落库前的还原对不上号
+    .replace(/^[《「『【（("'“‘]+/, '')
+    .replace(/[》」』】）)"'”’]+$/, '')
+    .trim();
+}
+
+export function isSubjectField(field: string): boolean {
+  return SUBJECT_FIELDS.has(field);
+}

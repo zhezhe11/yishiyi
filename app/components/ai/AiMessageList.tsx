@@ -168,6 +168,11 @@ function RecordMessage({
               <div className="ai-record" key={r.id}>
                 <span className="t">{r.title ?? '未命名'}</span>
                 <span className="badge b-gray">{meta?.label ?? r.domain} · {kindLabel(r.kind)}</span>
+                {r.needsReview ? (
+                  <span className="badge b-amber" title="模型对这条不太确定，建议点开核对">
+                    待确认
+                  </span>
+                ) : null}
                 <button
                   className="btn btn-sm"
                   disabled={undoing === r.id}
@@ -178,6 +183,12 @@ function RecordMessage({
               </div>
             );
           })}
+          {records.some((r) => r.needsReview) ? (
+            <p className="ai-records-note">
+              标「待确认」的是模型自己也没把握的（置信度低于 0.6）。已经记下了，
+              但建议去「全部记录」核对一下字段。
+            </p>
+          ) : null}
         </div>
       </div>
     </div>

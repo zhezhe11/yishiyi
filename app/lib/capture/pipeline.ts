@@ -49,6 +49,14 @@ export interface CaptureInput {
   signal?: AbortSignal;
 }
 
+/**
+ * 模型自己也不确定的记录 —— 落库时标 needs_review，界面上会提示核对。
+ * 阈值 0.6 是经验值：低于它的记录里，域或字段至少有一样要人看一眼。
+ */
+export function needsReviewOf(rec: { confidence: number; needsReview?: boolean }): boolean {
+  return rec.needsReview === true || rec.confidence < 0.6;
+}
+
 export interface StoredRecordSummary {
   id: string;
   domain: string;
@@ -56,6 +64,8 @@ export interface StoredRecordSummary {
   title: string | null;
   level: string;
   sendMode: string;
+  /** 模型自己也不确定（置信度 < 0.6 或显式标了 needsReview） */
+  needsReview: boolean;
 }
 
 export type CaptureResult =
@@ -246,6 +256,7 @@ export async function capture(input: CaptureInput): Promise<CaptureResult> {
     });
 
     const occurredAt = parseDate(restored.occurredAt);
+    const needsReview = needsReviewOf(restored);
 
     const inserted = await insertRecord(db, {
       userId,
@@ -256,7 +267,7 @@ export async function capture(input: CaptureInput): Promise<CaptureResult> {
       note,
       payload,
       confidence: restored.confidence,
-      needsReview: restored.needsReview === true || restored.confidence < 0.6,
+      needsReview,
       verdict,
       policyVersion: POLICY_VERSION,
       source: 'ai',
@@ -290,6 +301,7 @@ export async function capture(input: CaptureInput): Promise<CaptureResult> {
       title: restored.title ?? null,
       level: verdict.level,
       sendMode: verdict.sendMode,
+      needsReview,
     });
 
     // 抽实体、建「记录 ↔ 实体」的边 —— 失败不阻断落库，下次回填会补

@@ -11,6 +11,8 @@ export interface ChatRecordRef {
   title: string | null;
   domain: string;
   kind: string;
+  /** 模型不确定，值得让用户看一眼 */
+  needsReview?: boolean;
 }
 
 export interface ChatMessage {

@@ -65,7 +65,7 @@ describe('record 分流', () => {
   it('stored：生成 record 消息，需要刷新 store', async () => {
     vi.mocked(capture).mockResolvedValue({
       status: 'stored',
-      records: [{ id: 'r1', title: '练肩', domain: 'sport', kind: 'lift', level: 'tool', sendMode: 'masked' }],
+      records: [{ id: 'r1', title: '练肩', domain: 'sport', kind: 'lift', level: 'tool', sendMode: 'masked', needsReview: false }],
       degrade: 'tool',
       latencyMs: 100,
       rejected: [],
@@ -85,7 +85,7 @@ describe('record 分流', () => {
   it('stored + plans：文案里带上待办数量', async () => {
     vi.mocked(capture).mockResolvedValue({
       status: 'stored',
-      records: [{ id: 'r1', title: '练肩', domain: 'sport', kind: 'lift', level: 'tool', sendMode: 'masked' }],
+      records: [{ id: 'r1', title: '练肩', domain: 'sport', kind: 'lift', level: 'tool', sendMode: 'masked', needsReview: false }],
       degrade: 'tool',
       latencyMs: 100,
       rejected: [],

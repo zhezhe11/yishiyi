@@ -9,7 +9,7 @@
 import { DOMAIN_FIELD_SCHEMAS, ENVELOPE_SCHEMA, buildExtractionSchema } from './schemas/envelope';
 import { buildInstructions, wrapUserText } from './prompt';
 import { validate } from '@/lib/json/validate';
-import { coerceFieldValue } from './normalize-values';
+import { coerceFieldValue, isSubjectField, normalizeSubjectName } from './normalize-values';
 import { DOMAIN_KINDS, type Domain } from '@/lib/domain/types';
 import { DOMAIN_META, labelOf } from '@/lib/local/presentation';
 import { kindLabel } from '@/lib/domain/kind-labels';
@@ -18,7 +18,6 @@ import type {
   JSONSchema,
   LLMError,
   LLMProvider,
-  StructuredResult,
   Usage,
 } from '@/lib/providers/types';
 import type { EnvelopeRecord, ParseEnvelope } from './schemas/envelope';
@@ -56,6 +55,8 @@ export interface ParseOutcome {
   error?: LLMError;
   /** 原始响应，供错误排查使用 */
   raw: string;
+  /** 实际调用模型的次数（1 或 2）—— 修复重试时是 2 */
+  attempts: number;
 }
 
 const KNOWN_DOMAINS = new Set<string>(Object.keys(DOMAIN_KINDS));
@@ -73,20 +74,24 @@ export async function parseNarration(
     ? buildExtractionSchema(input.domain)
     : ENVELOPE_SCHEMA;
 
-  const result: StructuredResult<ParseEnvelope> = await input.provider.parseStructured<ParseEnvelope>({
-    model: input.model,
-    instructions: buildInstructions({ domain: input.domain }),
-    input: wrapUserText(input.text),
-    schema,
-    maxTokens: input.maxTokens ?? 2048,
-    signal: input.signal,
-  });
+  const call = (instructions: string) =>
+    input.provider.parseStructured<ParseEnvelope>({
+      model: input.model,
+      instructions,
+      input: wrapUserText(input.text),
+      schema,
+      maxTokens: input.maxTokens ?? 2048,
+      signal: input.signal,
+    });
+
+  const result = await call(buildInstructions({ domain: input.domain }));
 
   const base = {
     degrade: result.level,
     usage: result.usage,
     latencyMs: result.latencyMs,
     raw: result.raw,
+    attempts: 1,
   };
 
   if (result.value === null) {
@@ -99,12 +104,70 @@ export async function parseNarration(
   }
 
   const normalized = normalizeEnvelope(result.value, input.domain);
+
+  /*
+   * 一次修复重试。
+   *
+   * 只在「信封本身合法、但有条目没通过字段校验」时触发 —— 那是模型懂了任务、
+   * 只是某个字段写错，把错误告诉它再问一遍命中率最高。整段解析失败不重试，
+   * 那种情况重问一遍通常还是错，只是多花一次钱。
+   */
+  if (normalized.rejected.length > 0 && !input.signal?.aborted) {
+    const retry = await call(
+      buildInstructions({ domain: input.domain }) + repairFeedback(normalized.rejected),
+    ).catch(() => null);
+
+    if (retry?.value) {
+      const second = normalizeEnvelope(retry.value, input.domain);
+      if (better(normalized, second)) {
+        return {
+          ok: second.envelope !== undefined,
+          envelope: second.envelope,
+          rejected: second.rejected,
+          degrade: retry.level,
+          usage: retry.usage,
+          latencyMs: result.latencyMs + retry.latencyMs,
+          raw: retry.raw,
+          attempts: 2,
+        };
+      }
+    }
+  }
+
   return {
     ok: normalized.envelope !== undefined,
     envelope: normalized.envelope,
     rejected: normalized.rejected,
     ...base,
   };
+}
+
+/** 第二次结果什么时候算更好：先看通过校验的条数，再看被拒的条数 */
+function better(
+  first: { envelope?: ParseEnvelope; rejected: RejectedRecord[] },
+  second: { envelope?: ParseEnvelope; rejected: RejectedRecord[] },
+): boolean {
+  const valid1 = first.envelope?.records.length ?? 0;
+  const valid2 = second.envelope?.records.length ?? 0;
+  if (valid2 !== valid1) return valid2 > valid1;
+  return second.rejected.length < first.rejected.length;
+}
+
+/**
+ * 把「上一次哪些记录没通过」告诉模型。
+ *
+ * 只放我们自己生成的错误文案，不回传用户原文 —— 反馈区块不该成为新的注入面。
+ */
+function repairFeedback(rejected: RejectedRecord[]): string {
+  const lines = rejected.slice(0, 5).map((r) => `· ${r.reason}`);
+  return [
+    '',
+    '【上一次的输出有问题】',
+    '下面这些记录没有通过字段校验：',
+    ...lines,
+    '请重新输出完整 JSON：修掉上面这些问题，已经正确的记录保持原样。',
+    '仍然无法确定的可选字段就省略，不要为了通过校验而编造数值。',
+  ].join('\n');
 }
 
 /**
@@ -271,8 +334,13 @@ export function rescueFields(
       if (target !== key) rescued.push(`${key}→${target}`);
       // 「半小时」「五公里」「1.2万」这类写法在本地换算，不问模型第二次
       const coerced = coerceFieldValue(target, value);
-      if (coerced !== value) rescued.push(`${key}：${String(value)}→${String(coerced)}`);
-      fields[target] = coerced;
+      // 书名/技能名/地名的写法归一，避免同一主体在库里裂成几条
+      const final =
+        typeof coerced === 'string' && isSubjectField(target)
+          ? normalizeSubjectName(coerced)
+          : coerced;
+      if (final !== value) rescued.push(`${key}：${String(value)}→${String(final)}`);
+      fields[target] = final;
       continue;
     }
     dropped.push(key);

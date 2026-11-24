@@ -140,6 +140,7 @@ async function runRecord(input: RespondInput): Promise<RespondResult | null> {
       title: r.title,
       domain: r.domain,
       kind: r.kind,
+      needsReview: r.needsReview,
     }));
     return {
       kind: 'record',
