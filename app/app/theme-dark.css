@@ -724,6 +724,11 @@ textarea.input { background: var(--surf-2); }
 .todo-group-h span { color: var(--txt-3); }
 .mt-row { border-bottom-color: var(--line); }
 .mt-tag { color: var(--txt-3); }
+/* globals.css 的日报条目与检索词用的是纸色 #FFFDF8，深色下回到表面色 */
+.brief-entry { background: var(--surf-1); border-color: var(--line); }
+.brief-queries .q { background: var(--panel); border-color: var(--line); }
+.brief-queries .k,
+.brief-sources .site { color: var(--txt-3); }
 
 /* ---------- 响应式：侧栏与内容 ---------- */
 @media (max-width: 860px) {
