@@ -66,6 +66,7 @@ describe('record 分流', () => {
     vi.mocked(capture).mockResolvedValue({
       status: 'stored',
       records: [{ id: 'r1', title: '练肩', domain: 'sport', kind: 'lift', level: 'tool', sendMode: 'masked', needsReview: false }],
+      clarifications: [],
       degrade: 'tool',
       latencyMs: 100,
       rejected: [],
@@ -82,10 +83,33 @@ describe('record 分流', () => {
     expect(r.refreshRecords).toBe(true);
   });
 
+  it('stored + clarifications：把缺信息的问题问出来', async () => {
+    vi.mocked(capture).mockResolvedValue({
+      status: 'stored',
+      records: [{ id: 'r1', title: '有氧运动', domain: 'sport', kind: 'other', level: 'tool', sendMode: 'masked', needsReview: true }],
+      clarifications: [
+        { field: 'records[0].fields.durationMin', question: '今天的有氧运动做了多久？' },
+      ],
+      degrade: 'tool',
+      latencyMs: 100,
+      rejected: [],
+      hlc: { ms: 0, c: 0, node: 'local' },
+      placeholderMap: {} as never,
+      plans: [],
+    });
+    vi.mocked(addPlannedTodos).mockResolvedValue([]);
+
+    const r = await respond(input());
+    expect(r.kind).toBe('record');
+    expect(r.message.text).toContain('想确认');
+    expect(r.message.text).toContain('今天的有氧运动做了多久？');
+  });
+
   it('stored + plans：文案里带上待办数量', async () => {
     vi.mocked(capture).mockResolvedValue({
       status: 'stored',
       records: [{ id: 'r1', title: '练肩', domain: 'sport', kind: 'lift', level: 'tool', sendMode: 'masked', needsReview: false }],
+      clarifications: [],
       degrade: 'tool',
       latencyMs: 100,
       rejected: [],

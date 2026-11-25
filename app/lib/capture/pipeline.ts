@@ -26,7 +26,7 @@ import type {
   Usage,
 } from '@/lib/providers/types';
 import { ProviderError } from '@/lib/providers/errors';
-import type { EnvelopeRecord } from '@/lib/llm/schemas/envelope';
+import type { Clarification, EnvelopeRecord } from '@/lib/llm/schemas/envelope';
 
 export interface CaptureInput {
   db: DbClient;
@@ -76,6 +76,8 @@ export type CaptureResult =
   | {
       status: 'stored';
       records: StoredRecordSummary[];
+      /** 模型觉得缺信息、想问用户的问题（最多两条） */
+      clarifications: Clarification[];
       degrade: DegradeLevel;
       usage?: Usage;
       latencyMs: number;
@@ -350,6 +352,7 @@ export async function capture(input: CaptureInput): Promise<CaptureResult> {
   return {
     status: 'stored',
     records: stored,
+    clarifications: envelope.clarifications.slice(0, 2),
     degrade: parsed.degrade,
     usage: parsed.usage,
     latencyMs: parsed.latencyMs,

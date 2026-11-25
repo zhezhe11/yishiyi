@@ -143,14 +143,21 @@ async function runRecord(input: RespondInput): Promise<RespondResult | null> {
       kind: r.kind,
       needsReview: r.needsReview,
     }));
+    // 模型缺信息时给的问题 —— 落在同一条消息里，不另起一轮
+    const asks = (res.clarifications ?? [])
+      .map((c) => c.question.trim())
+      .filter(Boolean)
+      .slice(0, 2);
+    const base =
+      planned.length > 0
+        ? `记下 ${refs.length} 条，另加入 ${planned.length} 件待办`
+        : `记下 ${refs.length} 条`;
+
     return {
       kind: 'record',
       message: {
         role: 'record',
-        text:
-          planned.length > 0
-            ? `记下 ${refs.length} 条，另加入 ${planned.length} 件待办`
-            : `记下 ${refs.length} 条`,
+        text: asks.length > 0 ? `${base} · 想确认：${asks.join('；')}` : base,
         records: refs,
         at: Date.now(),
       },
