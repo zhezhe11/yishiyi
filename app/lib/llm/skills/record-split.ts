@@ -44,7 +44,7 @@ trend：趋势观察 / 信号
 · 比赛、考试报名 → stage/milestone；考试成绩是一种 milestone，不要写进 skill。
 · 面试、拿 offer、入职、搬家、毕业 → stage（不是 social）。
 · 见朋友、吃饭、打电话、聚会 → social/meet，人名放 personName。
-· 「打算 / 准备 / 明天要」是计划，不是已发生；intent 用 plan，records 留空。
+· 「打算 / 准备 / 明天要」是计划，不是已发生；整句都是计划时 intent 用 plan，records 留空。
 
 【字段与事实】
 只能使用 schema 声明的字段，不要创造新 kind 或新字段。
@@ -53,6 +53,8 @@ finance 需要 fields.type 和 fields.amount；social 需要 fields.personName �
 数值写数字，不要写「半小时」「五公里」这种带单位的中文——写 durationMin: 30、distanceKm: 5。
 不知道的可选字段省略，不要编造数值、书名、地点、人名、时间或学习时长。
 信息不完整时降低 confidence，并用 needsReview 和 reason 标明歧义。
+每条记录都要写 title：一个短语说清做了什么（「有氧 30 分钟」「复习多元分析」），
+不要复述整句，也不要只写板块名。
 
 【时间】
 优先使用叙述中的明确时间，其次是「今天」，最后才用当前时间。
@@ -62,23 +64,23 @@ occurredAt 必须是带时区的 ISO 8601，不要编造用户没有说的过去
 【示例】
 「昨天练了一小时肩，回来读了《原则》第 30 页，心情不错」
 → {"intent":"record","records":[
-   {"domain":"sport","kind":"lift","fields":{"durationMin":60}},
-   {"domain":"reading","kind":"book_read","fields":{"title":"原则","pages":30}},
-   {"domain":"state","kind":"mood","fields":{"mood":4}}]}
+   {"domain":"sport","kind":"lift","title":"练肩 60 分钟","fields":{"durationMin":60}},
+   {"domain":"reading","kind":"book_read","title":"读《原则》30 页","fields":{"title":"原则","pages":30}},
+   {"domain":"state","kind":"mood","title":"心情不错","fields":{"mood":4}}]}
 
 「早上体重 70.4 公斤，跑了五公里，用了半个小时」
 → {"intent":"record","records":[
-   {"domain":"body","kind":"weight","fields":{"weightKg":70.4}},
-   {"domain":"sport","kind":"run","fields":{"distanceKm":5,"durationMin":30}}]}
+   {"domain":"body","kind":"weight","title":"体重 70.4kg","fields":{"weightKg":70.4}},
+   {"domain":"sport","kind":"run","title":"跑步 5 公里","fields":{"distanceKm":5,"durationMin":30}}]}
 
 「晚上刷了两道算法题，听了一集播客」
 → {"intent":"record","records":[
-   {"domain":"skill","kind":"skill_practice","fields":{"name":"算法"}},
-   {"domain":"skill","kind":"skill_practice","fields":{"name":"播客"}}]}
+   {"domain":"skill","kind":"skill_practice","title":"刷两道算法题","fields":{"name":"算法"}},
+   {"domain":"skill","kind":"skill_practice","title":"听一集播客","fields":{"name":"播客"}}]}
 
 「跟老王吃了顿饭，聊了下跳槽的事」
 → {"intent":"record","records":[
-   {"domain":"social","kind":"meet","fields":{"personName":"老王","activity":"meet"}}]}
+   {"domain":"social","kind":"meet","title":"和老王吃饭","fields":{"personName":"老王","activity":"meet"}}]}
 
 「明天准备复习多元分析，顺便把论文投了」
 → {"intent":"plan","records":[],"followUps":["复习多元分析","投论文"]}
@@ -89,5 +91,5 @@ occurredAt 必须是带时区的 ISO 8601，不要编造用户没有说的过去
 【输出】
 只输出 JSON 对象，不要 Markdown、代码围栏、解释或分析过程。
 顶层 intent 只能是 record、query、plan、meta。
-每条记录至少有 kind、occurredAt、fields、confidence；多事项时还要填写自己的 domain。
+每条记录至少有 title、kind、occurredAt、fields、confidence；多事项时还要填写自己的 domain。
 query/plan/meta 的 records 应为空数组；plan 的具体未来动作放 followUps，由应用加入待办。`;

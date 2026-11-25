@@ -7,6 +7,8 @@
  * 只处理「值 → 数字」，不猜语义：拿不准就原样返回，交给校验去拒。
  */
 
+import { kindLabel } from '@/lib/domain/kind-labels';
+
 const CN_DIGIT: Record<string, number> = {
   零: 0, 〇: 0, 一: 1, 二: 2, 两: 2, 三: 3, 四: 4,
   五: 5, 六: 6, 七: 7, 八: 8, 九: 9,
@@ -221,4 +223,32 @@ export function normalizeSubjectName(raw: string): string {
 
 export function isSubjectField(field: string): boolean {
   return SUBJECT_FIELDS.has(field);
+}
+
+/**
+ * 记录标题兜底。
+ *
+ * 模型经常只给字段不给标题，界面上就成了「未命名」。这里按
+ * 「主体名 → kind 中文名」的顺序取一个短语，保证每条记录都能被认出来。
+ */
+const TITLE_FIELDS = [
+  'name',
+  'title',
+  'personName',
+  'place',
+  'book',
+  'project',
+  'goal',
+  'city',
+  'company',
+  'school',
+  'topic',
+];
+
+export function fallbackTitle(kind: string, fields: Record<string, unknown>): string {
+  for (const key of TITLE_FIELDS) {
+    const v = fields[key];
+    if (typeof v === 'string' && v.trim()) return v.trim().slice(0, 60);
+  }
+  return kindLabel(kind);
 }

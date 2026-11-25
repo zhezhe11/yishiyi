@@ -166,7 +166,7 @@ function RecordMessage({
             const meta = DOMAIN_META[r.domain as Domain];
             return (
               <div className="ai-record" key={r.id}>
-                <span className="t">{r.title ?? '未命名'}</span>
+                <span className="t">{r.title?.trim() || kindLabel(r.kind)}</span>
                 <span className="badge b-gray">{meta?.label ?? r.domain} · {kindLabel(r.kind)}</span>
                 {r.needsReview ? (
                   <span className="badge b-amber" title="模型对这条不太确定，建议点开核对">

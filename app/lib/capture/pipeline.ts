@@ -12,6 +12,7 @@ import { parseNarration, type RejectedRecord } from '@/lib/llm/parse';
 import { appendAudit } from '@/lib/db/audit';
 import { insertRecord, listRecentTitles } from '@/lib/db/records';
 import { buildClassificationPrior } from '@/lib/llm/prior';
+import { fallbackTitle } from '@/lib/llm/normalize-values';
 import { indexRecord } from '@/lib/db/record-entities';
 import { appendChange } from '@/lib/db/sync';
 import { hlcNow, type HLC } from '@/lib/sync/hlc';
@@ -259,10 +260,12 @@ export async function capture(input: CaptureInput): Promise<CaptureResult> {
     const note = typeof restored.fields.note === 'string' ? restored.fields.note : null;
     const payload = { ...restored.fields };
     delete payload.note;
+    // 模型不给标题时兜一个 —— 界面上的「未命名」就是这么来的
+    const title = (restored.title ?? '').trim() || fallbackTitle(restored.kind, payload);
 
     // 用最终落库的全部文本重新扫一遍，判定才算数（payload 里的字符串也要扫）
     const scan = redact(
-      [restored.title ?? '', note ?? '', ...stringValues(payload)].join(' '),
+      [title, note ?? '', ...stringValues(payload)].join(' '),
       {
         providerId: provider.id,
         userTerms: input.userTerms,
@@ -288,7 +291,7 @@ export async function capture(input: CaptureInput): Promise<CaptureResult> {
       domain,
       kind: restored.kind,
       occurredAt,
-      title: restored.title ?? null,
+      title,
       note,
       payload,
       confidence: restored.confidence,
@@ -309,7 +312,7 @@ export async function capture(input: CaptureInput): Promise<CaptureResult> {
         domain,
         kind: restored.kind,
         occurred_at: occurredAt.toISOString(),
-        title: restored.title ?? null,
+        title,
         note,
         payload,
         sensitivity: verdict.level,
@@ -323,7 +326,7 @@ export async function capture(input: CaptureInput): Promise<CaptureResult> {
       id: inserted.id,
       domain,
       kind: restored.kind,
-      title: restored.title ?? null,
+      title,
       level: verdict.level,
       sendMode: verdict.sendMode,
       needsReview,
@@ -336,7 +339,7 @@ export async function capture(input: CaptureInput): Promise<CaptureResult> {
         recordId: inserted.id,
         domain,
         payload,
-        title: restored.title ?? null,
+        title,
         note,
       });
     } catch {

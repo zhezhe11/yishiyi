@@ -205,6 +205,37 @@ describe('主路径：说一句 → 落库', () => {
     expect(audit[0]?.degrade_level).toBe('tool');
   });
 
+  it('模型没给标题时兜一个，不落到「未命名」', async () => {
+    const provider = makeProvider(
+      okWith(
+        envelope({
+          records: [
+            {
+              kind: 'run',
+              occurredAt: '2026-10-30T20:00:00+08:00',
+              fields: { sport: 'run', distanceKm: 5 },
+              confidence: 0.95,
+            },
+          ],
+        }),
+      ),
+    );
+
+    const result = await capture({
+      db,
+      userId,
+      text: '今天跑了5公里',
+      provider,
+      providerTier: 'trusted',
+      model: 'claude-haiku-4-5',
+    });
+
+    expect(result.status).toBe('stored');
+    if (result.status !== 'stored') return;
+    // 没有主体字段时退回 kind 的中文名
+    expect(result.records[0].title).toBe('跑步');
+  });
+
   it('发出去的文本是脱敏后的，不是原文', async () => {
     const provider = makeProvider(okWith(envelope()));
     await capture({
