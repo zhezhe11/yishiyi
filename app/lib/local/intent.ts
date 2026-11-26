@@ -25,7 +25,14 @@ export function looksLikeQuestion(text: string): boolean {
  * 判错也不要紧：用户可以手动切到「研究」。
  */
 const EXTERNAL =
-  /(新闻|热点|趋势|榜单|排行|行业动态|最新(发布|进展|消息|版本)|研究|深度|核实|确认一下|真的吗|发布了什么|上线了|开源了|有什么新|值得读|跟踪|盯一下|进展)/;
+  /(新闻|热点|趋势|榜单|排行|行业|领域|市场|政策|监管|动向|前景|赛道|局势|形势|最新(发布|进展|消息|版本)|研究|深度|核实|确认一下|真的吗|发布了什么|上线了|开源了|有什么新|值得读|跟踪|盯一下|进展)/;
+
+/** 问的是「查过的日报」，不是自己的记录，也不是实时联网 */
+const DIGEST = /(日报|简报|情报|今天查过|最近查过|联网查过|检索过)/;
+
+export function looksLikeDigest(text: string): boolean {
+  return DIGEST.test(text);
+}
 const IMPERATIVE = /^(帮我)?(查一下|查查|搜一下|搜搜|研究一下|研究下|跟踪一下?|关注一下?)/;
 /** 明确在问自己的数据时，即便用了「查一下」也不走联网 */
 const SELF_DATA = /(我的|记录|待办|练了|读了|花了|体重|睡眠)/;
@@ -45,7 +52,7 @@ export function looksLikeResearch(text: string): boolean {
   return looksLikeQuestion(t);
 }
 
-export type InputIntent = 'record' | 'chat' | 'agent';
+export type InputIntent = 'record' | 'chat' | 'agent' | 'digest';
 
 /** 结合用户手动选的模式，得出这次该怎么处理 */
 export function resolveIntent(
@@ -54,6 +61,8 @@ export function resolveIntent(
 ): InputIntent {
   if (mode === 'research') return 'agent';
   if (mode === 'record' || mode === 'chat') return mode;
+  // 问日报时读归档，不要拿去联网，也不要当成查记录
+  if (looksLikeDigest(text)) return 'digest';
   if (looksLikeResearch(text)) return 'agent';
   return looksLikeQuestion(text) ? 'chat' : 'record';
 }

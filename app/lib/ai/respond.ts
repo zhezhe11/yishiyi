@@ -21,6 +21,8 @@ import { ask, explainModelError, modelFor, type AiContext } from '@/lib/local/ai
 import { buildScopedContext, type ScopedContext } from '@/lib/local/scoped-context';
 import { appendAudit } from '@/lib/db/audit';
 import { resolveIntent } from '@/lib/local/intent';
+import { listSessionsWithMessages } from '@/lib/db/ai-sessions';
+import { collectBriefEntries } from '@/lib/digest/daily-brief';
 import type { DbClient } from '@/lib/db/client';
 import type { RecordRow } from '@/lib/db/records';
 import type { ChatMessage, ChatRecordRef } from '@/lib/db/ai-sessions';
@@ -79,6 +81,7 @@ export async function respond(input: RespondInput): Promise<RespondResult> {
     });
     return { kind: 'chat', message: res.message, refreshRecords: false };
   }
+  if (intent === 'digest') return runDigest(input);
   return runChat(input);
 }
 
@@ -266,6 +269,131 @@ async function runChat(input: RespondInput): Promise<RespondResult> {
       text: res.ok ? res.text : res.error,
       error: !res.ok,
       at: Date.now(),
+    },
+    scope: scope ?? undefined,
+    refreshRecords: false,
+  };
+}
+
+
+/* ------------------------------------------------------------------ */
+
+/**
+ * 日报回看。
+ *
+ * 「根据日报里的内容哪些对我有影响」这类问题，答案只在归档里，
+ * 联网搜不到、用户记录里也没有。这里把最近的联网回答当成证据，
+ * 再按需要拼上用户自己的记录，让模型判断相关性。
+ */
+const DIGEST_INSTRUCTIONS = [
+  '你在帮用户回看他的日报 —— 日报是他本人在「智能」里联网查过、核验过的回答归档。',
+  '事实只以给出的日报条目为准；引用某条时用【n】指代，不要编造条目里没有的内容。',
+  '如果用户问「对我有什么影响」，可以结合下面他自己的记录判断相关性，',
+  '但要分清「日报里写了什么」和「据此推测对你的影响」，推测必须写明依据。',
+  '中文回答，简洁；必要时分点。',
+].join('');
+
+async function runDigest(input: RespondInput): Promise<RespondResult> {
+  const { db, userId, ai, signal } = input;
+
+  if (!ai.ready || !ai.provider) {
+    return {
+      kind: 'error',
+      message: {
+        role: 'ai',
+        text: ai.error ?? '还没有配置接入点 —— 在「设置 › AI 连接」里加一个',
+        error: true,
+        at: Date.now(),
+      },
+      refreshRecords: false,
+    };
+  }
+
+  input.onStage?.('answering');
+
+  const sessions = await listSessionsWithMessages(db, { userId, limit: 60 });
+  const entries = collectBriefEntries(sessions)
+    .sort((a, b) => b.at - a.at)
+    .slice(0, 10);
+
+  if (entries.length === 0) {
+    return {
+      kind: 'chat',
+      message: {
+        role: 'ai',
+        text: '日报里还没有内容 —— 在「智能」里问一次需要查资料的问题，回答会自动归档到日报。',
+        at: Date.now(),
+      },
+      refreshRecords: false,
+    };
+  }
+
+  const digestText = entries
+    .map((e, i) => {
+      const sources = e.sources
+        .slice(0, 3)
+        .map((x) => `${x.title}（${x.site}）`)
+        .join('；');
+      return `【${i + 1}】${e.question}\n${e.answer.slice(0, 700)}${sources ? `\n来源：${sources}` : ''}`;
+    })
+    .join('\n\n');
+
+  const scope = input.withData ? buildScopedContext({
+    records: input.records,
+    tier: ai.tier,
+    providerId: ai.provider.config.id,
+    thirdPartyNamePolicy: input.prefs.thirdPartyNamePolicy,
+    aggregatePsychState: input.prefs.aggregatePsychState,
+  }) : null;
+
+  const systemParts = [DIGEST_INSTRUCTIONS];
+  if (scope) systemParts.push(`\n\n用户自己的记录（只读）：\n${scope.text}`);
+
+  const res = await ask(ai, {
+    purpose: 'analyze',
+    system: systemParts.join(''),
+    messages: [
+      { role: 'user', content: `问题：${input.text}\n\n日报条目：\n${digestText}` },
+    ],
+    maxTokens: 3000,
+    timeoutMs: 45_000,
+    signal,
+  });
+
+  await appendAudit(db, {
+    userId,
+    purpose: 'analyze',
+    providerId: ai.provider.config.id,
+    providerName: ai.providerName || '未命名接入点',
+    providerTier: ai.tier,
+    mode: scope ? scope.mode : 'none',
+    recordCount: scope?.included ?? 0,
+    inputTokens: res.ok ? (res.usage?.inputTokens ?? null) : null,
+    outputTokens: res.ok ? (res.usage?.outputTokens ?? null) : null,
+    latencyMs: res.latencyMs,
+    degradeLevel: 'tool',
+    maskedCounts: scope?.maskedCounts ?? undefined,
+  }).catch(() => undefined);
+
+  // 回复里带上日报引用过的来源，点开就能核对
+  const seen = new Set<string>();
+  const sources = entries
+    .flatMap((e) => e.sources)
+    .filter((s) => {
+      if (!s.url || seen.has(s.url)) return false;
+      seen.add(s.url);
+      return true;
+    })
+    .slice(0, 8);
+
+  return {
+    kind: res.ok ? 'chat' : 'error',
+    message: {
+      role: 'ai',
+      text: res.ok ? res.text : res.error,
+      error: !res.ok,
+      at: Date.now(),
+      sources,
     },
     scope: scope ?? undefined,
     refreshRecords: false,

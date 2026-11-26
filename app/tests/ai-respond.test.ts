@@ -14,12 +14,15 @@ vi.mock('@/lib/local/ai', () => ({
 }));
 vi.mock('@/lib/local/scoped-context', () => ({ buildScopedContext: vi.fn() }));
 vi.mock('@/lib/db/audit', () => ({ appendAudit: vi.fn(async () => undefined) }));
+vi.mock('@/lib/db/ai-sessions', () => ({ listSessionsWithMessages: vi.fn() }));
 
 import { respond, type RespondInput } from '@/lib/ai/respond';
 import { capture } from '@/lib/capture/pipeline';
 import { addPlannedTodos } from '@/lib/local/planned-todos';
 import { ask } from '@/lib/local/ai';
 import { buildScopedContext } from '@/lib/local/scoped-context';
+import { listSessionsWithMessages } from '@/lib/db/ai-sessions';
+import type { SessionWithMessages } from '@/lib/db/ai-sessions';
 import type { AiContext } from '@/lib/local/ai';
 import type { DbClient } from '@/lib/db/client';
 import { DEFAULT_PREFS } from '@/lib/local/prefs';
@@ -237,5 +240,56 @@ describe('chat 分流', () => {
     vi.mocked(ask).mockResolvedValue({ ok: true, text: '答', latencyMs: 10 });
     await respond(input({ onStage: (s) => stages.push(s) }));
     expect(stages).toEqual(['parsing', 'answering']);
+  });
+});
+
+
+describe('日报回看', () => {
+  function briefSession(): SessionWithMessages {
+    return {
+      id: 's1',
+      title: 'AI agent 新进展',
+      updated_at: '2026-11-24T10:00:00.000Z',
+      messages: [
+        { role: 'user' as const, text: '最近 AI agent 有什么新进展？', at: 1 },
+        {
+          role: 'ai' as const,
+          text: '最近 Agent 工具链更新，B 站有相关讨论。',
+          at: 2,
+          sources: [
+            { title: 'DeepSeek Harness 预览版', url: 'https://www.bilibili.com/video/BV1', site: 'bilibili.com', publishedAt: null, verdict: '单源待证' },
+          ],
+          agent: { mode: 'search' as const, queries: ['AI agent'], rounds: 1, searchProvider: 'platform', elapsedMs: 1200 },
+        },
+      ],
+    };
+  }
+
+  it('用归档里的联网回答回答，并把来源带上', async () => {
+    vi.mocked(listSessionsWithMessages).mockResolvedValue([briefSession()]);
+    vi.mocked(ask).mockResolvedValue({ ok: true, text: '日报里【1】提到 Agent 工具链更新。', latencyMs: 5 });
+
+    const r = await respond(input({ text: '根据日报里的内容哪些对我有影响' }));
+
+    expect(r.kind).toBe('chat');
+    expect(r.message.sources?.length).toBe(1);
+
+    const args = vi.mocked(ask).mock.calls[0][1] as unknown as {
+      system: string;
+      messages: Array<{ content: string }>;
+    };
+    expect(args.system).toContain('日报');
+    expect(args.messages[0].content).toContain('日报条目');
+    expect(args.messages[0].content).toContain('最近 AI agent 有什么新进展？');
+  });
+
+  it('日报为空时说清楚，不硬编', async () => {
+    vi.mocked(listSessionsWithMessages).mockResolvedValue([]);
+
+    const r = await respond(input({ text: '今天的日报说了什么？' }));
+
+    expect(r.kind).toBe('chat');
+    expect(r.message.text).toContain('日报里还没有内容');
+    expect(ask).not.toHaveBeenCalled();
   });
 });

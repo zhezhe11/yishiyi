@@ -12,6 +12,12 @@ describe('looksLikeResearch', () => {
     expect(looksLikeResearch('Rust 异步生态的最新进展是什么')).toBe(true);
   });
 
+  it('行业 / 领域类问题 → true', () => {
+    expect(looksLikeResearch('最近教育行业领域受到了什么影响')).toBe(true);
+    expect(looksLikeResearch('这个行业的政策动向怎么样？')).toBe(true);
+    expect(looksLikeResearch('半导体市场最近有什么变化')).toBe(true);
+  });
+
   it('明确指令 → true', () => {
     expect(looksLikeResearch('查一下最近的开源模型')).toBe(true);
     expect(looksLikeResearch('帮我研究下向量数据库')).toBe(true);
@@ -38,5 +44,6 @@ describe('resolveIntent', () => {
     expect(resolveIntent('今天练了肩', 'auto')).toBe('record');
     expect(resolveIntent('我这个月练了几次？', 'auto')).toBe('chat');
     expect(resolveIntent('最近有什么新闻？', 'auto')).toBe('agent');
+    expect(resolveIntent('最近教育行业领域受到了什么影响', 'auto')).toBe('agent');
   });
 });

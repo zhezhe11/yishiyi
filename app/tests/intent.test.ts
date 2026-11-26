@@ -45,4 +45,9 @@ describe('结合手动模式', () => {
     expect(resolveIntent('我去过哪些城市？', 'record')).toBe('record');
     expect(resolveIntent('今天练了肩', 'chat')).toBe('chat');
   });
+
+  it('问日报时读归档，不当成查记录也不联网', () => {
+    expect(resolveIntent('根据日报里的内容哪些对我有影响', 'auto')).toBe('digest');
+    expect(resolveIntent('今天的简报说了什么？', 'auto')).toBe('digest');
+  });
 });
