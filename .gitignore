@@ -11,3 +11,6 @@ node_modules/
 
 # 平台检索的 cookie 等本机数据
 .data/
+
+# 工具产物（unslop 的设计评审输出）
+.unslop/

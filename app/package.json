@@ -1,7 +1,13 @@
 {
-  "name": "app",
+  "name": "yishiyi",
   "version": "0.1.0",
   "private": true,
+  "description": "自托管的个人成长助手：12 个数据域、一条时间线、AI 解读",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/zhezhe11/yishiyi.git"
+  },
   "main": "electron/main.js",
   "scripts": {
     "dev": "next dev",
