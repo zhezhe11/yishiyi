@@ -59,7 +59,8 @@ describe('计划写入待办', () => {
     ]);
 
     const todos = await listTodos(db, { userId });
-    expect(todos.map((t) => t.title)).toEqual(['复习多元分析', '明天跑步 5 公里']);
+    // 时间词也一并去掉：待办标题不该写死「明天」
+    expect(todos.map((t) => t.title)).toEqual(['复习多元分析', '跑步 5 公里']);
   });
 
   it('同一个未完成待办不重复添加，问句跳过', async () => {

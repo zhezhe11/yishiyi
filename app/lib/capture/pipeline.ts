@@ -13,6 +13,7 @@ import { appendAudit } from '@/lib/db/audit';
 import { insertRecord, listRecentTitles } from '@/lib/db/records';
 import { buildClassificationPrior } from '@/lib/llm/prior';
 import { fallbackTitle } from '@/lib/llm/normalize-values';
+import { extractFuturePlans } from './plans';
 import { indexRecord } from '@/lib/db/record-entities';
 import { appendChange } from '@/lib/db/sync';
 import { hlcNow, type HLC } from '@/lib/sync/hlc';
@@ -205,10 +206,16 @@ export async function capture(input: CaptureInput): Promise<CaptureResult> {
   const envelope = parsed.envelope;
 
   /* ⑥ 计划：未来动作不写成历史记录，交给待办 */
-  const plans = (envelope.followUps ?? [])
+  const modelPlans = (envelope.followUps ?? [])
     .filter((x): x is string => typeof x === 'string')
     .map((x) => x.trim())
     .filter((x) => x.length > 0);
+
+  // 模型漏给 followUps 时，从原文里捞明确表达的未来动作兜底（问句/闲聊不捞）
+  const plans =
+    modelPlans.length > 0 || (envelope.intent !== 'record' && envelope.intent !== 'plan')
+      ? modelPlans
+      : extractFuturePlans(input.text);
   if (envelope.intent === 'plan') {
     return plans.length > 0
       ? { status: 'planned', plans }

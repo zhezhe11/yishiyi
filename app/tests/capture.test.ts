@@ -236,6 +236,73 @@ describe('主路径：说一句 → 落库', () => {
     expect(result.records[0].title).toBe('跑步');
   });
 
+  it('模型漏给 followUps 时，从原文里捞出未来动作交给待办', async () => {
+    const provider = makeProvider(
+      okWith(
+        envelope({
+          records: [
+            {
+              kind: 'other',
+              occurredAt: '2026-10-30T20:00:00+08:00',
+              title: '有氧运动',
+              fields: { sport: 'other' },
+              confidence: 0.9,
+            },
+          ],
+        }),
+      ),
+    );
+
+    const result = await capture({
+      db,
+      userId,
+      text: '今天做了有氧运动，我将要复习多元分析',
+      provider,
+      providerTier: 'trusted',
+      model: 'claude-haiku-4-5',
+    });
+
+    expect(result.status).toBe('stored');
+    if (result.status !== 'stored') return;
+    expect(result.plans).toContain('复习多元分析');
+  });
+
+  it('整句都是计划时，即使模型没给 followUps 也进待办', async () => {
+    const provider = makeProvider(
+      okWith(envelope({ intent: 'plan', domain: 'unknown', records: [], followUps: [] })),
+    );
+
+    const result = await capture({
+      db,
+      userId,
+      text: '我明天要投论文',
+      provider,
+      providerTier: 'trusted',
+      model: 'claude-haiku-4-5',
+    });
+
+    expect(result.status).toBe('planned');
+    if (result.status !== 'planned') return;
+    expect(result.plans).toEqual(['投论文']);
+  });
+
+  it('问句不会变成待办', async () => {
+    const provider = makeProvider(
+      okWith(envelope({ intent: 'query', domain: 'unknown', records: [] })),
+    );
+
+    const result = await capture({
+      db,
+      userId,
+      text: '我明天要不要去爬山？',
+      provider,
+      providerTier: 'trusted',
+      model: 'claude-haiku-4-5',
+    });
+
+    expect(result.status).toBe('not_a_record');
+  });
+
   it('发出去的文本是脱敏后的，不是原文', async () => {
     const provider = makeProvider(okWith(envelope()));
     await capture({

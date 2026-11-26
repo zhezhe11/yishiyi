@@ -21,7 +21,7 @@ export interface PlannedTodo {
 export function planDomain(text: string): Domain {
   if (/复习|学习|学会|课程|背单词|练习.*技能|多元分析|agent/i.test(text)) return 'skill';
   if (/阅读|读书|看书|读完|书单/.test(text)) return 'reading';
-  if (/跑步|有氧|健身|练肩|练背|练腿|游泳|骑行|力量训练/.test(text)) return 'sport';
+  if (/跑步|跑|有氧|健身|练肩|练背|练腿|游泳|骑行|力量训练|爬山|徒步|球|瑜伽/.test(text)) return 'sport';
   if (/写作|发布|演讲|项目|作品|代码|编程/.test(text)) return 'work';
   if (/旅行|出差|去.*玩|搬家|城市/.test(text)) return 'geo';
   if (/记账|预算|还款|缴费|投资|理财/.test(text)) return 'finance';
@@ -33,7 +33,7 @@ export function planDomain(text: string): Domain {
 
 export function planKind(text: string, domain: Domain): string {
   if (domain === 'sport') {
-    if (/跑步|有氧/.test(text)) return 'run';
+    if (/跑步|跑|有氧/.test(text)) return 'run';
     if (/游泳/.test(text)) return 'swim';
     if (/骑行/.test(text)) return 'cycle';
     return 'other';
@@ -47,7 +47,10 @@ export function planKind(text: string, domain: Domain): string {
 export function cleanPlanText(text: string): string {
   return text
     .trim()
-    .replace(/^(将要|准备|打算|计划|需要|接下来|然后)[，,\s]*/g, '')
+    .replace(
+      /^(?:(?:我)?(?:将来|将要|以后|回头|明天|后天|下周[一二三四五六日天]?|下个月|明年|今晚|晚上|下午|早上|待会儿?|稍后|接下来|准备|打算|计划|需要|要|去)[，,\s]*)+/,
+      '',
+    )
     .replace(/[。！!]+$/g, '')
     .trim()
     .slice(0, 200);
