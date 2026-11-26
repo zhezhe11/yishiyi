@@ -10,6 +10,16 @@ import type { NextConfig } from "next";
 const packaging = process.env.BUILD_TARGET === "app";
 
 const nextConfig: NextConfig = {
+  /**
+   * 开发期从局域网访问（手机、另一台电脑）时，Next 会拦下 dev 资源的跨源请求，
+   * 表现是整个页面黑屏。这里放行本机的局域网地址；
+   * 地址变了就改这里，或用 DEV_ALLOWED_ORIGINS=192.168.1.20,192.168.1.21 覆盖。
+   * 只对 `next dev` 生效，生产构建不受影响。
+   */
+  allowedDevOrigins: (process.env.DEV_ALLOWED_ORIGINS ?? '192.168.222.1')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean),
   ...(packaging
     ? { output: "export" as const, images: { unoptimized: true } }
     : {
